@@ -1,0 +1,5 @@
+# Only Agent ignores to make it be able to take longer "prompts".
+/AGENT.md
+/goals_and_current_features.md
+/cpp_features_to_implement.md
+/Screenshots/

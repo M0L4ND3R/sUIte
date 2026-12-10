@@ -1,0 +1,8 @@
+## Interface: 16001
+## Title: sUIte Presets
+## Notes: Ready-made looks for sUIte. Pick one with /suite preset.
+## Dependencies: sUIte
+
+Lightning.lua
+Classic.lua
+Minimal.lua

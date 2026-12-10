@@ -1,0 +1,9 @@
+kind=button
+area=toolbar.tools
+label=Pathing
+id=toolbar_pathing
+order=3
+w=78
+group=primary
+action=tool.set
+action.arg1=Pathing

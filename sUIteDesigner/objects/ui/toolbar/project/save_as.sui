@@ -1,0 +1,7 @@
+kind=button
+area=toolbar.project
+label=Save As
+id=toolbar_save_as
+order=2
+w=76
+action=document.save-as

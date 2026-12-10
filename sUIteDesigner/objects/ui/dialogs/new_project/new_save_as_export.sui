@@ -1,0 +1,4 @@
+kind=menu_item
+area=dialog.new_project
+label=Save As & Export
+order=3

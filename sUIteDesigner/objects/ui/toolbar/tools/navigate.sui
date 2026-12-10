@@ -1,0 +1,9 @@
+kind=button
+area=toolbar.tools
+label=Navigate
+id=toolbar_navigate
+order=0
+w=92
+group=primary
+action=tool.set
+action.arg1=Navigate

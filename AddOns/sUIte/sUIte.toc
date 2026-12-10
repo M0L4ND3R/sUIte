@@ -1,0 +1,10 @@
+## Interface: 16001
+## Title: sUIte
+## Notes: Runs UI layouts made in sUIte Designer. Put an exported layout folder next to this one.
+## Version: 0.1.0
+## SavedVariables: sUIteDB
+
+Core.lua
+Bindings.lua
+Render.lua
+Picker.lua

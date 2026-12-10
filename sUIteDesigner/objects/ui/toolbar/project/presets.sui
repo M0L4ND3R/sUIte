@@ -1,0 +1,6 @@
+kind=button
+area=toolbar.project
+label=Presets
+id=toolbar_presets
+order=5
+w=76

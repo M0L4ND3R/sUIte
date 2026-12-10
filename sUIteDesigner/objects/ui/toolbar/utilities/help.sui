@@ -1,0 +1,6 @@
+kind=button
+area=toolbar.utilities
+label=Help
+id=toolbar_help
+order=0
+w=62

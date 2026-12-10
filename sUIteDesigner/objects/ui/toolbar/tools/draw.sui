@@ -1,0 +1,9 @@
+kind=button
+area=toolbar.tools
+label=Draw
+id=toolbar_draw
+order=2
+w=68
+group=primary
+action=tool.set
+action.arg1=Draw

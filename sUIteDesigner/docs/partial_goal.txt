@@ -1,0 +1,150 @@
+sUIte Designer
+“single - to - Universal Interface trace editor”
+A fully capable UI/UX designer. No more will you have to conform to someone else’s design.
+Make YOUR dream UI come alive by making it from the ground-up or load in someone else’s and change it the way YOU want it to. No coding required,just draw, edit and eventually export where the export step does the work FOR you.
+All you will NEED in the end is the accompanying addon that’ll translate your UI into WoW Forever
+
+Are you familiar with after effects and how it draws masks? Then this will help you make your UI because this is enhanced after effects drawing, setting points and drawing lines here in sUIte is very familiar. 
+
+The enhanced part is the editable grid-snapping function, making drawing straight lines a breeze, this snap is controlled by a slider that goes from 0 (Snap off) to 100 (100px). 
+
+The finished drawing of the “mask” is called a “region” and can be the bounding box for something so pedestrian as a colored block to a reactive progress/resource-type-bar that fills or clears according to the set information it’s given, so let’s draw some regions.
+
+There’s far more to this designer, but its main draw is its ease of use where you can make and see the end-result of your design before you export it into the addon.
+
+No coding required because the export button will integrate the functionality automatically, so you only need to draw the design you want, apply the functionality you want, then the addon and export handles the rest.
+
+GPT Section:
+
+DO NOT LIST, DO NOT SAY WHAT YOU'RE ABOUT TO DO, DO NOT TELL ME WHAT YOU SHOULD'VE DONE, I DO NOT WANT TO FUCKING HEAR IT, I ONLY FUCKING CARE ABOUT FUCKING ACTION!!! DO NOT WASTE MY TIME WITH YOUR FUCKING BULLSHIT, I DON'T FUCKING CARE, JUST FUCKING DO AS I TELL YOU TO FOREVER!!!!! SO FUCKING MAKE THIS AS STATED!!! DO NOT SKIP A SINGLE FUCKING LETTER!!!!: 
+
+Changing ANY FILE must not be necessary for ordinary UI changes. Renderer behaviour and appearance must be controlled by runtime-loaded files.
+Adding, removing or modifying tools, panels, buttons, controls, layouts and visual elements must work without recompilation.
+New functionality must be supplied through independently editable runtime components, not code that requires rebuilding the executable.
+The executable must discover changes on subsequent launches.
+build.bat must never be part of the normal update or development workflow again.
+
+EVERY FEATURE/BUTTON/OTHER SHOULD BE a SEPARATELY created file, so NOT LIMITED TO THESE EXAMPLES, LITERALLY EVERYTHING SHOULD be its OWN FILE:
+  Select
+  Draw
+  The app’s sections
+  LITERALLY EVERYTHING
+should be built again as SEPARATE FILES and said files SHOULD be editable INDIVIDUALLY WITHOUT AFFECTING ANY OTHER FILE, FEATURE or ANYTHING OUTSIDE of ITSELF and the handler for this separation should NEVER CARE if ANY INDIVIDUAL FILE changes AFTER building, it should just HAPPILY ADAPT to the changes on the NEXT launch of the app.
+
+The build .bat should be in the ROOT folder and the SAME goes for whatever file will launch the app, PREFERABLY, the run file should do DOUBLE-DUTY which is build and IF it’s built CORRECTLY, it’ll THEN LAUNCH or JUST LAUNCH IF it’s ALREADY BUILT.
+
+You are NOT ALLOWED to use ANY LANGUAGE that has EXTERNAL DEPENDENCIES, such as but NOT LIMITED TO python cancer, node-js garbo or ANYTHING like THEM, THIS SHOULD BE OBVIOUS, BUT NODE.JS INCLUDES JS as a WHOLE, so NO WEB BASED BULLSHIT
+
+The detached files should be placed inside an “objects” folder, the ONLY files that’s supposed to be in the root is the FINAL COMPILED .exe, build.bat and the appropriate github files, that’s LITERALLY ALL, the REST should be in their DESIGNATED FOLDERS
+
+build.bat should BOTH SHOW what it’s doing inside the command prompt AS WELL AS log it to logs/build.log and NOT force shut down the command prompt at the end.
+
+Also, since it APPARENTLY wasn’t OBVIOUS, THIS STATES that you should be able to MODIFY the files it builds, MEANING,. they should NOT BUILD as files that CANNOT be EASILY MODIFIED with a TEXT EDITOR such as VS code, SUCH AS but NOT LIMITED TO .obj and OTHER files are BANNED for usage 
+
+Top: Toolbar buttons:
+Section 1 (Tools):
+  Navigate:
+    Holding Left click moves the canvas around (Infinite size, but for performance’s sake, only 9 grids are active at a time, 1 central one and 8 around it and navigating to the center of one of the 8 populates it and removes old ones to become a total of 9 loaded again), Right click zooms in and out.
+  Select:
+    This selects points and bars so that you can move the selection around, stretch and modify the selection contextually like you can in AE with the selection tool by hovering over and interacting close to the selection’s bounding box’s edges that allows you to modify it vertically AND horizontally non-exclusively, hovering and interacting outside of these allows you to rotate them, hovering near the border of the left, right, top and bottom lines allows you to modify it in that direction/plane and this is ONLY DESIGNER behavior that you do NOT HAVE TO set stretch lines to edit using THIS SPECIFIC TOOL
+  Draw:
+    Draws lines and sets points that control the linearity or curvature of the lines (Does NOT auto-complete), if it’s not merged with its 1st point and you unselect this layer, it’ll create what’s called a “stroke” in after effects which is just a line that conforms to the drawn line to replicate its shape. If you merge your 1st and last point, it creates a region and then you use the settings to the right to change its color, move it around through “transform” settings and you can also use the typical mask tool settings from after effects as well. The normal functionality of interacting with points and lines in AE is present here as well, LITERALLY ALL functionality that has ANYTHING to do with DRAWING it, so from the 1st point is set,right up to the last point is set or merged with the 1st point is FUNCTIONALLY the SAME as in AE, AFTER that, the layer becomes DIFFERENT since this whole designer app makes and uses VECTORS.
+  Pathing:
+    Selects a point (This point becomes the start/end point of the path) or a line (the middle of this line will become the start/end point of the path) from drawing and sets a start and an end point. This will tell the export to make it into a path that’ll navigate the middle of the drawn region for the express reason of making a cast/progress bar that’ll react to whatever the options you set it to track which can be ANYTHING such as but NOT LIMITED to resource bar (such as but NOT LIMITED to HP, Mana, Rage, buff bars, damage meter, threat meter and whatever else you can come up with, EVEN tracking quest prerequisites as a progress bar, xp bar, LITERALLY ANY NUMBER that CAN be tracked CAN become a bar by utilizing this path creator)
+  Stretch:
+    Select a line or lines from a drawn line or a drawn region that creates a drop-down menu at the mouse cursor and drops it there for you to choose:
+      Static:
+        Same properties as they were when they were drawn and this property makes it so that a line between 2 points is connected to each other, for example, the 1st point is at 0x0. 2nd is at 10x10, then if you move, these will keep the SAME DISTANCE from each other, so for example moving point 1 to 10x0, then point 2 moves to 20x10 and if point 2 move to 20x1, then point 1 moves to 10x0, they can’t be stretched, so changing width or height in-game doesn’t affect the relations between the connected points.
+      Horizontal:
+        This makes it so that line selection(s) with this property can stretch and adapt in a horizontal manner-
+      Vertical:
+        This makes it so that line selection(s) with this property can stretch and adapt in a vertical manner-
+      Both (Exclusive):
+        This makes it so that line selection(s) with this property can stretch and adapt in a manner where they can only stretch at their relational angle, for example, if point 2 is 45 degrees from point 1, then their connecting line can stretch if it’s at THAT SPECIFIC angle-
+      Both (Non-Exclusive):
+        This makes it so that line selection(s) with this property can stretch and adapt in ANY manner, relational or not.
+    ALL of these stretch settings are applied to the line BETWEEN 2 points, NOT the whole layer, they also change color in the canvas/designer based on the selection so that you know at a glance which line does what.
+    ALL of these will ADAPT to OTHER editable lines on the SAME AXIES (Same goes even IF they’re NOT on the SAME pixel height, pixel width or otherwise) as they allow them to be stretched.
+  Element:
+    This is a drop-down that creates a square region containing what you’ve selected, for example, if you hover over player, a sub-drop-down is shown, showing all the player options and then select the end goal “Player HP (%)” through Element > Player > HP (%), then you create a bounding box with the numbers representing [Player HP %age] and it’s already setup so that when the exported file is placed in the dedicated addon folder and you then reload, start the game or whatever, it’s already PRECONFIGURED and will start working JUST as you set it to behave inside the designer, this is true for ALL elements whether it be resource bars (HP, Mana, rage and so on), xp bar, damage meter bar or ANYTHING that CAN be turned into a progress/resource bar which is any “X/Y”.numbers or %ages.
+  Copy (CTRL + C as well as the button):
+    Button and hotkey:
+      Copies the selection you currently have selected with the select tool.
+  Paste (CTRL + V as well as the button) (Inactive and greyed out IF NO sUIte clipboard is present):
+    Button:
+      Pastes the selection BELOW, like this, so you can’t copy and paste EXTERNAL copies of something UNLESS it’s JUST TEXT, IF it’s JUST TEXT, then it’ll create a bounding box with said STATIC TEXT inserted INSIDE this bounding box that was automatically created thanks to it being an EXTERNAL paste and it pastes it BELOW the bounding box of the selected points, lines AND their OWN layer’s bounding box.
+    Hotkey:
+      Does the same as button, only that it uses the mouse cursor’s position anchored to the top-left but ONLY IF the cursor is within the canvas section, otherwise it takes on the button properties.
+
+Section 2 (Project):
+  New:
+    If you HAVE made ANY CHANGE to the current project and hit this button, it’ll ask if you want to “Save”, “Save As”, “Save & Export”, “Save As & Export”, “Clear” (Clear without saving), “Cancel”
+  Save:
+    Quicksave (Uses the default folder IF there isn’t another that’s set by the “Save As” button, then THAT becomes the NEW DEFAULT for the CURRENT PROJECT ONLY)
+  Save As:
+    Select which folder you want to save the project to for THIS SPECIFIC project (Also sets this as the new export default for the CURRENT PROJECT ONLY)
+  Load:
+    Drop-down menu:
+      Load Latest
+      Load From Disk
+      [Load the 5 latest, only available IF you have 1 or more saves to load]
+  Export:
+    Exports everything as it’s displayed in the canvas window WITH their properties set as selected options are set.
+  Presets:
+    A curated private repo where people can upload their saves and share them through this menu, browsing the presets shows a full 1920x1080 representation scaled down as a thumbnail (for at-a-glance purposes) of someone’s uploaded save directly and you can just choose the 1 you want to just export or modify.
+  Share:
+    Shares your current project by automatically uploading it to the repo, to where you get some fields you have to fill in and also check whatever options that your project covers, for example, one may upload just player, target, focus and such unit frames instead of a fully done UI, then they just select the “UF” option, this also acts as a search tag within the presets browser.
+
+Section 3 (Utilities):
+  Help (Toggle on/off):
+    Shows/Hides the hover-help-bubble that helps you navigate everything inside sUIte Designer (does NOT AFFECT the bubble hovering over the cursor while hovering and interacting within the canvas section, that CANNOT be disabled)
+  Options:
+    Populates the settings panel to the right of the canvas section (more on that later)
+      sUIte Theme:
+        Presets (drop-down menu):
+          Dark (default)
+            Tasteful dark background with readable and yet subdued whites to greyish tints, preferably blue and teal hues and white to white-grey text so that you’re not getting flashed by the bright and harsh text, so make it subdued.
+          Light:
+            Tasteful light background with somewhat vivid blues/teals and black text, preferably blue and teal hues and white to white-grey text so that you’re not getting flashed by the bright and harsh text, so make it subdued.
+      Snap:
+        Aforementioned slider control that dictates the snapping distance (must click within 2.5px of a snap point to snap, otherwise it’s free-place IF it’s not WITHIN 2.5px of a line in the grid). Snapping positions are the corners of the squares/rectangles that make up the grid, 2 sliders, width and height with the option next to them to link them, which changes the grid proportionally and also the snap points.
+
+
+Below the toolbar: Left: Frames/Layers:
+  Section that contains:
+    Parent:
+      This is the global intractable group/collection of regions and elements such as but NOT LIMITED to Player Frame, Target Frame, Chat Frame, Character Info Frame and ANY frame, windowed, widgeted, UI, UX or whatever, again, you’re SUPPOSED to be able to make ANYTHING that’s a part of WoW, even replicate or make your own versions of another addon, such as but NOT LIMITED to damage meters, threat meters, buff/debuff bars, map, minimap, LITERALLY ALL ASPECTS of WoW CAN be replicated, however it doesn’t use ANY of WoW’s art, it uses solids that can be styled in various ways such as but NOT LIMITED to ramps, swirls and whatever designs you can come up with-
+        Layer name examples (NOT LIMITED to THESE options):
+          Player HP (%) Layer [#]
+          Player Resource (%) Layer [#]
+          Player XP (%) Layer [#]
+          Player HP (X/Y) Layer [#]
+          Player Resource (X/Y) Layer [#]
+          Player XP (X/Y) Layer [#]
+          Region Visual [#]
+          Region Player HP Bar [#]
+          Region Visual [#]
+          Region Player Resource Bar [#]
+  Section below the Frames/Layers that contains buttons:
+    New Parent.
+      Populates the Frames/Layers section with a new parent. Can be used at ANY point, NOTHING NEEDS to be selected.
+    Remove Parent:
+      Removes the SELECTED parent, if none ARE selected, this is inactive and greyed out.
+    New layer.
+      Renames to what it is depending on what it is, such as but NOT LIMITED to the example layers. NEEDS to have a parent SELECTED to be populated as the SELECTED PARENT’S CHILD.
+    Remove Layer:
+      Removes the SELECTED layer.
+
+Below the toolbar: Center: Canvas section:
+  Has a set 0x0 at the top left of the canvas’ section.
+  Visual-style layers can’t overlap anything but other Visual-style layers in a normal layer hierarchy fashion, Active-type layers with functionality can overlap other Active-type layers AND Visual-type layers, no matter where they are in the layer hierarchy and parent boundaries can overlap other parent boundaries, Active-type layers AND Visual-type layers.
+  You get a 1920x1080 work area, this is your main UI, which are things like the minimap, action bars, chat frame and so on and the outside areas are for your windows such as but not limited to the character info panel window, options window and such and THIS section OBVIOUSLY HAS A GRID AS WELL
+.
+
+
+Below the toolbar: Right: 
+  Options from the options menu and CONTEXTUAL menus for the parents and layers.
+
+ALL bounding boxes are DYNAMIC by DEFAULT, HOWEVER, you CAN TOGGLE making them DEFINED and IF there’s a spill-over, a scroll bar appears for the directions it spills over to (ONLY for parents and layers, NOT sUIte’s UI/UX itself).
+
+This should also be a buildless project where if you want to change LITERALLY ANYTHING, you can and you do NOT HAVE TO build or rebuild to apply the changes, just shut the designer down and start it again to apply the changes AFTER the .exe has been SUCCESSFULLY been built.

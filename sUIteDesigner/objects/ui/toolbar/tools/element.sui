@@ -1,0 +1,9 @@
+kind=button
+area=toolbar.tools
+label=Element
+id=toolbar_element
+order=5
+w=78
+group=normal
+action=tool.set
+action.arg1=Element

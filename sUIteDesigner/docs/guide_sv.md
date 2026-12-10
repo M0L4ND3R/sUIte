@@ -1,0 +1,185 @@
+# sUIte Designer — Så använder du det
+
+*En enkel guide. Du behöver inte kunna programmera!*
+
+---
+
+## Vad är sUIte Designer?
+
+I World of Warcraft ser du massor av rutor och mätare på skärmen: din hälsomätare, din manamätare, ditt namn, minikartan och så vidare. Allt det kallas **UI** (användargränssnitt).
+
+**Med sUIte Designer kan du rita ditt eget UI**, precis som i ett ritprogram. Du bestämmer hur din hälsomätare ser ut, var den sitter och vilken form den har. Sedan gör ett hjälp-addon i spelet om din teckning till ett riktigt UI som fungerar.
+
+> Tänk på det som en LEGO-beskrivning. Du ritar beskrivningen i sUIte Designer, och addonet bygger den inne i spelet.
+
+---
+
+## Starta programmet
+
+1. Öppna mappen **sUIteDesigner**.
+2. Dubbelklicka på **`sUIteDesigner.exe`**.
+3. Ett fönster öppnas. Klart!
+
+⚠️ Kör **aldrig** `build.bat` och rör aldrig mappen `build`. Programmet är redan färdigbyggt.
+
+---
+
+## Det här ser du på skärmen
+
+```
++---------------------------------------------------------------+
+|  VERKTYGSFÄLT:  Tools  |  Project  |  Utilities                |
++---------------+-------------------------------+---------------+
+|               |                               |               |
+|  FRAMES /     |          CANVAS               |  OPTIONS /    |
+|  LAYERS       |   (här ritar du)              |  PROPERTIES   |
+|               |                               |               |
++---------------+-------------------------------+---------------+
+```
+
+| Del | Vad det är |
+|---|---|
+| **Verktygsfältet** (överst) | Knappar för verktyg, sparande och inställningar. |
+| **Frames / Layers** (vänster) | En lista över allt du har gjort, sorterat i grupper. |
+| **Canvas** (mitten) | Ditt ritpapper. Rutan som heter **1920 x 1080** är din spelskärm. |
+| **Options / Properties** (höger) | Inställningar för det du har klickat på. |
+
+---
+
+## Två viktiga ord: Parent och Layer
+
+- En **Parent** är en **låda som håller ihop saker**. Exempel: "Player Frame".
+- En **Layer** (lager) är **en sak inuti lådan**. Exempel: "hälsomätaren" eller "bakgrunden".
+
+> En Parent är som en skolväska 🎒. Lagren är böckerna i väskan.
+
+**Till vänster:**
+- **New Parent** gör en ny väska.
+- **New Layer** lägger en ny bok i väskan du har klickat på.
+- **Remove Parent** slänger väskan.
+- **Remove + Items** slänger lagret **OCH allt som är ritat i det**. Var försiktig!
+
+---
+
+## Verktygen (uppe till vänster)
+
+### 🖐️ Navigate (flytta runt)
+- **Håll in vänster musknapp och dra** för att flytta papperet.
+- **Rulla på mushjulet** för att zooma in och ut.
+
+### 👆 Select (välja saker)
+- **Klicka** på en form för att välja den.
+- **Dra över en tom yta** för att göra en ruta. Allt inuti rutan blir valt.
+- **Dra i formen** för att flytta den.
+- **Dra i de små fyrkanterna** i hörnen och på sidorna för att göra den större eller mindre.
+- **Dra precis utanför en hörnfyrkant** för att snurra den.
+
+### ✏️ Draw (rita former)
+Det här är det viktigaste verktyget!
+
+1. **Klicka** för att sätta ut en prick (en "punkt").
+2. **Klicka igen någon annanstans.** Det kommer en linje mellan prickarna.
+3. **Klicka och dra** i stället för att bara klicka, så blir linjen **böjd**.
+4. När du är klar väljer du ett av dessa:
+   - **Klicka på den allra första pricken igen** → formen stängs. Det kallas en **Region** (en ifylld form, till exempel en mätare).
+   - **Tryck Enter** → linjen förblir öppen. Det kallas en **Stroke** (bara en linje).
+5. **Tryck Esc** om du vill sluta och slänga teckningen.
+
+**Extra knep:**
+- **Högerklicka på en prick** för att växla mellan ett skarpt hörn och olika sorters kurvor.
+- **Klicka på en linje** för att lägga till en ny prick mitt på den.
+
+**Rutnätet (Grid snap):** Papperet har små rutor. Om du klickar **väldigt nära** ett hörn på en ruta, hoppar pricken exakt dit. Då blir det lätt att göra raka, snygga linjer!
+
+**Rakhjälpen:** Om din linje är *nästan* vågrät, *nästan* rakt upp eller *nästan* perfekt sned, gör programmet den helt rak åt dig. Håll inne **Shift** när du klickar om du vill ha en sned vinkel med flit. Bara om du **drar** med musen när du klickar blir det en kurva.
+
+**Små former:** Zooma in med mushjulet först. Klickar du precis på en linje du redan ritat lägger programmet till en prick på den linjen i stället.
+
+### 🛤️ Pathing (åt vilket håll en mätare fylls)
+- Klicka ut prickar för att göra en väg. **Tryck Enter eller dubbelklicka** för att bli klar.
+- Senare ska det här tala om för spelet åt vilket håll en mätare fylls: från vänster till höger, nerifrån och upp och så vidare.
+
+### ↔️ Stretch
+- Gör en form större eller mindre. *(De speciella sträckinställningarna för varje linje kommer senare.)*
+
+### 🧩 Element
+- Ritar en ruta som senare ska visa information från spelet, till exempel "Player HP %". *(Kopplingen till riktig spelinformation kommer senare.)*
+
+### 📋 Copy och 📌 Paste
+- **Ctrl + C** kopierar det du har valt.
+- **Ctrl + V** klistrar in det.
+
+---
+
+## Färger och inställningar (höger sida)
+
+Klicka på ett lager eller en form, så visar höger sida dess inställningar:
+
+- **Fill Color**: färgen inuti en form.
+- **Stroke Color**: färgen på linjen runt formen.
+- **Region Settings**: extra inställningar för stängda former.
+- **Player frame / Settings window / Chat widget / Custom frame**: talar om för programmet vad en Parent ska vara.
+- **Keep as Vis Layer / Use as progress bar**: är lagret bara en bild, eller en mätare som fylls?
+
+**Knappen Options (uppe till höger):**
+- **Dark / Light**: byter programmets färger (mörkt eller ljust).
+- **Grid Snap**: stänger av eller sätter på att prickarna hoppar till rutnätet.
+- **Snap Width / Snap Height**: hur stora rutorna är (0 = av, upp till 100).
+- **Link Width / Height**: gör att båda reglagen alltid är lika.
+
+---
+
+## Spara ditt arbete 💾
+
+| Gör så här | Tangenter | Knapp |
+|---|---|---|
+| Spara | **Ctrl + S** | **Save** |
+| Spara som en ny fil | **Ctrl + Shift + S** | **Save As** |
+| Öppna en sparad fil | **Ctrl + O** | **Load** |
+| Börja ett nytt tomt projekt | **Ctrl + N** | **New** |
+
+⚠️ **Se upp:** **New** (Ctrl + N) tömmer allt **direkt** och frågar inte "Är du säker?". **Spara först!**
+
+---
+
+## Få in din design i spelet 🎮
+
+Så här fungerar **Export**:
+
+1. **Spara** din design först (**Ctrl+S**).
+2. Tryck på **Export**. Ett fönster öppnas med alla dina lager.
+3. Klicka på varje lager och berätta vad det är:
+   - **Frame:** vilken ram det hör till, till exempel "Player".
+   - **Frame follows:** vem ramen handlar om, till exempel `player` (du) eller `target` (den du siktar på).
+   - **Use layer as:** en **Picture** (bild), en **Bar** (mätare som fylls och töms) eller en **Text**.
+   - **Shows:** vad mätaren eller texten visar, till exempel **Health %** eller **XP %**.
+   > Tips: välj ditt sparade projekt under **Project file**, så fylls namnen i åt dig. Fönstret kommer också ihåg dina svar till nästa gång.
+4. Ge din layout ett namn och tryck på **Export**. En ny mapp som heter `sUIte_Layout_<ditt namn>` skapas i projektmappen och i WoW:s mapp `Interface\AddOns`.
+5. **Starta om spelet** (det räcker inte med `/reload` för en helt ny mapp).
+6. Skriv **`/suite layouts`** i spelet och klicka på din layout. 🎉
+7. Skriv **`/suite unlock`** för att flytta runt saker, och **`/suite lock`** när du är klar.
+
+---
+
+## Vad fungerar nu, och vad kommer senare?
+
+| ✅ Fungerar nu | 🔜 Kommer senare |
+|---|---|
+| Rita linjer och former, **Export** (nytt!) | |
+| Kurvor och rutnät | Hjälpbubblor |
+| Flytta, ändra storlek, snurra | Presets och Share |
+| Parents och Layers | Sträckinställningar för varje linje |
+| Färger, mörkt/ljust tema | Element kopplade till spelinformation |
+| Spara och öppna filer | Oändligt ritpapper |
+
+---
+
+## Snabba tips 💡
+
+1. **Spara ofta!** Ctrl + S är din bästa vän.
+2. **Gör en Parent först**, och rita sedan. Teckningen hamnar i den.
+3. **Sätt på Grid Snap** för snygga, raka former.
+4. **Stäng dina former** (klicka på första pricken) om du vill ha en ifylld mätare.
+5. **Remove + Items raderar allt i ett lager.** Tänk efter två gånger!
+
+Ha kul när du designar! 🎨

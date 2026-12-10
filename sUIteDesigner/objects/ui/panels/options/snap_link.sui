@@ -1,0 +1,8 @@
+kind=button
+area=right.options
+label=Link Width / Height
+id=snap_link_toggle
+action=canvas.snap-link
+group=
+order=7
+scope=options

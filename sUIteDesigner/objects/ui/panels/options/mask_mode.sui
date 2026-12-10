@@ -1,0 +1,8 @@
+kind=button
+area=right.properties
+label=Region Settings
+id=property_mask_settings
+action=appearance.mask-toggle
+group=
+order=20
+scope=draw

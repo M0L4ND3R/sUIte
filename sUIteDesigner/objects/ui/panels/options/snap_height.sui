@@ -1,0 +1,9 @@
+kind=slider
+area=right.options
+label=Snap Height
+group=0 - 100 px
+id=snap_height
+action=canvas.snap-spacing
+action.arg1=height
+order=6
+scope=options

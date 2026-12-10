@@ -1,0 +1,12 @@
+# The designer's build folder and build script stay local (see sUIteDesigner/AGENT.md).
+sUIteDesigner/build/
+sUIteDesigner/build.bat
+
+# Machine-specific or temporary files
+sUIteDesigner/logs/
+sUIteDesigner/.remember/
+sUIteDesigner/objects/modules/sUIteExport/sUIteExport.ini
+sUIteDesigner/objects/modules/sUIteExport/sUIteExport.diag
+*.suiDoc.bak
+Thumbs.db
+desktop.ini

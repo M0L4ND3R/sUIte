@@ -1,0 +1,7 @@
+kind=button
+area=toolbar.project
+label=Load
+id=toolbar_load
+order=3
+w=62
+action=document.open

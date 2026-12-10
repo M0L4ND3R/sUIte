@@ -1,0 +1,377 @@
+-- ============================================================
+-- WORLD OF WARCRAFT: FOREVER
+-- Interface: 16001
+-- Language: Lua 5.1
+-- ============================================================
+
+WOW_FOREVER = {
+
+    CLIENT = {
+        Build = "1.60.1",
+        Interface = 16001,
+        Language = "Lua 5.1",
+        Engine = "Modern Retail-family UI engine",
+    },
+
+    -- ========================================================
+    -- CORE / CLIENT
+    -- ========================================================
+
+    CORE = {
+        "C_AddOns",
+        "C_Console",
+        "C_CVar",
+        "C_Timer",
+        "C_EventUtils",
+        "C_UI",
+        "C_Utils",
+        "C_SharedCharacterServices",
+        "C_System",
+        "C_Perf",
+    },
+
+    -- ========================================================
+    -- PLAYER / CHARACTER / UNITS
+    -- ========================================================
+
+    UNITS = {
+        "Unit",
+        "PlayerScript",
+        "C_PlayerInfo",
+        "C_PlayerChoice",
+        "C_ClassTalents",
+        "C_SpecializationInfo",
+        "C_ClassColor",
+        "C_Race",
+        "C_PetInfo",
+        "C_PetJournal",
+        "C_UnitAuras",
+        "C_UnitStats",
+        "C_Unit",
+        "C_UnitFrame",
+        "C_UnitThreat",
+        "C_UnitPower",
+        "C_UnitHealth",
+    },
+
+    -- ========================================================
+    -- COMBAT / SPELLS / ABILITIES
+    -- ========================================================
+
+    COMBAT = {
+        "C_Spell",
+        "C_SpellBook",
+        "C_SpellActivationOverlay",
+        "C_ActionBar",
+        "C_CombatLog",
+        "C_CombatText",
+        "C_Threat",
+        "C_Cooldown",
+        "C_UnitAuras",
+        "C_DamageMeter",
+        "C_EncounterEvents",
+        "C_InstanceEncounter",
+        "C_PvP",
+    },
+
+    -- ========================================================
+    -- INVENTORY / ITEMS / EQUIPMENT
+    -- ========================================================
+
+    ITEMS = {
+        "C_Item",
+        "C_Container",
+        "C_EquipmentSet",
+        "C_Transmog",
+        "C_TransmogCollection",
+        "C_TransmogOutfitInfo",
+        "C_TradeSkillUI",
+        "C_AccountStore",
+        "C_Loot",
+        "C_Cursor",
+        "C_Bank",
+        "C_ItemSocketInfo",
+        "C_ItemUpgrade",
+    },
+
+    -- ========================================================
+    -- QUESTS / WORLD / EXPLORATION
+    -- ========================================================
+
+    WORLD = {
+        "C_QuestLog",
+        "C_QuestInfo",
+        "C_Map",
+        "C_MapExplorationInfo",
+        "C_WorldMap",
+        "C_Minimap",
+        "C_AreaPoiInfo",
+        "C_AdventureMap",
+        "C_GossipInfo",
+        "C_TaxiMap",
+        "C_FlightMap",
+        "C_Waypoint",
+        "C_Scenario",
+        "C_InstanceInfo",
+        "C_ZoneAbility",
+    },
+
+    -- ========================================================
+    -- SOCIAL / GROUPS / GUILDS
+    -- ========================================================
+
+    SOCIAL = {
+        "C_ChatInfo",
+        "C_FriendList",
+        "C_GuildInfo",
+        "C_PartyInfo",
+        "C_RaidInfo",
+        "C_Club",
+        "C_ClubFinder",
+        "C_Community",
+        "C_VoiceChat",
+        "C_LFGInfo",
+        "C_LFGList",
+        "C_Ping",
+    },
+
+    -- ========================================================
+    -- PROFESSIONS / ECONOMY
+    -- ========================================================
+
+    ECONOMY = {
+        "C_TradeSkillUI",
+        "C_AuctionHouse",
+        "C_CraftingOrders",
+        "C_Mail",
+        "C_Merchant",
+        "C_Trade",
+        "C_CurrencyInfo",
+        "C_AccountStore",
+    },
+
+    -- ========================================================
+    -- UI COMPONENTS / WIDGETS
+    -- ========================================================
+
+    UI = {
+
+        -- Base components
+        Frame = "CreateFrame('Frame')",
+        Button = "CreateFrame('Button')",
+        CheckButton = "CreateFrame('CheckButton')",
+        EditBox = "CreateFrame('EditBox')",
+        ScrollFrame = "CreateFrame('ScrollFrame')",
+        Slider = "CreateFrame('Slider')",
+        StatusBar = "CreateFrame('StatusBar')",
+        MessageFrame = "CreateFrame('MessageFrame')",
+        SimpleHTML = "CreateFrame('SimpleHTML')",
+
+        -- Visual components
+        Texture = "Frame:CreateTexture()",
+        FontString = "Frame:CreateFontString()",
+        Line = "Frame:CreateLine()",
+        MaskTexture = "Frame:CreateMaskTexture()",
+
+        -- Model components
+        Model = "CreateFrame('Model')",
+        PlayerModel = "CreateFrame('PlayerModel')",
+        DressUpModel = "CreateFrame('DressUpModel')",
+        ModelScene = "CreateFrame('ModelScene')",
+        PlayerModelScene = "CreateFrame('PlayerModelScene')",
+
+        -- Other components
+        Cooldown = "CreateFrame('Cooldown')",
+        ColorSelect = "CreateFrame('ColorSelect')",
+        GameTooltip = "GameTooltip",
+        AnimationGroup = "Frame:CreateAnimationGroup()",
+        MovieFrame = "CreateFrame('MovieFrame')",
+    },
+
+    -- ========================================================
+    -- UI WIDGET API FAMILIES
+    -- ========================================================
+
+    WIDGET_APIS = {
+        "FrameAPI",
+        "SimpleFrameAPI",
+        "SimpleRegionAPI",
+        "SimpleScriptRegionAPI",
+        "SimpleTextureBaseAPI",
+        "SimpleTextureAPI",
+        "SimpleFontStringAPI",
+        "SimpleEditBoxAPI",
+        "SimpleModelAPI",
+        "SimpleButtonAPI",
+        "SimpleScrollFrameAPI",
+        "SimpleSliderAPI",
+        "SimpleStatusBarAPI",
+        "SimpleAnimationAPI",
+        "FrameAPIModelSceneFrameActorBase",
+    },
+
+    -- ========================================================
+    -- UI BEHAVIOUR / INPUT
+    -- ========================================================
+
+    INPUT = {
+        "Input",
+        "C_KeyBindings",
+        "C_GamePad",
+        "C_Mouse",
+        "C_Touch",
+        "C_EditMode",
+        "C_Ping",
+        "C_Binding",
+    },
+
+    -- ========================================================
+    -- AUDIO / VIDEO / GRAPHICS
+    -- ========================================================
+
+    MEDIA = {
+        "C_Sound",
+        "C_VideoOptions",
+        "C_Graphics",
+        "C_Texture",
+        "C_Model",
+        "C_Camera",
+        "C_Movie",
+        "C_Music",
+    },
+
+    -- ========================================================
+    -- ADDON DEVELOPMENT
+    -- ========================================================
+
+    ADDON_DEVELOPMENT = {
+        "C_AddOns",
+        "C_AddOnProfiler",
+        "C_Profiler",
+        "C_Debug",
+        "C_Timer",
+        "C_EventUtils",
+        "C_ScriptExecution",
+        "C_Macro",
+        "C_Settings",
+    },
+
+    -- ========================================================
+    -- GLOBAL UI FUNCTIONS
+    -- ========================================================
+
+    GLOBAL_UI = {
+        "CreateFrame",
+        "CreateFont",
+        "CreateFramePool",
+        "CreateTexture",
+        "CreateAnimationGroup",
+        "GetCursorPosition",
+        "GetMouseFocus",
+        "GetScreenWidth",
+        "GetScreenHeight",
+        "InCombatLockdown",
+        "RegisterStateDriver",
+        "RegisterAttributeDriver",
+        "hooksecurefunc",
+        "issecretvalue",
+        "Enum",
+    },
+
+    -- ========================================================
+    -- COMMON UI EVENTS
+    -- ========================================================
+
+    EVENTS = {
+        "ADDON_LOADED",
+        "PLAYER_LOGIN",
+        "PLAYER_ENTERING_WORLD",
+        "PLAYER_LOGOUT",
+        "PLAYER_REGEN_DISABLED",
+        "PLAYER_REGEN_ENABLED",
+        "UNIT_HEALTH",
+        "UNIT_POWER_UPDATE",
+        "UNIT_AURA",
+        "UNIT_SPELLCAST_START",
+        "UNIT_SPELLCAST_STOP",
+        "PLAYER_TARGET_CHANGED",
+        "PLAYER_FOCUS_CHANGED",
+        "BAG_UPDATE",
+        "ACTIONBAR_UPDATE_STATE",
+        "ACTIONBAR_UPDATE_COOLDOWN",
+        "CHAT_MSG_SAY",
+        "CHAT_MSG_WHISPER",
+        "GROUP_ROSTER_UPDATE",
+        "ZONE_CHANGED_NEW_AREA",
+        "QUEST_LOG_UPDATE",
+        "PLAYER_EQUIPMENT_CHANGED",
+    },
+
+    -- ========================================================
+    -- UI LAYOUT / POSITIONING
+    -- ========================================================
+
+    LAYOUT = {
+        "SetPoint",
+        "ClearAllPoints",
+        "SetAllPoints",
+        "SetSize",
+        "SetWidth",
+        "SetHeight",
+        "SetScale",
+        "SetAlpha",
+        "SetFrameStrata",
+        "SetFrameLevel",
+        "SetClampedToScreen",
+        "SetMovable",
+        "StartMoving",
+        "StopMovingOrSizing",
+        "SetResizable",
+        "SetHitRectInsets",
+    },
+
+    -- ========================================================
+    -- UI VISIBILITY / INTERACTION
+    -- ========================================================
+
+    BEHAVIOUR = {
+        "Show",
+        "Hide",
+        "SetShown",
+        "IsShown",
+        "IsVisible",
+        "Enable",
+        "Disable",
+        "SetEnabled",
+        "SetScript",
+        "HookScript",
+        "RegisterEvent",
+        "UnregisterEvent",
+        "RegisterUnitEvent",
+        "SetPropagateKeyboardInput",
+        "EnableMouse",
+        "EnableMouseWheel",
+        "SetMouseClickEnabled",
+        "SetMouseMotionEnabled",
+    },
+
+}
+
+-- IN-GAME:
+
+/apiexport
+/reload
+
+-- OUTPUT:
+-- WTF/Account/<account>/SavedVariables/WowApiExport.lua
+
+-- The export contains:
+-- 1. API namespaces
+-- 2. Functions
+-- 3. Function arguments
+-- 4. Return values
+-- 5. Events
+-- 6. Structures
+-- 7. Enumerations
+-- 8. Console commands and CVars
+

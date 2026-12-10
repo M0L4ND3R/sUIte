@@ -1,0 +1,6 @@
+## Interface: 16001
+## Title: sUIte Layout - Lightning Test
+## Notes: Made with sUIte Designer. Choose it in game with /suite layouts.
+## Dependencies: sUIte
+
+layout.lua

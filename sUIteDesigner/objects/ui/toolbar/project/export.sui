@@ -1,0 +1,7 @@
+kind=button
+area=toolbar.project
+label=Export
+id=toolbar_export
+order=4
+w=70
+action=suite.export

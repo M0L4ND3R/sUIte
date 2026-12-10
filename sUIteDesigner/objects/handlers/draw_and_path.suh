@@ -1,0 +1,321 @@
+# Editable tool handlers. These route input to reusable native path commands.
+#
+# Straight-line guidance (Draw and Pathing):
+#   - Every point is put exactly on the nearest grid "+" (grid size from
+#     Options). The host also snaps within 3 screen pixels
+#     (setting.canvas.snap_tolerance_screen_px in objects/ui/layout/panels.sui).
+#   - Holding Shift draws freely: no grid, no straightening.
+#   - A new point that is almost level, almost upright or almost 45 degrees
+#     from the previous point is lined up exactly, so lines come out straight.
+#     Other angles are left as they are.
+#   - A click only makes a curve when the mouse is dragged on purpose: small
+#     wobbles while clicking are ignored, so clicks give sharp corners.
+# Tune it in `event app.start` at the bottom of this file.
+
+event tool.changed
+if $path.drawing == true
+    if $tool.active != Draw
+        call path.finish false
+    endif
+endif
+if $pathing.drawing == true
+    if $tool.active != Pathing
+        call path.finish false
+    endif
+endif
+end
+
+event pointer.left.down
+if $pointer.in_canvas == true
+    if $tool.active == Draw
+        copy draw.x $canvas.x
+        copy draw.y $canvas.y
+        if $path.drawing == true
+            emit draw.straighten
+        endif
+        emit draw.snap
+        if $path.drawing != true
+            copy draw.first.x $draw.x
+            copy draw.first.y $draw.y
+        endif
+        call path.pointer-down $draw.x $draw.y
+        emit draw.remember
+        consume
+    endif
+    if $tool.active == Pathing
+        copy draw.x $canvas.x
+        copy draw.y $canvas.y
+        if $pathing.drawing == true
+            emit draw.straighten
+        endif
+        emit draw.snap
+        if $pathing.drawing != true
+            copy draw.first.x $draw.x
+            copy draw.first.y $draw.y
+        endif
+        call pathing.pointer-down $draw.x $draw.y
+        emit draw.remember
+        consume
+    endif
+endif
+end
+
+# Remembers the point just placed and where the click started on screen.
+event draw.remember
+copy draw.last.x $draw.x
+copy draw.last.y $draw.y
+copy draw.down.x $pointer.x
+copy draw.down.y $pointer.y
+set draw.dragging false
+end
+
+# Puts the point exactly on the nearest grid "+" so straightened lines stay
+# exact (the host would otherwise snap x and y separately and bend 45 degree
+# lines). Uses the grid size from Options. Shift skips it.
+event draw.snap
+if $draw.shift == true
+    stop
+endif
+if $draw.grid_snap != true
+    stop
+endif
+copy draw.grid $setting.canvas.snap_width
+if $draw.grid > 0
+    divide draw.x $draw.grid
+    round draw.x $draw.x
+    multiply draw.x $draw.grid
+endif
+copy draw.grid $setting.canvas.snap_height
+if $draw.grid > 0
+    divide draw.y $draw.grid
+    round draw.y $draw.y
+    multiply draw.y $draw.grid
+endif
+end
+
+# Lines the new point (draw.x, draw.y) up with the previous point
+# (draw.last.x, draw.last.y) when it is close to level, upright or 45 degrees.
+event draw.straighten
+if $draw.straight != true
+    stop
+endif
+# SHIFT means "draw freely" (docs/sUIteDesignerDoc.md).
+if $draw.shift == true
+    stop
+endif
+# Clicking on (or next to) the first point closes the shape: leave that alone.
+copy draw.t $draw.x
+subtract draw.t $draw.first.x
+if $draw.t < 0
+    multiply draw.t -1
+endif
+copy draw.u $draw.y
+subtract draw.u $draw.first.y
+if $draw.u < 0
+    multiply draw.u -1
+endif
+add draw.t $draw.u
+if $draw.t < $draw.keep_near
+    stop
+endif
+
+copy draw.dx $draw.x
+subtract draw.dx $draw.last.x
+copy draw.dy $draw.y
+subtract draw.dy $draw.last.y
+copy draw.adx $draw.dx
+if $draw.adx < 0
+    multiply draw.adx -1
+endif
+copy draw.ady $draw.dy
+if $draw.ady < 0
+    multiply draw.ady -1
+endif
+
+# Almost level: same height as the previous point.
+copy draw.limit $draw.adx
+multiply draw.limit $draw.straight_tolerance
+if $draw.ady <= $draw.limit
+    copy draw.y $draw.last.y
+    stop
+endif
+
+# Almost upright: same column as the previous point.
+copy draw.limit $draw.ady
+multiply draw.limit $draw.straight_tolerance
+if $draw.adx <= $draw.limit
+    copy draw.x $draw.last.x
+    stop
+endif
+
+# Almost 45 degrees: equal steps across and down.
+copy draw.diff $draw.adx
+subtract draw.diff $draw.ady
+if $draw.diff < 0
+    multiply draw.diff -1
+endif
+copy draw.limit $draw.adx
+maximum draw.limit $draw.ady
+multiply draw.limit $draw.straight_tolerance
+if $draw.diff <= $draw.limit
+    copy draw.d $draw.adx
+    add draw.d $draw.ady
+    divide draw.d 2
+    # Whole grid steps, so both ends of the slant sit on a grid "+".
+    copy draw.grid $setting.canvas.snap_width
+    if $draw.grid_snap == true
+        if $draw.grid > 0
+            divide draw.d $draw.grid
+            round draw.d $draw.d
+            multiply draw.d $draw.grid
+        endif
+    endif
+    copy draw.x $draw.last.x
+    copy draw.y $draw.last.y
+    if $draw.dx < 0
+        subtract draw.x $draw.d
+    else
+        add draw.x $draw.d
+    endif
+    if $draw.dy < 0
+        subtract draw.y $draw.d
+    else
+        add draw.y $draw.d
+    endif
+endif
+end
+
+event pointer.move
+if $tool.active == Draw
+    if $path.pointer.active == true
+        # Only a real drag (more than draw.drag_start screen pixels) bends the line.
+        if $draw.dragging != true
+            copy draw.mx $pointer.x
+            subtract draw.mx $draw.down.x
+            if $draw.mx < 0
+                multiply draw.mx -1
+            endif
+            copy draw.my $pointer.y
+            subtract draw.my $draw.down.y
+            if $draw.my < 0
+                multiply draw.my -1
+            endif
+            add draw.mx $draw.my
+            if $draw.mx >= $draw.drag_start
+                set draw.dragging true
+            endif
+        endif
+        if $draw.dragging == true
+            call path.pointer-move $canvas.x $canvas.y $pointer.x $pointer.y
+        endif
+        consume
+    endif
+endif
+end
+
+event pointer.left.up
+if $tool.active == Draw
+    if $path.pointer.active == true
+        call path.pointer-up
+        set draw.dragging false
+        consume
+    endif
+endif
+end
+
+event pointer.left.double
+if $tool.active == Draw
+    if $path.drawing == true
+        call path.finish false
+        consume
+    endif
+endif
+if $tool.active == Pathing
+    if $pathing.drawing == true
+        call path.finish false
+        consume
+    endif
+endif
+end
+
+event pointer.right.down
+if $tool.active == Draw
+    if $pointer.in_canvas == true
+        call path.point-cycle $canvas.x $canvas.y
+        if $path.point.changed == true
+            consume
+        endif
+    endif
+endif
+end
+
+# Shift (key code 16) is tracked here so Draw can skip straightening.
+event key.up
+if $key.code == 16
+    set draw.shift false
+endif
+end
+
+event key.down
+if $key.code == 16
+    set draw.shift true
+endif
+if $tool.active == Draw
+    # Protect the complete path while a control point is active. Point deletion
+    # is not exposed by the current runtime command set.
+    if $key.code == 46
+        if $path.point.selected >= 0
+            consume
+        endif
+    endif
+    # Enter and Esc only belong to Draw while a path is being drawn; otherwise
+    # they pass through (for example so Esc can still deselect).
+    if $path.drawing == true
+        if $key.code == 13
+            call path.finish false
+            consume
+        endif
+        if $key.code == 27
+            call path.cancel
+            consume
+        endif
+    endif
+endif
+if $tool.active == Pathing
+    if $pathing.drawing == true
+        if $key.code == 13
+            call path.finish false
+            consume
+        endif
+        if $key.code == 27
+            call path.cancel
+            consume
+        endif
+    endif
+endif
+end
+
+event app.start
+# No point is selected at start-up. Without a starting value the numeric
+# comparison on path.point.selected (Delete key, above) has nothing to compare.
+set path.point.selected -1
+
+# Straight-line guidance. draw.straight: true = on, false = off.
+set draw.straight true
+# Put every Draw point exactly on a grid "+": true = on, false = off.
+set draw.grid_snap true
+# How close to level/upright/45 degrees snaps straight: 0.18 is about 10 degrees.
+set draw.straight_tolerance 0.18
+# Screen pixels the mouse must move while held down before a curve starts.
+set draw.drag_start 5
+# Canvas pixels around the first point where a click closes the shape untouched.
+set draw.keep_near 8
+set draw.dragging false
+set draw.shift false
+set draw.first.x 0
+set draw.first.y 0
+set draw.last.x 0
+set draw.last.y 0
+set draw.down.x 0
+set draw.down.y 0
+end

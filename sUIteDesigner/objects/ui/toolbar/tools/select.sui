@@ -1,0 +1,9 @@
+kind=button
+area=toolbar.tools
+label=Select
+id=toolbar_select
+order=1
+w=76
+group=primary
+action=tool.set
+action.arg1=Select

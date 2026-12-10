@@ -1,0 +1,12 @@
+kind=settings
+area=system
+setting.canvas.inset=10
+setting.canvas.top_inset=43
+setting.canvas.bottom_inset=10
+setting.canvas.grid_color=#222D36
+setting.canvas.background=#11161C
+setting.canvas.design_width=1920
+setting.canvas.design_height=1080
+setting.canvas.maximum_scale=0.42
+setting.canvas.boundary_color=#6A8491
+setting.canvas.bounds_label=1920 x 1080  |  In-game screen bounds

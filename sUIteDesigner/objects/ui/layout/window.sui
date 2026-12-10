@@ -1,0 +1,10 @@
+# Window-level configuration. Values are read at application startup.
+kind=settings
+area=system
+setting.window.title=sUIte Designer
+setting.window.width=1680
+setting.window.height=980
+setting.window.minimum_width=1080
+setting.window.minimum_height=640
+setting.window.toolbar_height=70
+setting.window.status_height=25

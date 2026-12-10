@@ -1,0 +1,6 @@
+# Runtime tool selection for the current toolbar layout.
+# The selected tool is stored in FeatureEngine state for later tool handlers.
+
+event app.start
+set tool.active Navigate
+end

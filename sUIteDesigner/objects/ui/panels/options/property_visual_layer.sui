@@ -1,0 +1,9 @@
+kind=button
+area=right.properties
+label=Keep as Vis Layer
+id=visual_layer_type
+action=workspace.type
+action.arg1=Vis Layer
+group=visual
+scope=visual
+order=1

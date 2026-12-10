@@ -1,0 +1,9 @@
+kind=button
+area=right.options
+label=Light
+group=
+order=2
+scope=options
+id=theme_light
+action=theme.set
+action.arg1=light

@@ -1,0 +1,9 @@
+kind=button
+area=right.properties
+label=Use as progress bar
+id=visual_layer_bar
+action=workspace.type
+action.arg1=Progress Bar
+group=visual
+scope=visual
+order=2

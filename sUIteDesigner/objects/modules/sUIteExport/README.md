@@ -1,0 +1,76 @@
+# sUIte Export module
+
+Turns your design into a folder the WoW Forever **sUIte** addon can load. In the game you pick it with `/suite layouts`.
+
+**Status:** compiled to **`sUIteExport.suiplugin.dll`** in this folder. Restart the designer to load it. The host executable does **not** change.
+
+It was tested on 2026-12-09 against a stand-in host that served a sample design through the plugin ABI. The test covered the export window, both destinations, gradients, Bézier curves, hidden shapes, Swedish letters and reading names from a sample project file. Later the same day it ran inside the real sUIte Designer: a drawn lightning bar exported with exact coordinates, its fill colour and its export settings. Those settings are remembered for the next export. The in-game result is still to be checked.
+
+## What happens when you click Export
+
+1. **Read the design.** Every shape comes in through the plugin API: its points, Bézier handles, fill, gradient, stroke and layer number. Shapes are grouped by layer.
+2. **Remember.** The answers from your last export are loaded from `sUIteExport.ini`, which is stored next to the module.
+3. **Read the saved project (option B).** If you chose your saved `.suiDoc`, the module reads the frame and layer names and types stored in it, for example `Player Frame` and `Progress Bar`.
+4. **Ask (option C).** The **Export to WoW Forever** window lists every layer. For each one you set:
+   - **Frame:** which frame (parent) the layer belongs to.
+   - **Frame follows:** the unit, such as `player` or `target`. A frame with a unit can be clicked in game, and it hides the Blizzard frame it replaces.
+   - **Use layer as:**
+     - **Picture**
+     - **Bar** (fills and empties)
+     - **Text**
+     - **Don't export**
+   - **Shows:** health, power, XP, %, name or level. This applies to bars and texts.
+   - **Bar fills toward:** right, left, up or down.
+   - **Text align:** left, center or right.
+5. **Write the folder** to the project folder and/or WoW's `Interface\AddOns`:
+
+```
+sUIte_Layout_<Name>/
+    sUIte_Layout_<Name>.toc
+    layout.lua
+    svg/<frame>_<n>.svg        one picture per layer
+    svg/<frame>_<n>_bg.svg     the dark "empty" version of a bar
+```
+
+The format is the contract in `AddOns/sUIte/EXPORT_FORMAT.md` (format 1). Exporting the same name again replaces the old pictures in that folder. Other folders are never touched.
+
+## Why the window asks questions
+
+The plugin API gives modules the shapes but not the Frames/Layers tree: no names, no frame types, no bindings. The project rules don't allow changing the executable, so the module gets that information another way:
+- **B:** from the saved project file.
+- **C:** from you, in the export window.
+
+The `.suiDoc` binary layout is not documented for modules. Option B therefore only looks for the names and types stored as text, and fills them in when the number of layers matches. Always check what it found in the window.
+
+## Files
+
+| File | Job |
+|---|---|
+| `Plugin.cpp` | Entry point, the `suite.export` command, shared lists (values, units) |
+| `Collect.cpp` | Reads shapes, paths, fills and layer numbers from the plugin API |
+| `ProjectScan.cpp` | Option B: names and types from a saved `.suiDoc` |
+| `Dialog.cpp` | Option C: the export window (plain Win32 controls) |
+| `Settings.cpp` | Remembers answers in `sUIteExport.ini` |
+| `Writer.cpp` | Writes the SVGs, `layout.lua` and `.toc` |
+| `Model.h` | Shared types |
+
+The Export toolbar button (`objects/ui/toolbar/project/export.sui`) sends `suite.export`.
+
+## Assumptions to check on the first real export
+
+The SDK doesn't document these yet, so the module makes cautious guesses:
+- **Path handles** (`SuitePathNodeV1`) are absolute document coordinates. A handle at exactly `(0,0)` is treated as "no handle".
+- **Object flags:** bit 0 = filled, bit 1 = visible. If no object has the visible bit set, everything is exported.
+- **Gradient start and end** (`SuiteFillStyleV1`) are absolute document coordinates.
+- **Host functions** return nonzero on success, and accept a size query with capacity 0.
+- **Document coordinates:** `(0,0)` is the top-left of the 1920×1080 reference area.
+
+If a picture comes out wrong in game, start by opening its `.svg` file in a web browser and comparing it with the canvas.
+
+## Layers (found 2026-12-10)
+
+The designer reports layer 0 for every object, because the plugin API doesn't expose the Frames / Layers tree. Draw gives every new shape its own "Draw Layer", so when all shapes report the same layer, each shape becomes its own layer in the export window. The remembered answers are keyed by object id, which is saved in the project file.
+
+## Diagnostics
+
+Create an empty file `sUIteExport.diag` next to the module. Every export then writes what the designer reports about each object (id, type, flags, layer, points, custom data) to `logs/runtime.log`. Delete the file to switch diagnostics off.

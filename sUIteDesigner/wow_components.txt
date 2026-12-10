@@ -1,0 +1,1540 @@
+Context:
+  component options for:
+    "
+	+-- Parent equivalence for its properties drop-down menu options
+    |   |
+    |   +-- Layer equivalence for its properties options drop-down menu options
+	"
+
+This is an exhaustive list of every single component:
+
+WORLD OF WARCRAFT
+|
++-- 01. GAME CLIENT AND LOGIN INTERFACE
+|   |
+|   +-- Splash Screen
+|   +-- Launcher / Client Handoff
+|   +-- Login Screen
+|   +-- Account Login
+|   +-- Username Input
+|   +-- Password Input
+|   +-- Remember Account
+|   +-- Login Button
+|   +-- Authentication Status
+|   +-- Authentication Error Dialog
+|   +-- Connection Status
+|   +-- Realm Selection
+|   +-- Realm List
+|   +-- Realm Name
+|   +-- Realm Population
+|   +-- Realm Type
+|   +-- Realm Status
+|   +-- Realm Filter
+|   +-- Character Selection
+|   +-- Character List
+|   +-- Character Portrait
+|   +-- Character Name
+|   +-- Character Level
+|   +-- Character Class
+|   +-- Character Race
+|   +-- Character Model Preview
+|   +-- Character Rotation
+|   +-- Character Creation
+|   +-- Character Customization
+|   +-- Character Name Input
+|   +-- Race Selection
+|   +-- Class Selection
+|   +-- Gender Selection
+|   +-- Appearance Selection
+|   +-- Face Customization
+|   +-- Hair Customization
+|   +-- Skin Customization
+|   +-- Character Delete Dialog
+|   +-- Character Restore
+|   +-- Character Rename
+|   +-- Character Boost
+|   +-- Character Transfer
+|   +-- Enter World Button
+|   +-- Create Character Button
+|   +-- Delete Character Button
+|   +-- Character List Navigation
+|   +-- Login Notifications
+|
++-- 02. MAIN GAME HUD
+|   |
+|   +-- UIParent
+|   +-- Main Game Frame
+|   +-- World Frame
+|   +-- Viewport
+|   +-- HUD Container
+|   +-- HUD Scaling
+|   +-- HUD Positioning
+|   +-- HUD Visibility
+|   +-- HUD Edit Mode
+|   +-- HUD Layout Presets
+|   +-- HUD Reset
+|   +-- HUD Locking
+|   +-- HUD Unlocking
+|   +-- Frame Movement
+|   +-- Frame Resizing
+|   +-- Frame Snapping
+|   +-- Frame Anchoring
+|   +-- Frame Visibility
+|   +-- Frame Fading
+|   +-- Frame Layering
+|   +-- Frame Clamping
+|   +-- Frame Scaling
+|   +-- Frame Tooltips
+|   +-- Frame Context Menus
+|   +-- Frame Drag Handlers
+|   +-- Frame Resize Handles
+|   +-- Frame Highlighting
+|   +-- Frame Selection
+|   +-- Frame Focus
+|   +-- Frame Stack
+|   +-- Screen Notifications
+|   +-- Screen Overlays
+|   +-- Screen Effects
+|   +-- Fullscreen Overlays
+|   +-- Loading Overlay
+|   +-- Modal Overlay
+|   +-- Mouse Cursor
+|   +-- Game Cursor
+|   +-- Target Cursor
+|   +-- Loot Cursor
+|   +-- Interaction Cursor
+|
++-- 03. PLAYER FRAME
+|   |
+|   +-- Player Portrait
+|   +-- Player Name
+|   +-- Player Level
+|   +-- Player Class
+|   +-- Player Race
+|   +-- Player Health Bar
+|   +-- Player Health Text
+|   +-- Player Health Percentage
+|   +-- Player Resource Bar
+|   +-- Player Resource Text
+|   +-- Player Resource Percentage
+|   +-- Player Mana Bar
+|   +-- Player Rage Bar
+|   +-- Player Energy Bar
+|   +-- Player Focus Bar
+|   +-- Player Runic Power Bar
+|   +-- Player Class Resource Indicators
+|   +-- Player Alternate Power Bar
+|   +-- Player Absorb Bar
+|   +-- Player Incoming Healing Bar
+|   +-- Player Incoming Heal Absorb
+|   +-- Player Combat Indicator
+|   +-- Player Rested Indicator
+|   +-- Player PvP Indicator
+|   +-- Player PvP Status
+|   +-- Player Raid Target Indicator
+|   +-- Player Leader Indicator
+|   +-- Player Role Indicator
+|   +-- Player Ready Check Indicator
+|   +-- Player Resurrection Indicator
+|   +-- Player Status Icons
+|   +-- Player Buffs
+|   +-- Player Debuffs
+|   +-- Player Aura Indicators
+|   +-- Player Frame Menu
+|   +-- Player Frame Tooltip
+|
++-- 04. TARGET FRAME
+|   |
+|   +-- Target Portrait
+|   +-- Target Name
+|   +-- Target Level
+|   +-- Target Classification
+|   +-- Target Health Bar
+|   +-- Target Health Text
+|   +-- Target Resource Bar
+|   +-- Target Resource Text
+|   +-- Target Cast Bar
+|   +-- Target Buffs
+|   +-- Target Debuffs
+|   +-- Target Aura Indicators
+|   +-- Target Raid Marker
+|   +-- Target PvP Indicator
+|   +-- Target Elite Indicator
+|   +-- Target Rare Indicator
+|   +-- Target Boss Indicator
+|   +-- Target Threat Indicator
+|   +-- Target Combo Points
+|   +-- Target Frame Menu
+|   +-- Target Frame Tooltip
+|   +-- Target-of-Target Frame
+|   +-- Target-of-Target Portrait
+|   +-- Target-of-Target Name
+|   +-- Target-of-Target Health
+|   +-- Target-of-Target Resource
+|
++-- 05. FOCUS FRAME
+|   |
+|   +-- Focus Portrait
+|   +-- Focus Name
+|   +-- Focus Level
+|   +-- Focus Health
+|   +-- Focus Resource
+|   +-- Focus Cast Bar
+|   +-- Focus Buffs
+|   +-- Focus Debuffs
+|   +-- Focus Raid Marker
+|   +-- Focus Frame Menu
+|   +-- Focus-of-Focus Frame
+|
++-- 06. PARTY AND RAID FRAMES
+|   |
+|   +-- Party Frame
+|   +-- Party Member Frame
+|   +-- Party Member Portrait
+|   +-- Party Member Name
+|   +-- Party Member Health
+|   +-- Party Member Resource
+|   +-- Party Member Role
+|   +-- Party Member Leader Indicator
+|   +-- Party Member Offline Indicator
+|   +-- Party Member Dead Indicator
+|   +-- Party Member Ghost Indicator
+|   +-- Party Member Range Indicator
+|   +-- Party Member Buffs
+|   +-- Party Member Debuffs
+|   +-- Party Member Incoming Healing
+|   +-- Party Member Absorbs
+|   +-- Party Member Aggro Indicator
+|   +-- Party Pet Frame
+|   +-- Party Pet Health
+|   +-- Raid Frame
+|   +-- Raid Group Header
+|   +-- Raid Group Container
+|   +-- Raid Member Frame
+|   +-- Raid Member Portrait
+|   +-- Raid Member Name
+|   +-- Raid Member Health
+|   +-- Raid Member Resource
+|   +-- Raid Member Role
+|   +-- Raid Member Status
+|   +-- Raid Member Buffs
+|   +-- Raid Member Debuffs
+|   +-- Raid Member Dispels
+|   +-- Raid Member Range
+|   +-- Raid Member Aggro
+|   +-- Raid Member Incoming Healing
+|   +-- Raid Member Absorbs
+|   +-- Raid Target Icons
+|   +-- Raid Assignment Indicators
+|   +-- Raid Leader Indicator
+|   +-- Raid Assistant Indicator
+|   +-- Raid Ready Check
+|   +-- Raid Countdown
+|   +-- Raid Utility
+|   +-- Raid Frame Configuration
+|   +-- Raid Profile Editor
+|   +-- Raid Sorting
+|   +-- Raid Filtering
+|   +-- Raid Group Arrangement
+|
++-- 07. PET AND VEHICLE FRAMES
+|   |
+|   +-- Pet Frame
+|   +-- Pet Portrait
+|   +-- Pet Name
+|   +-- Pet Level
+|   +-- Pet Health
+|   +-- Pet Resource
+|   +-- Pet Happiness / Status
+|   +-- Pet Buffs
+|   +-- Pet Debuffs
+|   +-- Pet Action Bar
+|   +-- Pet Action Buttons
+|   +-- Pet Stance Buttons
+|   +-- Pet Command Buttons
+|   +-- Pet Dismiss Button
+|   +-- Pet Frame Menu
+|   +-- Vehicle Frame
+|   +-- Vehicle Health
+|   +-- Vehicle Power
+|   +-- Vehicle Seat Indicator
+|   +-- Vehicle Exit Button
+|   +-- Vehicle Action Bar
+|   +-- Possession Bar
+|   +-- Override Action Bar
+|   +-- Extra Action Button
+|   +-- Zone Ability Button
+|   +-- Vehicle Interaction Controls
+|
++-- 08. ACTION BAR SYSTEM
+|   |
+|   +-- Main Action Bar
+|   +-- Bottom Left Action Bar
+|   +-- Bottom Right Action Bar
+|   +-- Right Action Bar
+|   +-- Right Action Bar 2
+|   +-- Stance Bar
+|   +-- Pet Action Bar
+|   +-- Possess Action Bar
+|   +-- Override Action Bar
+|   +-- Extra Action Bar
+|   +-- Multi Action Bar
+|   +-- Action Bar Page Selector
+|   +-- Action Bar Buttons
+|   +-- Action Button Icons
+|   +-- Action Button Borders
+|   +-- Action Button Cooldowns
+|   +-- Action Button Cooldown Text
+|   +-- Action Button Charges
+|   +-- Action Button Charge Text
+|   +-- Action Button Count
+|   +-- Action Button Hotkeys
+|   +-- Action Button Usability
+|   +-- Action Button Range Indicator
+|   +-- Action Button Highlight
+|   +-- Action Button Proc Glow
+|   +-- Action Button Flash
+|   +-- Action Button Push Animation
+|   +-- Action Button Dragging
+|   +-- Action Button Drop Target
+|   +-- Action Button Tooltip
+|   +-- Action Button Context Menu
+|   +-- Action Slot
+|   +-- Action Slot Binding
+|   +-- Action Slot Assignment
+|   +-- Action Bar Paging
+|   +-- Action Bar Visibility
+|   +-- Action Bar Layout
+|   +-- Action Bar Edit Mode
+|   +-- Action Bar Key Bindings
+|   +-- Action Bar Micro Menu
+|   +-- Action Bar Bag Bar
+|
++-- 09. MICRO MENU
+|   |
+|   +-- Character Button
+|   +-- Spellbook Button
+|   +-- Talents Button
+|   +-- Achievements Button
+|   +-- Quest Log Button
+|   +-- Guild Button
+|   +-- Group Finder Button
+|   +-- Collections Button
+|   +-- Adventure Guide Button
+|   +-- Store Button
+|   +-- Game Menu Button
+|   +-- Friends Button
+|   +-- Help Button
+|   +-- Micro Menu Tooltips
+|   +-- Micro Menu Notifications
+|   +-- Micro Menu Button States
+|
++-- 10. BAG AND INVENTORY SYSTEM
+|   |
+|   +-- Backpack
+|   +-- Backpack Button
+|   +-- Bag Slots
+|   +-- Bag Windows
+|   +-- Bag Frame
+|   +-- Bag Container
+|   +-- Bag Slot
+|   +-- Inventory Slot
+|   +-- Inventory Item Icon
+|   +-- Inventory Item Count
+|   +-- Inventory Item Quality Border
+|   +-- Inventory Item Cooldown
+|   +-- Inventory Item Lock
+|   +-- Inventory Item New Indicator
+|   +-- Inventory Item Search
+|   +-- Inventory Search Results
+|   +-- Inventory Filtering
+|   +-- Inventory Sorting
+|   +-- Inventory Categories
+|   +-- Inventory Slot Highlight
+|   +-- Inventory Drag and Drop
+|   +-- Inventory Item Tooltip
+|   +-- Inventory Context Menu
+|   +-- Item Split Dialog
+|   +-- Item Destruction Confirmation
+|   +-- Item Binding Confirmation
+|   +-- Item Stack Count Dialog
+|   +-- Bag Slot Purchase
+|   +-- Bank
+|   +-- Bank Frame
+|   +-- Bank Container
+|   +-- Bank Bag Slots
+|   +-- Bank Tabs
+|   +-- Bank Search
+|   +-- Bank Deposit
+|   +-- Bank Withdrawal
+|   +-- Bank Item Slots
+|   +-- Bank Bag Purchase
+|   +-- Reagent Bank
+|   +-- Reagent Deposit
+|   +-- Reagent Deposit All
+|   +-- Account Bank
+|   +-- Account Bank Tabs
+|   +-- Account Bank Search
+|   +-- Account Bank Transfer
+|   +-- Void Storage
+|   +-- Void Storage Deposit
+|   +-- Void Storage Withdrawal
+|   +-- Void Storage Item Selection
+|   +-- Keyring / Key Inventory (where supported)
+|
++-- 11. CHARACTER WINDOW
+|   |
+|   +-- Character Frame
+|   +-- Character Model
+|   +-- Character Model Rotation
+|   +-- Character Equipment
+|   +-- Equipment Slots
+|   +-- Head Slot
+|   +-- Neck Slot
+|   +-- Shoulder Slots
+|   +-- Back Slot
+|   +-- Chest Slot
+|   +-- Shirt Slot
+|   +-- Tabard Slot
+|   +-- Wrist Slots
+|   +-- Hand Slots
+|   +-- Waist Slot
+|   +-- Leg Slots
+|   +-- Feet Slots
+|   +-- Finger Slots
+|   +-- Trinket Slots
+|   +-- Main Hand Slot
+|   +-- Off Hand Slot
+|   +-- Ranged Slot (where supported)
+|   +-- Equipment Comparison
+|   +-- Equipment Durability
+|   +-- Item Level
+|   +-- Character Statistics
+|   +-- Primary Attributes
+|   +-- Secondary Attributes
+|   +-- Attack Statistics
+|   +-- Spell Statistics
+|   +-- Defense Statistics
+|   +-- Resistance Statistics
+|   +-- Movement Statistics
+|   +-- Reputation Tab
+|   +-- Skills Tab
+|   +-- Currency Tab
+|   +-- Honor / PvP Statistics
+|   +-- Specialization Information
+|   +-- Equipment Manager
+|   +-- Equipment Sets
+|   +-- Equipment Set Creation
+|   +-- Equipment Set Editing
+|   +-- Equipment Set Icon Selection
+|   +-- Equipment Set Application
+|   +-- Dress-Up Button
+|   +-- Paper Doll
+|
++-- 12. SPELLBOOK AND TALENTS
+|   |
+|   +-- Spellbook Frame
+|   +-- Spellbook Tabs
+|   +-- Spellbook Pages
+|   +-- Spell Categories
+|   +-- Spell Icons
+|   +-- Spell Names
+|   +-- Spell Descriptions
+|   +-- Spell Ranks
+|   +-- Spell Costs
+|   +-- Spell Cooldowns
+|   +-- Spell Drag and Drop
+|   +-- Spell Search
+|   +-- Spell Tooltip
+|   +-- Spellbook Navigation
+|   +-- General Abilities
+|   +-- Class Abilities
+|   +-- Specialization Abilities
+|   +-- Passive Abilities
+|   +-- Professions Spells
+|   +-- Mount Spells
+|   +-- Companion Spells
+|   +-- Talents Frame
+|   +-- Talent Tabs
+|   +-- Talent Trees
+|   +-- Talent Nodes
+|   +-- Talent Connections
+|   +-- Talent Ranks
+|   +-- Talent Selection
+|   +-- Talent Point Counter
+|   +-- Talent Prerequisites
+|   +-- Talent Tooltip
+|   +-- Talent Loadouts
+|   +-- Talent Loadout Creation
+|   +-- Talent Loadout Editing
+|   +-- Talent Loadout Import
+|   +-- Talent Loadout Export
+|   +-- Talent Loadout Activation
+|   +-- Talent Reset Confirmation
+|   +-- Specialization Selection
+|   +-- Specialization Preview
+|   +-- Specialization Description
+|
++-- 13. QUEST SYSTEM
+|   |
+|   +-- Quest Frame
+|   +-- Quest Offer Frame
+|   +-- Quest Detail Frame
+|   +-- Quest Log
+|   +-- Quest Log Categories
+|   +-- Quest Log Entries
+|   +-- Quest Title
+|   +-- Quest Description
+|   +-- Quest Objectives
+|   +-- Quest Objective Progress
+|   +-- Quest Rewards
+|   +-- Quest Reward Item Slots
+|   +-- Quest Reward Selection
+|   +-- Quest Acceptance Button
+|   +-- Quest Abandon Button
+|   +-- Quest Complete Button
+|   +-- Quest Share Button
+|   +-- Quest Tracking
+|   +-- Quest Tracker
+|   +-- Quest Tracker Header
+|   +-- Quest Tracker Objectives
+|   +-- Quest Tracker Progress
+|   +-- Quest Tracker Expand / Collapse
+|   +-- Quest Tracker Context Menu
+|   +-- Quest Map Pins
+|   +-- Quest World Markers
+|   +-- Quest POI Indicators
+|   +-- Quest Notifications
+|   +-- Quest Completion Notification
+|   +-- Quest Item Buttons
+|   +-- Quest Choice Dialog
+|   +-- Quest Choice Rewards
+|   +-- Quest Breadcrumbs
+|   +-- Bonus Objectives
+|   +-- World Quests (where supported)
+|   +-- Quest Campaigns (where supported)
+|   +-- Quest Timeline / Progression
+|
++-- 14. NPC INTERACTION
+|   |
+|   +-- Gossip Frame
+|   +-- Gossip Options
+|   +-- Gossip Option Buttons
+|   +-- NPC Dialogue
+|   +-- NPC Portrait / Model
+|   +-- NPC Name
+|   +-- NPC Description
+|   +-- NPC Interaction Text
+|   +-- Merchant Frame
+|   +-- Merchant Item List
+|   +-- Merchant Item Slots
+|   +-- Merchant Buy Button
+|   +-- Merchant Sell Button
+|   +-- Merchant Repair Button
+|   +-- Merchant Repair All
+|   +-- Merchant Currency Display
+|   +-- Merchant Buyback
+|   +-- Buyback Item Slots
+|   +-- Buyback Price
+|   +-- Trade Frame
+|   +-- Trade Player Slots
+|   +-- Trade Target Slots
+|   +-- Trade Money
+|   +-- Trade Accept
+|   +-- Trade Cancel
+|   +-- Trade Confirmation
+|   +-- Trade Status
+|   +-- Trainer Frame
+|   +-- Trainer Spell List
+|   +-- Trainer Spell Details
+|   +-- Trainer Purchase Button
+|   +-- Trainer Cost
+|   +-- Trainer Requirements
+|   +-- Flight Master Interaction
+|   +-- Taxi Map
+|   +-- Taxi Nodes
+|   +-- Taxi Route Selection
+|   +-- Stable Master Frame
+|   +-- Pet Stable
+|   +-- Stable Slots
+|   +-- Pet Selection
+|   +-- Innkeeper Interaction
+|   +-- Repair Interaction
+|   +-- Bank Interaction
+|   +-- Mailbox Interaction
+|   +-- Profession Trainer Interaction
+|   +-- Auctioneer Interaction
+|   +-- Guild Registrar Interaction
+|   +-- Battlemaster Interaction
+|
++-- 15. AUCTION HOUSE
+|   |
+|   +-- Auction House Frame
+|   +-- Browse Tab
+|   +-- Search Tab
+|   +-- Auctions Tab
+|   +-- Bids Tab
+|   +-- Results List
+|   +-- Category List
+|   +-- Category Navigation
+|   +-- Search Input
+|   +-- Search Suggestions
+|   +-- Search Filters
+|   +-- Item Quality Filter
+|   +-- Level Filter
+|   +-- Usable Filter
+|   +-- Sort Options
+|   +-- Sort Direction
+|   +-- Item Result Row
+|   +-- Item Icon
+|   +-- Item Name
+|   +-- Item Level
+|   +-- Item Quantity
+|   +-- Item Price
+|   +-- Unit Price
+|   +-- Bid Input
+|   +-- Buyout Price
+|   +-- Place Bid Button
+|   +-- Buyout Button
+|   +-- Bid Confirmation
+|   +-- Auction Duration
+|   +-- Create Auction
+|   +-- Auction Item Slot
+|   +-- Auction Quantity
+|   +-- Auction Starting Price
+|   +-- Auction Buyout Price
+|   +-- Auction Duration Selection
+|   +-- Auction Deposit
+|   +-- Auction Creation Button
+|   +-- Active Auctions
+|   +-- Auction Status
+|   +-- Auction Cancel
+|   +-- Auction Results
+|   +-- Auction Mail Notifications
+|
++-- 16. CRAFTING AND PROFESSIONS
+|   |
+|   +-- Profession Frame
+|   +-- Profession Tabs
+|   +-- Profession Skill
+|   +-- Profession Rank
+|   +-- Profession Recipe List
+|   +-- Recipe Search
+|   +-- Recipe Categories
+|   +-- Recipe Filters
+|   +-- Recipe Details
+|   +-- Recipe Icon
+|   +-- Recipe Name
+|   +-- Recipe Description
+|   +-- Recipe Requirements
+|   +-- Recipe Materials
+|   +-- Material Quantities
+|   +-- Material Availability
+|   +-- Crafting Quantity
+|   +-- Crafting Button
+|   +-- Crafting Progress
+|   +-- Crafting Result
+|   +-- Crafting Queue
+|   +-- Crafting Station Interaction
+|   +-- Crafting Confirmation
+|   +-- Enchanting Interface
+|   +-- Milling Interface
+|   +-- Prospecting Interface
+|   +-- Smelting Interface
+|   +-- Disenchanting Interface
+|   +-- Cooking Interface
+|   +-- Fishing Interface
+|   +-- Gathering Interface
+|   +-- Trade Skill Window
+|
++-- 17. MAP SYSTEM
+|   |
+|   +-- World Map
+|   +-- World Map Frame
+|   +-- World Map Canvas
+|   +-- World Map Navigation
+|   +-- World Map Zoom
+|   +-- World Map Zoom In
+|   +-- World Map Zoom Out
+|   +-- World Map Pan
+|   +-- World Map Levels
+|   +-- Continent Selection
+|   +-- Zone Selection
+|   +-- Dungeon Map
+|   +-- Instance Map
+|   +-- Minimap
+|   +-- Minimap Frame
+|   +-- Minimap Border
+|   +-- Minimap Compass
+|   +-- Minimap Player Arrow
+|   +-- Minimap Rotation
+|   +-- Minimap Zoom
+|   +-- Minimap Zoom In
+|   +-- Minimap Zoom Out
+|   +-- Minimap Tracking
+|   +-- Minimap Tracking Menu
+|   +-- Minimap Clock
+|   +-- Minimap Calendar Button
+|   +-- Minimap Mail Indicator
+|   +-- Minimap Zone Text
+|   +-- Minimap Zone Status
+|   +-- Minimap Coordinates (where provided)
+|   +-- Minimap POI Icons
+|   +-- Minimap Quest Icons
+|   +-- Minimap Group Members
+|   +-- Minimap Ping
+|   +-- Minimap Context Menu
+|   +-- Map Pins
+|   +-- Map POIs
+|   +-- Map Legend
+|   +-- Map Filters
+|   +-- Map Search
+|   +-- Map Tracking
+|   +-- Map Quest Objectives
+|   +-- Map Flight Paths
+|   +-- Map Dungeon Entrances
+|   +-- Map Vendor Locations
+|   +-- Map Trainer Locations
+|   +-- Map Instance Locations
+|   +-- Map Waypoints
+|   +-- Map Tooltip
+|
++-- 18. SOCIAL SYSTEM
+|   |
+|   +-- Friends Frame
+|   +-- Friends List
+|   +-- Friend Entry
+|   +-- Friend Name
+|   +-- Friend Level
+|   +-- Friend Class
+|   +-- Friend Location
+|   +-- Friend Status
+|   +-- Friend Notes
+|   +-- Add Friend Dialog
+|   +-- Remove Friend Confirmation
+|   +-- Ignore List
+|   +-- Add Ignore Dialog
+|   +-- Remove Ignore Dialog
+|   +-- Who List
+|   +-- Who Search
+|   +-- Who Filters
+|   +-- Who Results
+|   +-- Who Result Entry
+|   +-- Guild Frame
+|   +-- Guild Roster
+|   +-- Guild Member Entry
+|   +-- Guild Member Rank
+|   +-- Guild Member Status
+|   +-- Guild Member Notes
+|   +-- Guild Information
+|   +-- Guild News
+|   +-- Guild Events
+|   +-- Guild Bank
+|   +-- Guild Bank Tabs
+|   +-- Guild Bank Slots
+|   +-- Guild Bank Permissions
+|   +-- Guild Bank Logs
+|   +-- Guild Bank Withdrawal
+|   +-- Guild Bank Deposit
+|   +-- Guild Bank Money
+|   +-- Guild Permissions
+|   +-- Guild Rank Management
+|   +-- Guild Invitation
+|   +-- Guild Leave Confirmation
+|   +-- Guild Promotion
+|   +-- Guild Demotion
+|   +-- Guild Message of the Day
+|   +-- Guild Finder (where supported)
+|   +-- Guild Recruitment
+|   +-- Community Frame (where supported)
+|   +-- Community List
+|   +-- Community Members
+|   +-- Community Invitations
+|   +-- Community Settings
+|   +-- Community Chat
+|   +-- Voice Chat
+|   +-- Voice Chat Channels
+|   +-- Voice Chat Controls
+|   +-- Voice Chat Mute
+|   +-- Voice Chat Push-to-Talk
+|
++-- 19. CHAT SYSTEM
+|   |
+|   +-- Chat Frame
+|   +-- Chat Windows
+|   +-- Chat Tabs
+|   +-- Chat Tab Selection
+|   +-- Chat Tab Creation
+|   +-- Chat Tab Removal
+|   +-- Chat Tab Renaming
+|   +-- Chat Window Movement
+|   +-- Chat Window Resizing
+|   +-- Chat Message Display
+|   +-- Chat Message History
+|   +-- Chat Input Box
+|   +-- Chat Input History
+|   +-- Chat Autocomplete
+|   +-- Chat Command Suggestions
+|   +-- Chat Channel Selection
+|   +-- Chat Channel List
+|   +-- Chat Channel Join
+|   +-- Chat Channel Leave
+|   +-- Chat Channel Password
+|   +-- Chat Channel Management
+|   +-- Say Chat
+|   +-- Yell Chat
+|   +-- Emote Chat
+|   +-- Party Chat
+|   +-- Raid Chat
+|   +-- Guild Chat
+|   +-- Officer Chat
+|   +-- Whisper Chat
+|   +-- Instance Chat
+|   +-- Battleground Chat
+|   +-- General Chat
+|   +-- Trade Chat
+|   +-- Local Defense Chat
+|   +-- LookingForGroup Chat
+|   +-- Combat Log
+|   +-- Combat Log Filtering
+|   +-- Combat Log Settings
+|   +-- Chat Filtering
+|   +-- Chat Colors
+|   +-- Chat Timestamps
+|   +-- Chat Font Settings
+|   +-- Chat Background
+|   +-- Chat Opacity
+|   +-- Chat Scrollbar
+|   +-- Chat Copy
+|   +-- Chat Hyperlinks
+|   +-- Chat Item Links
+|   +-- Chat Spell Links
+|   +-- Chat Player Links
+|   +-- Chat URL Links
+|   +-- Chat Context Menu
+|   +-- Chat Settings
+|   +-- Chat Message Notifications
+|
++-- 20. GROUP FINDER AND GROUP MANAGEMENT
+|   |
+|   +-- Group Finder
+|   +-- Group Finder Categories
+|   +-- Dungeon Finder
+|   +-- Raid Finder
+|   +-- Premade Groups
+|   +-- Group Listing
+|   +-- Group Search
+|   +-- Group Filters
+|   +-- Group Description
+|   +-- Group Leader
+|   +-- Group Role Selection
+|   +-- Tank Role
+|   +-- Healer Role
+|   +-- Damage Role
+|   +-- Queue Status
+|   +-- Queue Timer
+|   +-- Queue Confirmation
+|   +-- Queue Decline
+|   +-- Queue Acceptance
+|   +-- Group Invitation
+|   +-- Group Invite Confirmation
+|   +-- Group Kick
+|   +-- Group Leave
+|   +-- Group Disband
+|   +-- Group Convert to Raid
+|   +-- Raid Difficulty
+|   +-- Dungeon Difficulty
+|   +-- Ready Check
+|   +-- Ready Check Indicators
+|   +-- Countdown
+|   +-- Pull Timer
+|   +-- Role Check
+|   +-- Role Assignment
+|   +-- Group Loot Settings
+|   +-- Loot Master
+|   +-- Loot Distribution
+|   +-- Loot Roll
+|   +-- Need Roll
+|   +-- Greed Roll
+|   +-- Disenchant Roll
+|   +-- Pass Roll
+|   +-- Loot Roll Results
+|
++-- 21. COMBAT INTERFACE
+|   |
+|   +-- Casting Bar
+|   +-- Player Casting Bar
+|   +-- Target Casting Bar
+|   +-- Focus Casting Bar
+|   +-- Pet Casting Bar
+|   +-- Casting Progress
+|   +-- Casting Time
+|   +-- Casting Spell Icon
+|   +-- Casting Spell Name
+|   +-- Casting Interrupt Indicator
+|   +-- Channeling Bar
+|   +-- GCD Indicator
+|   +-- Cooldown Display
+|   +-- Cooldown Viewer (where supported)
+|   +-- Aura Display
+|   +-- Buff Display
+|   +-- Debuff Display
+|   +-- External Defensive Indicators
+|   +-- Combat Text
+|   +-- Floating Combat Text
+|   +-- Damage Numbers
+|   +-- Healing Numbers
+|   +-- Critical Hit Indicators
+|   +-- Miss Indicators
+|   +-- Dodge Indicators
+|   +-- Parry Indicators
+|   +-- Block Indicators
+|   +-- Resist Indicators
+|   +-- Absorb Indicators
+|   +-- Combat Alerts
+|   +-- Encounter Warnings
+|   +-- Boss Warnings
+|   +-- Boss Timers
+|   +-- Boss Health Bars
+|   +-- Boss Unit Frames
+|   +-- Boss Cast Bars
+|   +-- Boss Target Frames
+|   +-- Threat Meter
+|   +-- Threat Indicators
+|   +-- Aggro Warning
+|   +-- Combat State Indicator
+|   +-- Combat Lockdown Indicators
+|   +-- Death Recap
+|   +-- Death Notification
+|   +-- Resurrection Prompt
+|   +-- Release Spirit Button
+|   +-- Corpse Location
+|   +-- Spirit Healer Interaction
+|
++-- 22. NAMEPLATES
+|   |
+|   +-- Nameplate Container
+|   +-- Player Nameplate
+|   +-- Friendly Nameplate
+|   +-- Hostile Nameplate
+|   +-- Neutral Nameplate
+|   +-- NPC Nameplate
+|   +-- Pet Nameplate
+|   +-- Minion Nameplate
+|   +-- Boss Nameplate
+|   +-- Nameplate Name
+|   +-- Nameplate Level
+|   +-- Nameplate Health Bar
+|   +-- Nameplate Health Text
+|   +-- Nameplate Cast Bar
+|   +-- Nameplate Cast Icon
+|   +-- Nameplate Cast Text
+|   +-- Nameplate Buffs
+|   +-- Nameplate Debuffs
+|   +-- Nameplate Raid Marker
+|   +-- Nameplate Quest Indicator
+|   +-- Nameplate Classification
+|   +-- Nameplate Threat Indicator
+|   +-- Nameplate Target Highlight
+|   +-- Nameplate Aggro Highlight
+|   +-- Nameplate Range Visibility
+|   +-- Nameplate Stacking
+|   +-- Nameplate Overlap Management
+|   +-- Nameplate Configuration
+|
++-- 23. MAIL SYSTEM
+|   |
+|   +-- Mailbox Frame
+|   +-- Inbox
+|   +-- Inbox Message List
+|   +-- Message Entry
+|   +-- Sender Name
+|   +-- Message Subject
+|   +-- Message Date
+|   +-- Message Money
+|   +-- Message Attachments
+|   +-- Attachment Slots
+|   +-- Take Money
+|   +-- Take Attachments
+|   +-- Return Mail
+|   +-- Delete Mail
+|   +-- Open Mail
+|   +-- Send Mail
+|   +-- Recipient Input
+|   +-- Subject Input
+|   +-- Message Body
+|   +-- Attachment Slots
+|   +-- Money Attachment
+|   +-- Send Button
+|   +-- Mail Cost
+|   +-- Mail Confirmation
+|   +-- COD Confirmation
+|   +-- Mail Notification
+|   +-- New Mail Indicator
+|
++-- 24. ACHIEVEMENTS AND PROGRESSION
+|   |
+|   +-- Achievement Frame
+|   +-- Achievement Categories
+|   +-- Achievement Subcategories
+|   +-- Achievement List
+|   +-- Achievement Entry
+|   +-- Achievement Icon
+|   +-- Achievement Name
+|   +-- Achievement Description
+|   +-- Achievement Points
+|   +-- Achievement Criteria
+|   +-- Achievement Progress
+|   +-- Achievement Rewards
+|   +-- Achievement Date
+|   +-- Achievement Search
+|   +-- Achievement Filters
+|   +-- Achievement Comparison
+|   +-- Achievement Statistics
+|   +-- Achievement Notifications
+|   +-- Achievement Popup
+|   +-- Achievement Tracking
+|   +-- Feats of Strength
+|   +-- Title Collection
+|   +-- Title Selection
+|   +-- Character Titles
+|   +-- Reputation Progress
+|   +-- Reputation Rewards
+|   +-- Reputation Standing
+|   +-- Reputation Bar
+|   +-- Reputation Categories
+|   +-- Reputation Search
+|   +-- Reputation Details
+|   +-- Friendship Reputation
+|   +-- Faction Reputation
+|
++-- 25. COLLECTIONS
+|   |
+|   +-- Collections Journal
+|   +-- Mount Journal
+|   +-- Mount List
+|   +-- Mount Categories
+|   +-- Mount Search
+|   +-- Mount Filters
+|   +-- Mount Preview
+|   +-- Mount Model
+|   +-- Mount Favorites
+|   +-- Mount Summon
+|   +-- Pet Journal
+|   +-- Pet List
+|   +-- Pet Categories
+|   +-- Pet Search
+|   +-- Pet Filters
+|   +-- Pet Model
+|   +-- Pet Battle Abilities
+|   +-- Pet Level
+|   +-- Pet Quality
+|   +-- Pet Collection
+|   +-- Pet Favorites
+|   +-- Pet Summon
+|   +-- Pet Battle
+|   +-- Pet Battle Frame
+|   +-- Pet Battle Unit Frames
+|   +-- Pet Battle Action Bar
+|   +-- Pet Battle Ability Buttons
+|   +-- Pet Battle Turn Indicator
+|   +-- Pet Battle Health Bars
+|   +-- Pet Battle Result
+|   +-- Pet Battle Journal
+|   +-- Toy Box
+|   +-- Toy List
+|   +-- Toy Search
+|   +-- Toy Filters
+|   +-- Toy Favorites
+|   +-- Toy Usage
+|   +-- Heirloom Collection
+|   +-- Heirloom List
+|   +-- Heirloom Upgrade
+|   +-- Heirloom Details
+|   +-- Appearance Collection
+|   +-- Appearance Search
+|   +-- Appearance Filters
+|   +-- Appearance Sets
+|   +-- Appearance Preview
+|   +-- Appearance Sources
+|   +-- Wardrobe
+|   +-- Outfit Creation
+|   +-- Outfit Editing
+|   +-- Outfit Saving
+|   +-- Outfit Application
+|   +-- Outfit Sharing
+|   +-- Transmog Slots
+|   +-- Transmog Preview
+|   +-- Transmog Confirmation
+|   +-- Transmog Cost
+|
++-- 26. CALENDAR
+|   |
+|   +-- Calendar Frame
+|   +-- Month View
+|   +-- Day View
+|   +-- Calendar Navigation
+|   +-- Previous Month
+|   +-- Next Month
+|   +-- Calendar Date Cells
+|   +-- Calendar Events
+|   +-- Event Details
+|   +-- Event Creation
+|   +-- Event Editing
+|   +-- Event Deletion
+|   +-- Event Invitation
+|   +-- Event Attendance
+|   +-- Event RSVP
+|   +-- Guild Events
+|   +-- Holiday Events
+|   +-- Raid Events
+|   +-- Dungeon Events
+|   +-- Calendar Filters
+|
++-- 27. PVP INTERFACE
+|   |
+|   +-- PvP Frame
+|   +-- PvP Tabs
+|   +-- Battleground Queue
+|   +-- Arena Queue
+|   +-- Rated PvP
+|   +-- Unrated PvP
+|   +-- Battleground List
+|   +-- Arena Information
+|   +-- PvP Rewards
+|   +-- PvP Rating
+|   +-- PvP Ranking
+|   +-- Honor Level
+|   +-- Honor Progress
+|   +-- Conquest Progress
+|   +-- PvP Currency
+|   +-- PvP Talent Selection
+|   +-- PvP Talent Slots
+|   +-- PvP Match Results
+|   +-- Scoreboard
+|   +-- Player Score Entries
+|   +-- Killing Blows
+|   +-- Deaths
+|   +-- Damage
+|   +-- Healing
+|   +-- Objectives
+|   +-- Battleground Objectives
+|   +-- Arena Frames
+|   +-- Arena Opponent Frames
+|   +-- Arena Target Indicators
+|   +-- Arena Preparation
+|   +-- Arena Countdown
+|   +-- PvP Notifications
+|
++-- 28. DUNGEONS AND RAIDS
+|   |
+|   +-- Encounter Journal
+|   +-- Dungeon Journal
+|   +-- Raid Journal
+|   +-- Encounter List
+|   +-- Encounter Details
+|   +-- Boss Information
+|   +-- Boss Abilities
+|   +-- Boss Loot
+|   +-- Boss Models
+|   +-- Boss Strategy
+|   +-- Instance Difficulty Selector
+|   +-- Instance Lockout Information
+|   +-- Instance Entrance Information
+|   +-- Raid Progress
+|   +-- Raid Encounter Progress
+|   +-- Boss Health Display
+|   +-- Boss Unit Frames
+|   +-- Encounter Timeline (where supported)
+|   +-- Encounter Warnings
+|   +-- Encounter Events
+|   +-- Encounter Objectives
+|   +-- Dungeon Completion
+|   +-- Raid Completion
+|   +-- Mythic / Challenge Information (where supported)
+|   +-- Instance Finder
+|   +-- Instance Group Management
+|
++-- 29. WORLD EVENTS AND ACTIVITIES
+|   |
+|   +-- World Event Notifications
+|   +-- Holiday Event Interface
+|   +-- World Boss Information
+|   +-- World Event Objectives
+|   +-- Scenario Interface
+|   +-- Scenario Objective Tracker
+|   +-- Scenario Progress
+|   +-- Bonus Objective Tracker
+|   +-- World Activity Indicators
+|   +-- Adventure Guide
+|   +-- Activity Recommendations
+|   +-- Activity Rewards
+|   +-- Event Participation
+|
++-- 30. MISCELLANEOUS GAME SYSTEMS
+|   |
+|   +-- Archaeology Frame
+|   +-- Archaeology Survey
+|   +-- Archaeology Dig Site Map
+|   +-- Archaeology Project List
+|   +-- Archaeology Progress
+|   +-- Garrison Interface (where supported)
+|   +-- Garrison Building Selection
+|   +-- Garrison Mission Table
+|   +-- Garrison Followers
+|   +-- Garrison Missions
+|   +-- Garrison Mission Rewards
+|   +-- Follower Equipment
+|   +-- Mission Completion
+|   +-- Pet Stable Interface
+|   +-- Barber Shop Interface
+|   +-- Character Customization Interface
+|   +-- Transmogrification Interface
+|   +-- Item Upgrade Interface
+|   +-- Socketing Interface
+|   +-- Item Modification Interface
+|   +-- Item Upgrade Confirmation
+|   +-- Loot Specialization
+|   +-- Loot Settings
+|   +-- Currency Display
+|   +-- Currency Selection
+|   +-- Currency Conversion (where supported)
+|   +-- Token Redemption
+|   +-- Item Text Frame
+|   +-- Book Frame
+|   +-- Cinematic Controls
+|   +-- Movie Controls
+|   +-- Tutorial Interface
+|   +-- Tutorial Callouts
+|   +-- Tutorial Pointers
+|   +-- Tutorial Progress
+|   +-- Help Plates
+|   +-- Help Plate Highlighting
+|
++-- 31. GAME MENU / ESCAPE MENU
+|   |
+|   +-- Game Menu Frame
+|   +-- Return to Game
+|   +-- Character Selection
+|   +-- Change Realm
+|   +-- System Options
+|   +-- Interface Options
+|   +-- Key Bindings
+|   +-- Edit Mode
+|   +-- AddOns
+|   +-- Support
+|   +-- Shop (where supported)
+|   +-- Logout
+|   +-- Exit Game
+|   +-- Game Menu Notifications
+|   +-- Game Menu Confirmation Dialogs
+|
++-- 32. SETTINGS AND CONFIGURATION
+|   |
+|   +-- Settings Frame
+|   +-- Settings Navigation
+|   +-- Settings Categories
+|   +-- Settings Search
+|   +-- Settings Search Results
+|   +-- Settings Tabs
+|   +-- Settings Subcategories
+|   +-- Settings Reset
+|   +-- Settings Confirmation
+|   +-- Interface Settings
+|   +-- Display Settings
+|   +-- Graphics Settings
+|   +-- Resolution
+|   +-- Display Mode
+|   +-- Vertical Sync
+|   +-- Graphics Quality
+|   +-- View Distance
+|   +-- Environment Detail
+|   +-- Ground Clutter
+|   +-- Shadow Quality
+|   +-- Texture Quality
+|   +-- Particle Density
+|   +-- Anti-Aliasing
+|   +-- Texture Filtering
+|   +-- Lighting
+|   +-- Effects
+|   +-- Sound Settings
+|   +-- Master Volume
+|   +-- Music Volume
+|   +-- Sound Effects Volume
+|   +-- Ambience Volume
+|   +-- Dialog Volume
+|   +-- Voice Chat Volume
+|   +-- Audio Device Selection
+|   +-- Audio Channels
+|   +-- Background Sound
+|   +-- Voice Chat Settings
+|   +-- Microphone Selection
+|   +-- Microphone Volume
+|   +-- Push-to-Talk
+|   +-- Key Binding Settings
+|   +-- Key Binding Search
+|   +-- Key Binding Assignment
+|   +-- Key Binding Conflict Dialog
+|   +-- Action Bar Settings
+|   +-- Combat Settings
+|   +-- Camera Settings
+|   +-- Mouse Settings
+|   +-- Mouse Sensitivity
+|   +-- Accessibility Settings
+|   +-- Colorblind Settings
+|   +-- Text-to-Speech Settings
+|   +-- Speech Settings
+|   +-- Subtitle Settings
+|   +-- Font Settings
+|   +-- UI Scale
+|   +-- Nameplate Settings
+|   +-- Chat Settings
+|   +-- Social Settings
+|   +-- Language Settings
+|   +-- Network Settings
+|   +-- AddOn Settings
+|   +-- Advanced Settings
+|   +-- CVar Configuration
+|
++-- 33. NOTIFICATIONS AND POPUPS
+|   |
+|   +-- Alert Frame
+|   +-- Alert Container
+|   +-- Notification Frame
+|   +-- Notification Queue
+|   +-- Achievement Popup
+|   +-- Loot Popup
+|   +-- Item Acquisition Popup
+|   +-- Currency Acquisition Popup
+|   +-- Quest Completion Popup
+|   +-- Level Up Popup
+|   +-- Reputation Popup
+|   +-- Skill Up Popup
+|   +-- Honor Popup
+|   +-- PvP Popup
+|   +-- Mail Popup
+|   +-- Group Invitation Popup
+|   +-- Guild Invitation Popup
+|   +-- Friend Invitation Popup
+|   +-- Trade Request Popup
+|   +-- Duel Request Popup
+|   +-- Resurrection Popup
+|   +-- Ready Check Popup
+|   +-- Queue Popup
+|   +-- Encounter Warning Popup
+|   +-- Error Message Frame
+|   +-- System Message Frame
+|   +-- Confirmation Dialog
+|   +-- Yes / No Dialog
+|   +-- Input Dialog
+|   +-- Text Dialog
+|   +-- Dropdown Dialog
+|   +-- Progress Dialog
+|   +-- Loading Dialog
+|   +-- Warning Dialog
+|   +-- Information Dialog
+|   +-- Error Dialog
+|   +-- Destruction Confirmation
+|   +-- Purchase Confirmation
+|   +-- Binding Confirmation
+|   +-- Logout Confirmation
+|   +-- Exit Confirmation
+|   +-- Reload UI Confirmation
+|
++-- 34. TOOLTIP SYSTEM
+|   |
+|   +-- Game Tooltip
+|   +-- Item Tooltip
+|   +-- Spell Tooltip
+|   +-- Ability Tooltip
+|   +-- Unit Tooltip
+|   +-- Player Tooltip
+|   +-- NPC Tooltip
+|   +-- Object Tooltip
+|   +-- Quest Tooltip
+|   +-- Achievement Tooltip
+|   +-- Currency Tooltip
+|   +-- Reputation Tooltip
+|   +-- Action Button Tooltip
+|   +-- Equipment Comparison Tooltip
+|   +-- Talent Tooltip
+|   +-- Map Tooltip
+|   +-- Minimap Tooltip
+|   +-- Chat Link Tooltip
+|   +-- Hyperlink Tooltip
+|   +-- Tooltip Anchor
+|   +-- Tooltip Owner
+|   +-- Tooltip Data
+|   +-- Tooltip Lines
+|   +-- Tooltip Icons
+|   +-- Tooltip Status Indicators
+|   +-- Tooltip Comparison
+|   +-- Tooltip Visibility
+|   +-- Tooltip Styling
+|
++-- 35. ADDON MANAGEMENT AND DEVELOPMENT
+|   |
+|   +-- AddOn List
+|   +-- AddOn Entry
+|   +-- AddOn Name
+|   +-- AddOn Description
+|   +-- AddOn Author
+|   +-- AddOn Version
+|   +-- AddOn Enabled State
+|   +-- AddOn Load-on-Demand
+|   +-- AddOn Dependencies
+|   +-- AddOn Dependency Status
+|   +-- Enable AddOn
+|   +-- Disable AddOn
+|   +-- Enable All
+|   +-- Disable All
+|   +-- AddOn Reload
+|   +-- AddOn Error Display
+|   +-- AddOn Performance
+|   +-- AddOn Memory Usage
+|   +-- AddOn CPU Usage
+|   +-- Script Errors
+|   +-- Error Frame
+|   +-- Error Stack Trace
+|   +-- Bug Report
+|   +-- Event Trace
+|   +-- Frame Stack Inspection
+|   +-- Frame Inspector
+|   +-- Texture Inspector
+|   +-- UI Debugging
+|
++-- 36. REUSABLE UI PRIMITIVES
+|   |
+|   +-- Frame
+|   +-- Button
+|   +-- Check Button
+|   +-- Radio Button
+|   +-- Edit Box
+|   +-- Multi-line Edit Box
+|   +-- Scroll Frame
+|   +-- Scroll Bar
+|   +-- Scroll Thumb
+|   +-- Slider
+|   +-- Status Bar
+|   +-- Progress Bar
+|   +-- Cooldown Widget
+|   +-- Texture
+|   +-- Font String
+|   +-- Line
+|   +-- Model
+|   +-- Model Scene
+|   +-- Animation Group
+|   +-- Simple HTML
+|   +-- Color Selection
+|   +-- Color Picker
+|   +-- Dropdown Menu
+|   +-- Menu Button
+|   +-- Menu List
+|   +-- Menu Item
+|   +-- Context Menu
+|   +-- Tab Button
+|   +-- Tab Container
+|   +-- Tab System
+|   +-- List View
+|   +-- Scroll List
+|   +-- Grid View
+|   +-- Grid Item
+|   +-- Item Button
+|   +-- Icon Button
+|   +-- Close Button
+|   +-- Minimize Button
+|   +-- Expand Button
+|   +-- Collapse Button
+|   +-- Search Box
+|   +-- Search Result
+|   +-- Input Field
+|   +-- Numeric Input
+|   +-- Text Input
+|   +-- Checkbox
+|   +-- Radio Group
+|   +-- Toggle
+|   +-- Spinner
+|   +-- Tooltip
+|   +-- Divider
+|   +-- Background
+|   +-- Border
+|   +-- Highlight
+|   +-- Selection Indicator
+|   +-- Focus Indicator
+|   +-- Drag Handle
+|   +-- Resize Handle
+|   +-- Anchor
+|   +-- Layout Container
+|   +-- Layout Header
+|   +-- Layout Footer
+|   +-- Layout Content
+|   +-- Overlay
+|   +-- Modal
+|   +-- Popup
+|   +-- Notification
+|   +-- Animation
+|   +-- Sound Feedback
+|
++-- 37. SHARED INTERFACE INFRASTRUCTURE
+    |
+    +-- Frame Templates
+    +-- Button Templates
+    +-- Item Button Templates
+    +-- Unit Frame Templates
+    +-- Action Button Templates
+    +-- Scroll Frame Templates
+    +-- Dropdown Templates
+    +-- Tooltip Templates
+    +-- Dialog Templates
+    +-- Menu Templates
+    +-- Tab Templates
+    +-- List Templates
+    +-- Grid Templates
+    +-- Status Bar Templates
+    +-- Casting Bar Templates
+    +-- Icon Templates
+    +-- Border Templates
+    +-- Backdrop Templates
+    +-- Animation Templates
+    +-- Mixins
+    +-- Frame Scripts
+    +-- Event Handlers
+    +-- Event Registrations
+    +-- Callback Handlers
+    +-- Secure Frame System
+    +-- Secure Action Buttons
+    +-- Secure Templates
+    +-- Combat Lockdown
+    +-- Attribute Drivers
+    +-- State Drivers
+    +-- Unit Frame Management
+    +-- Managed Frame System
+    +-- Panel Management
+    +-- Panel Positioning
+    +-- Layout Management
+    +-- UI Scale Management
+    +-- Frame Visibility Management
+    +-- Tooltip Management
+    +-- Notification Management
+    +-- Animation Management
+    +-- Sound Management
+    +-- Localization
+    +-- Font Management
+    +-- Color Management
+    +-- Texture Management
+    +-- Atlas Management
+    +-- Data Providers
+    +-- Data Sources
+    +-- Data Stores
+    +-- UI Settings Storage
+    +-- Saved Variables
+    +-- Configuration Management
+    +-- Input Management
+    +-- Mouse Interaction
+    +-- Keyboard Interaction
+    +-- Gamepad Interaction
+    +-- Navigation Management
+    +-- Accessibility Infrastructure
+    +-- Tutorial Infrastructure
+    +-- Error Handling
+    +-- Debug Infrastructure

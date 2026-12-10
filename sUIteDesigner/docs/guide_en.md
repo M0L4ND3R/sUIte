@@ -1,0 +1,185 @@
+# sUIte Designer — How to use it
+
+*A simple guide. You don't need to know any coding!*
+
+---
+
+## What is sUIte Designer?
+
+In World of Warcraft you see a lot of boxes and bars on the screen: your health bar, your mana bar, your name, the minimap, and so on. That's called the **UI** (User Interface).
+
+**sUIte Designer lets you draw your own UI**, like a drawing program. You decide what your health bar looks like, where it goes and what shape it has. Later, a helper addon in the game will turn your drawing into a real, working UI.
+
+> Think of it like LEGO instructions. You draw the instructions in sUIte Designer, and the addon builds it inside the game.
+
+---
+
+## Starting the program
+
+1. Open the **sUIteDesigner** folder.
+2. Double-click **`sUIteDesigner.exe`**.
+3. A window opens. That's it!
+
+⚠️ **Never** run `build.bat` and never touch the `build` folder. The program is already made.
+
+---
+
+## What you see on the screen
+
+```
++---------------------------------------------------------------+
+|  TOOLBAR:  Tools  |  Project  |  Utilities                     |
++---------------+-------------------------------+---------------+
+|               |                               |               |
+|  FRAMES /     |          CANVAS               |  OPTIONS /    |
+|  LAYERS       |   (where you draw)            |  PROPERTIES   |
+|               |                               |               |
++---------------+-------------------------------+---------------+
+```
+
+| Part | What it is |
+|---|---|
+| **Toolbar** (top) | Buttons for tools, saving and settings. |
+| **Frames / Layers** (left) | A list of everything you have made, sorted into groups. |
+| **Canvas** (middle) | Your drawing paper. The box marked **1920 x 1080** is your game screen. |
+| **Options / Properties** (right) | Settings for whatever you have clicked on. |
+
+---
+
+## Two important words: Parent and Layer
+
+- A **Parent** is a **box that holds things together**. Example: "Player Frame".
+- A **Layer** is **one thing inside the box**. Example: "the health bar" or "the background".
+
+> A Parent is like a school bag 🎒. Layers are the books inside it.
+
+**On the left side:**
+- **New Parent** makes a new bag.
+- **New Layer** puts a new book in the bag you have clicked on.
+- **Remove Parent** throws the bag away.
+- **Remove + Items** throws away the layer **AND everything drawn in it**. Be careful!
+
+---
+
+## The tools (top left)
+
+### 🖐️ Navigate (moving around)
+- **Hold the left mouse button and drag** to move the paper around.
+- **Roll the mouse wheel** to zoom in and out.
+
+### 👆 Select (picking things up)
+- **Click** a shape to pick it.
+- **Drag over empty space** to make a box. Everything inside the box gets picked.
+- **Drag the shape** to move it.
+- **Drag the small squares** on the corners and sides to make it bigger or smaller.
+- **Drag just outside a corner square** to spin it around.
+
+### ✏️ Draw (making shapes)
+This is the most important tool!
+
+1. **Click** to put down a dot (a "point").
+2. **Click again somewhere else.** A line appears between the dots.
+3. **Click and drag** instead of just clicking to make a **curvy** line.
+4. When you are done, choose one:
+   - **Click the very first dot again** → the shape closes. This is a **Region** (a filled shape, like a bar).
+   - **Press Enter** → the line stays open. This is a **Stroke** (just a line).
+5. **Press Esc** if you want to stop and throw the drawing away.
+
+**Extra tricks:**
+- **Right-click a dot** to change it between a sharp corner and different kinds of curves.
+- **Click on a line** to add a new dot in the middle of it.
+
+**Grid snap:** The paper has little squares. When you click **really close** to a corner of a square, your dot jumps exactly onto it. This makes straight, neat lines easy!
+
+**Straight helper:** If your line is *almost* flat, *almost* straight up or *almost* a perfect slant, the designer makes it perfectly straight for you. Hold **Shift** while clicking if you want a wonky angle on purpose. Only a click where you **drag** the mouse makes a curve.
+
+**Tiny shapes:** Zoom in with the mouse wheel first. If you click right on top of a line you already drew, the designer adds a dot to that line instead.
+
+### 🛤️ Pathing (showing which way a bar fills up)
+- Click dots to make a path. **Press Enter or double-click** to finish.
+- Later, this will tell the game which way a bar fills: left to right, bottom to top, and so on.
+
+### ↔️ Stretch
+- Makes a shape bigger or smaller. *(The special per-line stretch settings are coming later.)*
+
+### 🧩 Element
+- Draws a box that will later show game info, like "Player HP %". *(Linking it to real game info is coming later.)*
+
+### 📋 Copy and 📌 Paste
+- **Ctrl + C** copies what you have selected.
+- **Ctrl + V** pastes it.
+
+---
+
+## Colors and settings (right side)
+
+Click a layer or a shape, and the right side shows its settings:
+
+- **Fill Color**: the color inside a shape.
+- **Stroke Color**: the color of the line around it.
+- **Region Settings**: extra settings for closed shapes.
+- **Player frame / Settings window / Chat widget / Custom frame**: tells the program what kind of thing a Parent is.
+- **Keep as Vis Layer / Use as progress bar**: is this layer just a picture, or a bar that fills up?
+
+**Options button (top right):**
+- **Dark / Light**: changes the program's colors.
+- **Grid Snap**: turns the dot-jumping on or off.
+- **Snap Width / Snap Height**: how big the grid squares are (0 = off, up to 100).
+- **Link Width / Height**: keeps both sliders the same.
+
+---
+
+## Saving your work 💾
+
+| Do this | Keys | Button |
+|---|---|---|
+| Save | **Ctrl + S** | **Save** |
+| Save as a new file | **Ctrl + Shift + S** | **Save As** |
+| Open a saved file | **Ctrl + O** | **Load** |
+| Start a new empty project | **Ctrl + N** | **New** |
+
+⚠️ **Watch out:** **New** (Ctrl + N) clears everything **right away** and does not ask "Are you sure?". **Save first!**
+
+---
+
+## Getting your design into the game 🎮
+
+Here is how **Export** works:
+
+1. **Save** your design first (**Ctrl+S**).
+2. Press **Export**. A window opens and lists all your layers.
+3. Click each layer and tell it what it is:
+   - **Frame:** which frame it belongs to, for example "Player".
+   - **Frame follows:** who the frame is about, for example `player` or `target`.
+   - **Use layer as:** a **Picture**, a **Bar** that fills up and empties, or a **Text**.
+   - **Shows:** what a bar or text shows, for example **Health %** or **XP %**.
+   > Tip: choose your saved project under **Project file**, and the names are filled in for you. The window also remembers your answers for next time.
+4. Give your layout a name and press **Export**. A new folder called `sUIte_Layout_<your name>` is made in your project folder and in WoW's `Interface\AddOns` folder.
+5. **Restart the game** (a `/reload` is not enough for a brand-new folder).
+6. Type **`/suite layouts`** in the game and click your layout. 🎉
+7. Type **`/suite unlock`** to move things around, and **`/suite lock`** when you are done.
+
+---
+
+## What works now, and what is coming
+
+| ✅ Works now | 🔜 Coming later |
+|---|---|
+| Drawing lines and shapes, **Export** (new!) | |
+| Curves and grid snap | Help bubbles |
+| Moving, resizing, spinning | Presets and Share |
+| Parents and Layers | Per-line Stretch settings |
+| Colors, Dark/Light theme | Elements linked to game info |
+| Saving and opening files | Endless canvas |
+
+---
+
+## Quick tips 💡
+
+1. **Save often!** Ctrl + S is your best friend.
+2. **Make a Parent first**, then draw. Your drawing goes inside it.
+3. **Turn on Grid Snap** for neat, straight shapes.
+4. **Close your shapes** (click the first dot) if you want a filled bar.
+5. **Remove + Items deletes everything in a layer.** Think twice!
+
+Have fun designing! 🎨

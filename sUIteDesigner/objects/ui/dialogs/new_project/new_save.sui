@@ -1,0 +1,4 @@
+kind=menu_item
+area=dialog.new_project
+label=Save
+order=0

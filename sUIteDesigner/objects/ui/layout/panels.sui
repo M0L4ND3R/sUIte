@@ -1,0 +1,17 @@
+kind=settings
+area=system
+setting.panels.left_width=258
+setting.panels.right_width=300
+setting.panels.minimum_center_width=320
+setting.canvas.snap_width=10
+setting.canvas.snap_height=10
+setting.canvas.snap_linked=true
+setting.canvas.snap_tolerance_screen_px=3
+setting.panels.left_title=Frames / Layers
+setting.panels.right_title=Options / Properties
+setting.panels.canvas_title=Canvas
+setting.panels.empty_layers=No layers yet
+setting.panels.new_parent=New Parent
+setting.panels.remove_parent=Remove Parent
+setting.panels.new_layer=New Layer
+setting.panels.remove_layer=Remove + Items

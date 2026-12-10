@@ -1,0 +1,8 @@
+kind=button
+area=toolbar.tools
+label=Paste
+id=toolbar_paste
+order=7
+w=62
+group=normal
+action=document.paste

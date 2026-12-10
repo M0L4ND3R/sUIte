@@ -1,0 +1,255 @@
+// sUIte Export module, option B: names and types from a saved project file.
+//
+// The plugin API does not expose the Frames/Layers tree, but a saved .suiDoc
+// (document format 4) stores parent/layer names and their component types.
+// The binary layout is not documented for modules, so this reader does not
+// depend on it: it finds the text stored in the file (UTF-16 or UTF-8),
+// recognises the known type names ("Player Frame", "Progress Bar", ...) and
+// pairs each with the name stored next to it. The results are only
+// suggestions. The export window always shows them so the person can fix them.
+
+#include "Model.h"
+
+#include <algorithm>
+#include <cwchar>
+#include <cwctype>
+
+namespace sx {
+
+namespace {
+
+struct FoundText {
+    size_t offset;
+    std::wstring text;
+    size_t unit = 1;   // bytes per character: 2 for UTF-16, about 1 for UTF-8
+};
+
+const wchar_t* const kParentTypes[] = {
+    L"Player Frame", L"Target Frame", L"Focus Frame", L"Pet Frame", L"Party Frame", L"Raid Frame",
+    L"Boss Frame", L"Arena Frame", L"Chat Widget", L"Settings Window", L"Custom",
+};
+const wchar_t* const kLayerTypes[] = {
+    L"Vis Layer", L"Progress Bar", L"Draw Layer", L"Element",
+};
+
+bool IsOneOf(const std::wstring& text, const wchar_t* const* list, size_t count) {
+    for (size_t i = 0; i < count; ++i) {
+        if (text == list[i]) return true;
+    }
+    return false;
+}
+
+bool IsParentType(const std::wstring& t) { return IsOneOf(t, kParentTypes, sizeof(kParentTypes) / sizeof(*kParentTypes)); }
+bool IsLayerType(const std::wstring& t) { return IsOneOf(t, kLayerTypes, sizeof(kLayerTypes) / sizeof(*kLayerTypes)); }
+
+// Latin letters only (this covers English and Swedish names). A wider range
+// would make plain ASCII bytes read as UTF-16 look like text.
+bool Printable(wchar_t c) {
+    return (c >= 0x20 && c < 0x7F) || (c >= 0xA0 && c <= 0x24F);
+}
+
+// Looks like something a person typed as a name.
+bool NameLike(const std::wstring& t) {
+    if (t.empty() || t.size() > 64) return false;
+    if (IsParentType(t) || IsLayerType(t)) return false;
+    bool letter = false;
+    for (wchar_t c : t) {
+        if (!Printable(c)) return false;
+        if (std::iswalpha(c)) letter = true;
+    }
+    return letter;
+}
+
+void FindUtf16(const std::string& bytes, std::vector<FoundText>& out) {
+    for (size_t start = 0; start < 2; ++start) {           // both byte alignments
+        std::wstring run;
+        size_t runStart = 0;
+        for (size_t i = start; i + 1 < bytes.size(); i += 2) {
+            wchar_t c = static_cast<wchar_t>(static_cast<unsigned char>(bytes[i]) |
+                                             (static_cast<unsigned char>(bytes[i + 1]) << 8));
+            if (Printable(c)) {
+                if (run.empty()) runStart = i;
+                run.push_back(c);
+                continue;
+            }
+            if (run.size() >= 2) out.push_back({runStart, run, 2});
+            run.clear();
+        }
+        if (run.size() >= 2) out.push_back({runStart, run, 2});
+    }
+}
+
+void FindUtf8(const std::string& bytes, std::vector<FoundText>& out) {
+    std::string run;
+    size_t runStart = 0;
+    auto flush = [&]() {
+        if (run.size() >= 3) {
+            std::wstring w = FromUtf8(run);
+            if (!w.empty()) out.push_back({runStart, w, 1});
+        }
+        run.clear();
+    };
+    for (size_t i = 0; i < bytes.size(); ++i) {
+        unsigned char c = static_cast<unsigned char>(bytes[i]);
+        if (c >= 0x20 && c != 0x7F) {
+            if (run.empty()) runStart = i;
+            run.push_back(static_cast<char>(c));
+        } else {
+            flush();
+        }
+    }
+    flush();
+}
+
+// A stored type name can be glued to neighbouring bytes that happen to look
+// like letters ("Player Framee"). Split such runs so the type stands alone.
+void SplitOnTypes(std::vector<FoundText>& texts) {
+    std::vector<const wchar_t*> types;
+    for (const wchar_t* t : kParentTypes) types.push_back(t);
+    for (const wchar_t* t : kLayerTypes) types.push_back(t);
+    std::vector<FoundText> out;
+    for (const FoundText& f : texts) {
+        size_t bestPos = std::wstring::npos, bestLen = 0;
+        for (const wchar_t* t : types) {
+            size_t pos = f.text.find(t);
+            size_t len = std::wcslen(t);
+            if (pos != std::wstring::npos && (pos < bestPos || (pos == bestPos && len > bestLen))) {
+                bestPos = pos;
+                bestLen = len;
+            }
+        }
+        if (bestPos == std::wstring::npos || (bestPos == 0 && bestLen == f.text.size())) {
+            out.push_back(f);
+            continue;
+        }
+        if (bestPos > 0) out.push_back({f.offset, f.text.substr(0, bestPos), f.unit});
+        out.push_back({f.offset + bestPos * f.unit, f.text.substr(bestPos, bestLen), f.unit});
+        size_t rest = bestPos + bestLen;
+        if (rest < f.text.size()) {
+            // The rest may hold another type name: check it again.
+            std::vector<FoundText> tail{{f.offset + rest * f.unit, f.text.substr(rest), f.unit}};
+            SplitOnTypes(tail);
+            out.insert(out.end(), tail.begin(), tail.end());
+        }
+    }
+    texts.swap(out);
+}
+
+}  // namespace
+
+std::wstring UnitForParentType(const std::wstring& type) {
+    if (type == L"Player Frame") return L"player";
+    if (type == L"Target Frame") return L"target";
+    if (type == L"Focus Frame") return L"focus";
+    if (type == L"Pet Frame") return L"pet";
+    return L"";
+}
+
+ProjectHints ScanProjectFile(const std::wstring& path) {
+    ProjectHints hints;
+    std::string bytes;
+    if (path.empty() || !ReadWholeFile(path, bytes, 64ull * 1024 * 1024)) return hints;
+    hints.readOk = true;
+
+    std::vector<FoundText> texts;
+    FindUtf16(bytes, texts);
+    FindUtf8(bytes, texts);
+    SplitOnTypes(texts);
+    std::sort(texts.begin(), texts.end(), [](const FoundText& a, const FoundText& b) {
+        if (a.offset != b.offset) return a.offset < b.offset;
+        return a.text.size() > b.text.size();
+    });
+    // Two finds at the same place: keep the longer one.
+    texts.erase(std::unique(texts.begin(), texts.end(), [](const FoundText& a, const FoundText& b) {
+        return a.offset == b.offset;
+    }), texts.end());
+
+    std::vector<bool> used(texts.size(), false);
+    // Pair a type with the name stored right before it (or right after it).
+    auto nameNear = [&](size_t k) -> std::wstring {
+        const size_t maxGap = 256;   // bytes
+        if (k > 0 && !used[k - 1] && NameLike(texts[k - 1].text) &&
+            texts[k].offset - texts[k - 1].offset <= maxGap) {
+            used[k - 1] = true;
+            return texts[k - 1].text;
+        }
+        if (k + 1 < texts.size() && !used[k + 1] && NameLike(texts[k + 1].text) &&
+            texts[k + 1].offset - texts[k].offset <= maxGap) {
+            used[k + 1] = true;
+            return texts[k + 1].text;
+        }
+        return L"";
+    };
+
+    for (size_t k = 0; k < texts.size(); ++k) {
+        const std::wstring& t = texts[k].text;
+        if (IsParentType(t)) {
+            used[k] = true;
+            NamedType p{nameNear(k), t};
+            if (p.name.empty()) p.name = t;
+            hints.parents.push_back(p);
+        } else if (IsLayerType(t)) {
+            used[k] = true;
+            NamedType l{nameNear(k), t};
+            hints.layers.push_back(l);
+            hints.layerParent.push_back(static_cast<int>(hints.parents.size()) - 1);
+        }
+    }
+    return hints;
+}
+
+int ApplyHints(const ProjectHints& hints, ExportJob& job, bool force) {
+    if (!hints.readOk) {
+        job.hintStatus = L"Could not read the project file.";
+        return 0;
+    }
+    for (const NamedType& p : hints.parents) {
+        if (std::find(job.knownParents.begin(), job.knownParents.end(), p.name) == job.knownParents.end()) {
+            job.knownParents.push_back(p.name);
+        }
+        std::wstring unit = UnitForParentType(p.type);
+        if (!unit.empty() && (force || job.parentUnits.find(p.name) == job.parentUnits.end())) {
+            job.parentUnits[p.name] = unit;
+        }
+    }
+
+    if (hints.layers.empty()) {
+        job.hintStatus = L"The project file has no layer names I could recognise. Please set the layers by hand.";
+        return 0;
+    }
+    if (hints.layers.size() != job.layers.size()) {
+        job.hintStatus = L"The project file lists " + std::to_wstring(hints.layers.size()) +
+                         L" layers but the design has " + std::to_wstring(job.layers.size()) +
+                         L" with shapes in them. Please check the layers by hand.";
+        return 0;
+    }
+
+    // Layers are matched in creation order: lowest layer id first.
+    std::vector<size_t> order(job.layers.size());
+    for (size_t i = 0; i < order.size(); ++i) order[i] = i;
+    std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) {
+        return job.layers[a].layerId < job.layers[b].layerId;
+    });
+
+    int applied = 0;
+    for (size_t i = 0; i < order.size(); ++i) {
+        LayerChoice& c = job.layers[order[i]].choice;
+        if (c.remembered && !force) continue;
+        const NamedType& l = hints.layers[i];
+        if (!l.name.empty()) c.name = l.name;
+        int p = hints.layerParent[i];
+        if (p >= 0 && p < static_cast<int>(hints.parents.size())) c.parent = hints.parents[p].name;
+        if (l.type == L"Progress Bar") {
+            c.kind = Kind::Bar;
+            if (c.value.empty()) c.value = L"health";   // the usual choice; shown in the window to change
+        } else if (c.kind == Kind::Bar) {
+            c.kind = Kind::Picture;
+        }
+        ++applied;
+    }
+    job.hintStatus = L"Read " + std::to_wstring(hints.parents.size()) + L" frame(s) and " +
+                     std::to_wstring(hints.layers.size()) + L" layer(s) from the project file. Please check them.";
+    return applied;
+}
+
+}  // namespace sx

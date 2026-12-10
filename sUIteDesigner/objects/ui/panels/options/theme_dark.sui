@@ -1,0 +1,9 @@
+kind=button
+area=right.options
+label=Dark
+group=Default preset
+order=1
+scope=options
+id=theme_dark
+action=theme.set
+action.arg1=dark

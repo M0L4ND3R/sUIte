@@ -1,0 +1,9 @@
+kind=slider
+area=right.options
+label=Snap Width
+group=0 - 100 px
+id=snap_width
+action=canvas.snap-spacing
+action.arg1=width
+order=5
+scope=options

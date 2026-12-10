@@ -1,0 +1,12 @@
+kind=settings
+area=system
+setting.theme.background=#141920
+setting.theme.panel=#1D242D
+setting.theme.panel_secondary=#232C36
+setting.theme.border=#3B4956
+setting.theme.text=#CFD8E0
+setting.theme.muted=#8B9AA6
+setting.theme.teal=#36A6AA
+setting.theme.toolbar=#192028
+setting.theme.status=#181F27
+setting.theme.button_accent=#255B69

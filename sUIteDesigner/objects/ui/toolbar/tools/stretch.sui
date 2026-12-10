@@ -1,0 +1,9 @@
+kind=button
+area=toolbar.tools
+label=Stretch
+id=toolbar_stretch
+order=4
+w=78
+group=primary
+action=tool.set
+action.arg1=Stretch

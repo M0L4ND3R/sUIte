@@ -1,0 +1,7 @@
+kind=button
+area=toolbar.project
+label=New
+id=toolbar_new
+order=0
+w=58
+action=document.new

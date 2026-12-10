@@ -1,0 +1,8 @@
+kind=button
+area=toolbar.tools
+label=Copy
+id=toolbar_copy
+order=6
+w=62
+group=normal
+action=document.copy

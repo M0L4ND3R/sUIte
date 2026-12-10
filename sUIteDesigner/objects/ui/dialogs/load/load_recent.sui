@@ -1,0 +1,4 @@
+kind=menu_item
+area=dialog.load
+label=Recent Saves (up to 5)
+order=2

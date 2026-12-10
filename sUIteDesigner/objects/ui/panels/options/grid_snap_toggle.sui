@@ -1,0 +1,8 @@
+kind=button
+area=right.options
+label=Grid Snap
+id=grid_snap_toggle
+action=canvas.snap
+group=Toggle point snapping to the configured grid.
+order=4
+scope=options
