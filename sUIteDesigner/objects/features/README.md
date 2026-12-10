@@ -98,6 +98,15 @@ Draw is a Pen tool like the one in After Effects. The routing is in `objects/han
 - `path.nudge dx dy`: moves the selected points (Shift multiplies by 10).
 - `path.set-closed true|false`: makes the selected shape a filled Region or an open Stroke (never on an Action Layer's Pathing line).
 - `appearance.stroke-width N`: sets the line width of the selected shape.
+
+## Pathing commands (2026-12-10)
+
+Pathing makes an Action Layer's path automatically; nothing is drawn by hand. The routing is in `objects/handlers/draw_and_path.suh`; the host commands are:
+- `pathing.pointer-down x y`: a click in document coordinates. It lands on the region's outline (a corner or a segment middle within 8 screen pixels, Shift = no snapping; otherwise the nearest outline point). The first click sets the start (green, 0 %); the second sets the end (red, 100 %) and creates the path through the middle of the region as one undo step. A later click starts over. Refused with a status message when the selected layer is not an Action Layer or has no closed region.
+- `pathing.hover [x y]`: shows the ring where a click would land (no arguments hides it).
+- `pathing.cancel`: forgets a start that has no end yet (the old path stays). Returns false when there was nothing to cancel.
+- The host publishes `pathing.pending` (`true` between the two clicks).
+- The path is stored as the layer's open Polyline (first point = start, last = end), the same "Pathing line" the exporter already skips. The host recomputes it whenever the region changes (Draw, Stretch, move, scale, rotate), keeping start and end at the same place on the outline. The geometry is in `build/src/Centerline.cpp` (distance-field ridge, with side matching by dynamic time warping as a fallback).
 - The host publishes `path.first.x/y` and `path.last.x/y` so the straight-line guidance can line up with the end point being continued.
 
 Right-pane items in `objects/ui/panels/options/` may share a line: items with the same `row=` value are laid out side by side (used by the stroke width buttons).

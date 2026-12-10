@@ -117,9 +117,17 @@ The mouse shows what a click will do: a small label next to the pointer says *ad
 
 **Tiny shapes:** Zoom in with the mouse wheel first. If you click right on top of a line you already drew, the designer adds a dot to that line instead.
 
-### 🛤️ Pathing (showing which way a bar fills up)
-- Click dots to make a path. **Press Enter or double-click** to finish.
-- Later, this will tell the game which way a bar fills: left to right, bottom to top, and so on.
+### 🛤️ Pathing (the road a bar fills along)
+Pathing works on an **Action Layer** (a bar) that has a closed shape. You don't draw the path yourself: you only say where it starts and where it ends.
+1. Choose **Pathing**. Click the shape's **outline** where the bar should start: a **green** dot appears (that is 0 %). A click near a corner or near the middle of a side jumps exactly there (hold **Shift** to place it freely). A small ring shows where your click will land.
+2. Click the outline where the bar should end: a **red** dot appears (that is 100 %).
+3. The **yellow** path is made for you automatically. It runs through the **middle** of the shape from green to red and bends with it: straight bars, slanted or zig-zag bars, curved bars, even a round "RPM meter" style arc.
+
+- Chose the wrong spots? Just click again: the next click is a new start, and the old path is replaced when you set the new end. **Esc** after the start keeps the old path. **Ctrl+Z** undoes a path in one step.
+- Change the shape later (move points with Draw, Stretch, move or resize it) and the path follows by itself, keeping its start and end in the same places on the outline.
+- The path is shown on every visible bar: bright when the bar is selected or Pathing is on, a bit fainter otherwise. It is a guide only; it is never exported as a picture.
+- Best results: put the start in the middle of one end of the bar and the end in the middle of the other end.
+- *In the game the bar still fills in a straight direction (left, right, up or down) for now. Filling along a bent path is the addon's next job.*
 
 ### ↔️ Stretch
 - Makes a shape bigger or smaller. *(The special per-line stretch settings are coming later.)*

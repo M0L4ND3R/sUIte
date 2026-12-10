@@ -1,6 +1,6 @@
 # Editable tool handlers. These route input to reusable native path commands.
 #
-# Straight-line guidance (Draw and Pathing):
+# Straight-line guidance (Draw):
 #   - Every point is put exactly on the nearest grid "+" (grid size from
 #     Options). The host also snaps within 3 screen pixels
 #     (setting.canvas.snap_tolerance_screen_px in objects/ui/layout/panels.sui).
@@ -28,15 +28,21 @@
 #   Shift+click points = select several, arrow keys nudge (Shift = 10),
 #   Delete removes the selected points, Ctrl+Z while drawing takes back the
 #   last point, right-click a point cycles its type.
+#
+# Pathing (only on an Action Layer, a bar) is not drawn by hand. The host
+# does it in the pathing.* commands:
+#   click 1 = START (green, 0 %), click 2 = END (red, 100 %). A click lands
+#   on the region's outline: on a corner or the middle of a segment when one
+#   is within 8 screen pixels (hold Shift to place it freely), otherwise on
+#   the nearest point of the outline.
+#   The yellow path is then made automatically through the middle of the
+#   shape, from green to red. Clicking again places a new start and end (the
+#   old path is replaced when the new end is set). Esc after the start
+#   cancels it. The path follows the shape when the shape is edited later.
 
 event tool.changed
 if $path.drawing == true
     if $tool.active != Draw
-        call path.finish false
-    endif
-endif
-if $pathing.drawing == true
-    if $tool.active != Pathing
         call path.finish false
     endif
 endif
@@ -69,18 +75,8 @@ if $pointer.in_canvas == true
         consume
     endif
     if $tool.active == Pathing
-        copy draw.x $canvas.x
-        copy draw.y $canvas.y
-        if $pathing.drawing == true
-            emit draw.straighten
-        endif
-        emit draw.snap
-        if $pathing.drawing != true
-            copy draw.first.x $draw.x
-            copy draw.first.y $draw.y
-        endif
-        call pathing.pointer-down $draw.x $draw.y
-        emit draw.remember
+        # The host puts the click on the outline itself (no grid here).
+        call pathing.pointer-down $canvas.x $canvas.y
         consume
     endif
 endif
@@ -212,6 +208,14 @@ endif
 end
 
 event pointer.move
+if $tool.active == Pathing
+    # A ring shows where a click would land on the outline.
+    if $pointer.in_canvas == true
+        call pathing.hover $canvas.x $canvas.y
+    else
+        call pathing.hover
+    endif
+endif
 if $tool.active == Draw
     if $path.pointer.active == true
         # Only a real drag (more than draw.drag_start screen pixels) bends the line.
@@ -264,8 +268,9 @@ if $tool.active == Draw
     endif
 endif
 if $tool.active == Pathing
-    if $pathing.drawing == true
-        call path.finish false
+    # A quick second click arrives as a double-click: it still places a point.
+    if $pointer.in_canvas == true
+        call pathing.pointer-down $canvas.x $canvas.y
         consume
     endif
 endif
@@ -361,13 +366,10 @@ if $tool.active == Draw
     endif
 endif
 if $tool.active == Pathing
-    if $pathing.drawing == true
-        if $key.code == 13
-            call path.finish false
-            consume
-        endif
+    # Esc after the start forgets it (the old path, if any, stays).
+    if $pathing.pending == true
         if $key.code == 27
-            call path.cancel
+            call pathing.cancel
             consume
         endif
     endif

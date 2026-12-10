@@ -117,9 +117,17 @@ Musen visar vad ett klick kommer att göra: en liten etikett bredvid pekaren sä
 
 **Små former:** Zooma in med mushjulet först. Klickar du precis på en linje du redan ritat lägger programmet till en prick på den linjen i stället.
 
-### 🛤️ Pathing (åt vilket håll en mätare fylls)
-- Klicka ut prickar för att göra en väg. **Tryck Enter eller dubbelklicka** för att bli klar.
-- Senare ska det här tala om för spelet åt vilket håll en mätare fylls: från vänster till höger, nerifrån och upp och så vidare.
+### 🛤️ Pathing (vägen som en mätare fylls längs)
+Pathing fungerar på ett **Action Layer** (en mätare) som har en sluten form. Du ritar inte vägen själv: du talar bara om var den börjar och var den slutar.
+1. Välj **Pathing**. Klicka på formens **kantlinje** där mätaren ska börja: en **grön** prick dyker upp (det är 0 %). Ett klick nära ett hörn eller nära mitten av en sida hoppar precis dit (håll inne **Shift** för att placera den fritt). En liten ring visar var klicket kommer att hamna.
+2. Klicka på kantlinjen där mätaren ska sluta: en **röd** prick dyker upp (det är 100 %).
+3. Den **gula** vägen görs automatiskt åt dig. Den går genom **mitten** av formen från grönt till rött och böjer sig med den: raka mätare, sneda eller sicksackformade, böjda mätare, till och med en rund båge som en varvräknare.
+
+- Valde du fel ställen? Klicka bara igen: nästa klick är en ny start, och den gamla vägen byts ut när du sätter det nya slutet. **Esc** efter starten behåller den gamla vägen. **Ctrl+Z** ångrar en väg i ett steg.
+- Ändrar du formen senare (flyttar punkter med Draw, Stretch, flyttar eller ändrar storlek) så följer vägen med av sig själv, och start och slut stannar på samma ställen på kantlinjen.
+- Vägen syns på varje synlig mätare: starkt när mätaren är vald eller Pathing är på, lite svagare annars. Den är bara en hjälplinje och exporteras aldrig som en bild.
+- Bäst resultat: sätt starten mitt på ena änden av mätaren och slutet mitt på den andra änden.
+- *I spelet fylls mätaren än så länge i en rak riktning (vänster, höger, upp eller ner). Att fylla längs en böjd väg är tilläggets nästa uppgift.*
 
 ### ↔️ Stretch
 - Gör en form större eller mindre. *(De speciella sträckinställningarna för varje linje kommer senare.)*
