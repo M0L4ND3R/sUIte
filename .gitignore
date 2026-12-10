@@ -10,3 +10,5 @@ sUIteDesigner/objects/modules/sUIteExport/sUIteExport.diag
 *.suiDoc.bak
 Thumbs.db
 desktop.ini
+__pycache__/
+*.pyc
