@@ -14,3 +14,4 @@ Update (later on 2026-12-10): the designer program itself has been changed, so e
 | Drawing outside the selected layer makes a new Visual Layer; one region per layer | **Done.** Every new shape gets its own Visual Layer. Old layers with several shapes are split when loaded. |
 | Delete a selected point and join its neighbours | **Done.** Ctrl+Z brings it back. A region keeps at least 3 points, a line at least 2. |
 | Pathing and Stretch only on an Action Layer | **Done.** They are greyed out otherwise. |
+| Element is a menu of ready-made parts (added 2026-12-10) | **Done.** Element is no longer a drawing tool; it opens a menu and works with any selection. Frames and Windows make a new Parent. Bars, Texts and Shapes go into the selected Parent (or a new one if there is none), each shape in its own layer. Bars are Action Layers. One Ctrl+Z removes a whole inserted part. The parts are files in `presets/elements/`. |

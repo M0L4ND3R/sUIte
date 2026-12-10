@@ -117,9 +117,10 @@ The designer's Element menu maps to these:
 
 | Element | Binding |
 |---|---|
-| Element → Player → HP (%) | text `player.health.percent` |
-| Element → Player → HP (X/Y) | text `player.health` |
-| Player HP Bar | bar `player.health` |
+| Element → Texts → Health Percent (layer "Health Percent") | text `unit.health.percent` |
+| Element → Texts → Health Number (layer "Health Number") | text `unit.health` |
+| Element → Bars → Player HP Bar (Action Layer "Health Bar") | bar `unit.health`; its parent becomes a Player Frame with `unit = "player"` |
+| Element → Bars → XP Bar (Action Layer "XP Bar") | bar `player.xp` |
 
 ### SVG files
 

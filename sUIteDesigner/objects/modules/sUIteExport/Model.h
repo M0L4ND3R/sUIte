@@ -125,6 +125,10 @@ struct ProjectHints {
     std::vector<NamedType> parents;   // in file order
     std::vector<NamedType> layers;    // in file order
     std::vector<int> layerParent;     // index into parents for each layer, or -1
+    // Exact links read from the file's structure (empty when it could only be read as text):
+    // object id -> index into `layers`, and whether the object is a bar's Pathing line.
+    struct ObjectLink { int layer = -1; bool pathLine = false; };
+    std::map<uint64_t, ObjectLink> objects;
 };
 ProjectHints ScanProjectFile(const std::wstring& path);
 // Fills names, parents, kinds and units from the hints. With `force` false,

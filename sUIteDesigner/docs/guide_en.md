@@ -106,8 +106,22 @@ This is the most important tool!
 ### ↔️ Stretch
 - Makes a shape bigger or smaller. *(The special per-line stretch settings are coming later.)*
 
-### 🧩 Element
-- Draws a box that will later show game info, like "Player HP %". *(Linking it to real game info is coming later.)*
+### 🧩 Element (ready-made parts)
+Press **Element** and a menu opens. Move the mouse over a group and its list opens next to it. Click what you want, and it appears straight away, already set up for the game:
+
+| Group | What you get | Where it goes |
+|---|---|---|
+| **Frames** | Player, Target, Focus and Pet unit frames: background, name, level, health bar, resource bar and the numbers | A **new Parent** of its own |
+| **Bars** | Player HP Bar, Player Resource Bar (mana, energy, rage), XP Bar, and HP and Resource bars for Target, Focus and Pet | **Into the selected Parent**, below what is already there |
+| **Texts** | Name, Level, Health number, Health %, Resource number, Resource %, XP number, XP % | Into the selected Parent |
+| **Windows** | Settings window (title bar, close button, 3 tabs, content panel, OK and Cancel), Chat window | A new Parent of its own |
+| **Shapes** | Rectangle, Rounded rectangle, Circle, Line | Into the selected Parent |
+
+- The top line of each list says where it will go, for example *Goes into Parent 1*.
+- Bars are **Action Layers**, so the export already knows they are bars. A bar for the Player makes a plain (Custom) Parent into a **Player Frame**, so the bar follows you in the game.
+- Texts are outlined boxes. In the game they become text of the same size, showing your name, your health and so on.
+- The new part is selected. Drag it to move it. **Ctrl+Z** takes the whole part away again in one go.
+- **Add your own:** choose *Open the Elements folder* at the bottom of the menu. Save a design into one of the group folders, and it shows up in the menu the next time you open it. Designs in **Frames** or **Windows** become a new Parent; the other groups add their layers to the selected Parent.
 
 ### 📋 Copy and 📌 Paste
 - **Ctrl + C** copies what you have selected.
@@ -173,7 +187,7 @@ Here is how **Export** works:
 | Curves and grid snap | Help bubbles |
 | Moving, resizing, spinning | Presets and Share |
 | Parents and Layers | Per-line Stretch settings |
-| Colors, Dark/Light theme | Elements linked to game info |
+| Colors, Dark/Light theme, **Element** menu (new!) | Cast bars, buffs and party frames |
 | Saving and opening files | Endless canvas |
 
 ---

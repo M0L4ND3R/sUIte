@@ -40,7 +40,7 @@ The plugin API gives modules the shapes but not the Frames/Layers tree: no names
 - **B:** from the saved project file.
 - **C:** from you, in the export window.
 
-The `.suiDoc` binary layout is not documented for modules. Option B therefore only looks for the names and types stored as text, and fills them in when the number of layers matches. Always check what it found in the window.
+Option B follows the `.suiDoc` layout (format 4 and 5, as `build/src/Document.cpp` writes it). That links every shape to its layer and frame by id, so names and types land on the right layer even when the design has several frames, and when the file and the design don't have the same number of layers. A shape that isn't in the saved file yet is left alone, and the window says to save first. The open line of a bar's **Pathing** is set to *Don't export*, because it is a guide, not a picture. If a file doesn't follow that layout, Option B falls back to the old way: it looks for the names and types stored as text and fills them in when the number of layers matches. Always check what it found in the window.
 
 ## Files
 
@@ -78,7 +78,8 @@ Create an empty file `sUIteExport.diag` next to the module. Every export then wr
 ## Numbers on bars and name hints (2026-12-10)
 
 - Every bar layer has a **Numbers on bar** setting: none, `3450 / 5000`, `69%`, both (`3450 / 5000  (69%)`) or the current number only. The export adds a text layer named "<layer> numbers" on top of the bar, centred on it. The addon draws it with the `full` format, added for health and power.
-- **Read names** also sets the type from the layer's name: Health/HP/Hälsa → health bar, Mana/Power/Energy/Rage → power bar, XP/Experience → XP bar, Name → name text, Level → level text.
+- **Read names** also sets the type from the layer's name: Health/HP/Hälsa → health bar, Mana/Power/Energy/Rage/Resource → power bar, XP/Experience → XP bar, Name → name text, Level → level text.
+- **Texts by name (2026-12-10, for the Element menu):** a name with *Text*, *Number* or *Percent* (or `%`) is a text: `Name Text` → name, `Level Text` → level, `Health Number` → health `cur / max`, `Health Percent` → health `%`, `Resource Number` / `Resource Percent` → power, `XP Number` / `XP Percent` → XP. In `layout.lua` each becomes `kind = "text"` (a FontString) with `bind = "unit.<value>[.percent]"` (XP: `player.xp...`), the layer's box as position and size, and a font size of 0.6 × the box height. A name text is left-aligned; others are centred. A text layer needs no picture, so no SVG is written for it.
 
 ## What modules can't do (tested 2026-12-10)
 

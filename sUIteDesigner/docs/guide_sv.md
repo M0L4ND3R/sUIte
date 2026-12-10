@@ -106,8 +106,22 @@ Det här är det viktigaste verktyget!
 ### ↔️ Stretch
 - Gör en form större eller mindre. *(De speciella sträckinställningarna för varje linje kommer senare.)*
 
-### 🧩 Element
-- Ritar en ruta som senare ska visa information från spelet, till exempel "Player HP %". *(Kopplingen till riktig spelinformation kommer senare.)*
+### 🧩 Element (färdiga delar)
+Tryck på **Element** så öppnas en meny. Håll musen över en grupp så öppnas dess lista bredvid. Klicka på det du vill ha, så dyker det upp direkt, redan inställt för spelet:
+
+| Grupp | Det här får du | Hamnar |
+|---|---|---|
+| **Frames** | Unit frames för Player, Target, Focus och Pet: bakgrund, namn, level, hälsomätare, resursmätare och siffrorna | I en **ny Parent** |
+| **Bars** | Player HP Bar, Player Resource Bar (mana, energy, rage), XP Bar, och HP- och Resource-mätare för Target, Focus och Pet | **I den valda Parent**, under det som redan finns där |
+| **Texts** | Namn, Level, hälsa i siffror, hälsa i %, resurs i siffror, resurs i %, XP i siffror, XP i % | I den valda Parent |
+| **Windows** | Inställningsfönster (titelrad, stängknapp, 3 flikar, innehållsruta, OK och Cancel), chattfönster | I en ny Parent |
+| **Shapes** | Rektangel, rundad rektangel, cirkel, linje | I den valda Parent |
+
+- Översta raden i varje lista säger vart det hamnar, till exempel *Goes into Parent 1*.
+- Mätarna är **Action Layers**, så exporten vet redan att de är mätare. En mätare för Player gör en vanlig (Custom) Parent till en **Player Frame**, så att mätaren följer dig i spelet.
+- Texter är rutor med kantlinje. I spelet blir de text i samma storlek som visar ditt namn, din hälsa och så vidare.
+- Den nya delen blir markerad. Dra den för att flytta den. **Ctrl+Z** tar bort hela delen igen i ett steg.
+- **Lägg till egna:** välj *Open the Elements folder* längst ner i menyn. Spara en design i en av gruppmapparna, så finns den i menyn nästa gång du öppnar den. Designer i **Frames** eller **Windows** blir en ny Parent; de andra grupperna lägger sina lager i den valda Parent.
 
 ### 📋 Copy och 📌 Paste
 - **Ctrl + C** kopierar det du har valt.
@@ -173,7 +187,7 @@ Så här fungerar **Export**:
 | Kurvor och rutnät | Hjälpbubblor |
 | Flytta, ändra storlek, snurra | Presets och Share |
 | Parents och Layers | Sträckinställningar för varje linje |
-| Färger, mörkt/ljust tema | Element kopplade till spelinformation |
+| Färger, mörkt/ljust tema, **Element**-menyn (ny!) | Cast bars, buffar och party frames |
 | Spara och öppna filer | Oändligt ritpapper |
 
 ---
