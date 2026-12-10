@@ -396,6 +396,19 @@ std::wstring LayoutLua(const ExportJob& job, const Built& b) {
             }
             s += L"                  x = " + std::to_wstring(x) + L", y = " + std::to_wstring(y) + L", w = " +
                  std::to_wstring(w) + L", h = " + std::to_wstring(h) + L" },\n";
+            // Numbers on the bar: a text layer drawn on top, centred on the bar.
+            if (l.kind == Kind::Bar && !c.barText.empty()) {
+                std::wstring fmt;
+                if (c.barText == L"percent") fmt = L".percent";
+                else if (c.barText == L"full") fmt = L".full";
+                else if (c.barText == L"current") fmt = L".current";
+                int size = std::max(10, std::min(22, static_cast<int>(std::lround(h * 0.35))));
+                s += L"                { id = " + LuaString(l.id + L"_text") + L", name = " + LuaString(c.name + L" numbers") +
+                     L", kind = \"text\", bind = " + LuaString(l.bind + fmt) + L", size = " + std::to_wstring(size) +
+                     L", justifyH = \"CENTER\",\n";
+                s += L"                  x = " + std::to_wstring(x) + L", y = " + std::to_wstring(y) + L", w = " +
+                     std::to_wstring(w) + L", h = " + std::to_wstring(h) + L" },\n";
+            }
         }
         s += L"            },\n";
         s += L"        },\n";

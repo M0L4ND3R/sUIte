@@ -107,7 +107,7 @@ The form is `"<unit>.<value>[.<format>]"`. `unit` means "the parent's unit".
 
 | Value | Bar | Text formats |
 |---|---|---|
-| `health` | ✅ | *(none)* = `cur / max`, `percent`, `current`, `max` |
+| `health` | ✅ | *(none)* = `cur / max`, `percent`, `current`, `max`, `full` = `cur / max  (69%)` |
 | `power` | ✅ | same as health |
 | `xp` (player only) | ✅ | *(none)* = `cur / max`, `percent` (one decimal, e.g. `27.4%`), `full` = `cur / max  (27.4%)` |
 | `name` | — | name |

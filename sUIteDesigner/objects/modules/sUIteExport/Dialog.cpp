@@ -29,6 +29,7 @@ enum : int {
     ID_NAME = 100, ID_FOLDER_LABEL, ID_PROJECT, ID_PROJECT_BROWSE, ID_PROJECT_READ, ID_STATUS,
     ID_LIST, ID_LNAME, ID_PARENT, ID_UNIT, ID_KIND, ID_VALUE, ID_DIR, ID_JUSTIFY, ID_BG,
     ID_TO_PROJECT, ID_DEST_PROJECT, ID_DEST_PROJECT_BROWSE, ID_TO_WOW, ID_DEST_WOW, ID_DEST_WOW_BROWSE,
+    ID_BARTEXT,
 };
 
 const wchar_t* const kClassName = L"sUIteExportWindow";
@@ -39,6 +40,10 @@ const wchar_t* const kDirKeys[] = {L"RIGHT", L"LEFT", L"UP", L"DOWN"};
 const wchar_t* const kDirLabels[] = {L"Right", L"Left", L"Up", L"Down"};
 const wchar_t* const kJustifyKeys[] = {L"LEFT", L"CENTER", L"RIGHT"};
 const wchar_t* const kJustifyLabels[] = {L"Left", L"Center", L"Right"};
+const wchar_t* const kBarTextKeys[] = {L"", L"value", L"percent", L"full", L"current"};
+const wchar_t* const kBarTextLabels[] = {L"No numbers", L"Number (3450 / 5000)", L"Percent (69%)",
+                                        L"Number and percent", L"Current number only (3450)"};
+const wchar_t* const kBarTextShort[] = {L"", L" + numbers", L" + %", L" + numbers and %", L" + number"};
 
 struct State {
     ExportJob* job = nullptr;
@@ -46,7 +51,7 @@ struct State {
     HFONT font = nullptr;
     HWND name = nullptr, folderLabel = nullptr, project = nullptr, status = nullptr, list = nullptr;
     HWND lname = nullptr, parent = nullptr, unit = nullptr, kind = nullptr, value = nullptr;
-    HWND dir = nullptr, justify = nullptr, bg = nullptr;
+    HWND dir = nullptr, justify = nullptr, bg = nullptr, barText = nullptr;
     HWND toProject = nullptr, destProject = nullptr, toWow = nullptr, destWow = nullptr;
     int sel = -1;
     bool loading = false;
@@ -126,6 +131,7 @@ std::wstring ListText(const LayerData& l) {
         t += kKindShort[static_cast<int>(c.kind)];
         const ValueInfo* v = FindValue(c.value);
         if (v && v->key[0] && c.kind != Kind::Picture) t += std::wstring(L": ") + v->label;
+        if (c.kind == Kind::Bar) t += kBarTextShort[IndexOf(kBarTextKeys, 5, c.barText, 0)];
         t += L"   ·   " + c.parent;
     }
     t += L"   (" + std::to_wstring(l.shapes.size()) + (l.shapes.size() == 1 ? L" shape)" : L" shapes)");
@@ -182,6 +188,7 @@ void UpdateEnabled(State& s) {
     EnableWindow(s.value, any && (k == Kind::Bar || k == Kind::Text));
     EnableWindow(s.dir, any && k == Kind::Bar);
     EnableWindow(s.bg, any && k == Kind::Bar);
+    EnableWindow(s.barText, any && k == Kind::Bar);
     EnableWindow(s.justify, any && k == Kind::Text);
 }
 
@@ -204,6 +211,7 @@ void LoadLayer(State& s) {
         Select(s.dir, IndexOf(kDirKeys, 4, c->direction, 0));
         Select(s.justify, IndexOf(kJustifyKeys, 3, c->justify, 1));
         SendMessageW(s.bg, BM_SETCHECK, c->darkBackground ? BST_CHECKED : BST_UNCHECKED, 0);
+        Select(s.barText, IndexOf(kBarTextKeys, 5, c->barText, 0));
     }
     UpdateEnabled(s);
     s.loading = false;
@@ -319,7 +327,7 @@ void OnCreate(State& s) {
 
     Label(s, L"Layers in your design (click one to set it up):", 12, 110, 300);
     s.list = Make(s, L"LISTBOX", L"", WS_TABSTOP | WS_VSCROLL | WS_HSCROLL | LBS_NOTIFY | LBS_NOINTEGRALHEIGHT,
-                  12, 134, 306, 248, ID_LIST, WS_EX_CLIENTEDGE);
+                  12, 134, 306, 280, ID_LIST, WS_EX_CLIENTEDGE);
     SendMessageW(s.list, LB_SETHORIZONTALEXTENT, 900, 0);
 
     const int lx = 332, cx = 446, cw = 262;
@@ -342,22 +350,25 @@ void OnCreate(State& s) {
     Label(s, L"Text align:", lx, 326, 110);
     s.justify = Combo(s, ID_JUSTIFY, cx, 326, cw, false);
     for (const wchar_t* j : kJustifyLabels) AddItem(s.justify, j);
-    s.bg = Make(s, L"BUTTON", L"Dark background where the bar is empty", WS_TABSTOP | BS_AUTOCHECKBOX, cx, 358, cw, 22,
+    Label(s, L"Numbers on bar:", lx, 358, 110);
+    s.barText = Combo(s, ID_BARTEXT, cx, 358, cw, false);
+    for (const wchar_t* t : kBarTextLabels) AddItem(s.barText, t);
+    s.bg = Make(s, L"BUTTON", L"Dark background where the bar is empty", WS_TABSTOP | BS_AUTOCHECKBOX, cx, 390, cw, 22,
                 ID_BG);
 
-    s.toProject = Make(s, L"BUTTON", L"Save to project folder:", WS_TABSTOP | BS_AUTOCHECKBOX, 12, 398, 170, 22,
+    s.toProject = Make(s, L"BUTTON", L"Save to project folder:", WS_TABSTOP | BS_AUTOCHECKBOX, 12, 430, 170, 22,
                        ID_TO_PROJECT);
-    s.destProject = Make(s, L"EDIT", job.destProject.c_str(), edit, 186, 397, 440, 24, ID_DEST_PROJECT, WS_EX_CLIENTEDGE);
-    Make(s, L"BUTTON", L"Browse...", WS_TABSTOP | BS_PUSHBUTTON, 632, 396, 76, 26, ID_DEST_PROJECT_BROWSE);
-    s.toWow = Make(s, L"BUTTON", L"Save to WoW AddOns:", WS_TABSTOP | BS_AUTOCHECKBOX, 12, 430, 170, 22, ID_TO_WOW);
-    s.destWow = Make(s, L"EDIT", job.destWow.c_str(), edit, 186, 429, 440, 24, ID_DEST_WOW, WS_EX_CLIENTEDGE);
-    Make(s, L"BUTTON", L"Browse...", WS_TABSTOP | BS_PUSHBUTTON, 632, 428, 76, 26, ID_DEST_WOW_BROWSE);
+    s.destProject = Make(s, L"EDIT", job.destProject.c_str(), edit, 186, 429, 440, 24, ID_DEST_PROJECT, WS_EX_CLIENTEDGE);
+    Make(s, L"BUTTON", L"Browse...", WS_TABSTOP | BS_PUSHBUTTON, 632, 428, 76, 26, ID_DEST_PROJECT_BROWSE);
+    s.toWow = Make(s, L"BUTTON", L"Save to WoW AddOns:", WS_TABSTOP | BS_AUTOCHECKBOX, 12, 462, 170, 22, ID_TO_WOW);
+    s.destWow = Make(s, L"EDIT", job.destWow.c_str(), edit, 186, 461, 440, 24, ID_DEST_WOW, WS_EX_CLIENTEDGE);
+    Make(s, L"BUTTON", L"Browse...", WS_TABSTOP | BS_PUSHBUTTON, 632, 460, 76, 26, ID_DEST_WOW_BROWSE);
     SendMessageW(s.toProject, BM_SETCHECK, job.toProject ? BST_CHECKED : BST_UNCHECKED, 0);
     SendMessageW(s.toWow, BM_SETCHECK, job.toWow ? BST_CHECKED : BST_UNCHECKED, 0);
 
-    Make(s, L"STATIC", L"Your answers are remembered for the next export.", SS_LEFT, 12, 474, 400, 20, -1);
-    Make(s, L"BUTTON", L"Export", WS_TABSTOP | BS_DEFPUSHBUTTON, 544, 468, 80, 28, IDOK);
-    Make(s, L"BUTTON", L"Cancel", WS_TABSTOP | BS_PUSHBUTTON, 630, 468, 78, 28, IDCANCEL);
+    Make(s, L"STATIC", L"Your answers are remembered for the next export.", SS_LEFT, 12, 506, 400, 20, -1);
+    Make(s, L"BUTTON", L"Export", WS_TABSTOP | BS_DEFPUSHBUTTON, 544, 500, 80, 28, IDOK);
+    Make(s, L"BUTTON", L"Cancel", WS_TABSTOP | BS_PUSHBUTTON, 630, 500, 78, 28, IDCANCEL);
 
     s.sel = job.layers.empty() ? -1 : 0;
     RefreshList(s);
@@ -439,6 +450,9 @@ void OnCommand(State& s, int id, int code, HWND ctl) {
     } else if (id == ID_JUSTIFY && code == CBN_SELCHANGE) {
         int i = Selected(ctl);
         if (i >= 0 && i < 3) c->justify = kJustifyKeys[i];
+    } else if (id == ID_BARTEXT && code == CBN_SELCHANGE) {
+        int i = Selected(ctl);
+        if (i >= 0 && i < 5) c->barText = kBarTextKeys[i];
     } else if (id == ID_BG && code == BN_CLICKED) {
         c->darkBackground = SendMessageW(ctl, BM_GETCHECK, 0, 0) == BST_CHECKED;
     } else {
@@ -489,7 +503,7 @@ bool RunExportDialog(void* ownerPtr, ExportJob& job) {
     wc.lpszClassName = kClassName;
     if (!RegisterClassExW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) return false;
 
-    const int clientW = 720, clientH = 508;
+    const int clientW = 720, clientH = 540;
     DWORD style = WS_POPUP | WS_CAPTION | WS_SYSMENU;
     DWORD exStyle = WS_EX_DLGMODALFRAME;
     RECT r{0, 0, clientW, clientH};

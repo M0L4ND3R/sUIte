@@ -74,3 +74,14 @@ The designer reports layer 0 for every object, because the plugin API doesn't ex
 ## Diagnostics
 
 Create an empty file `sUIteExport.diag` next to the module. Every export then writes what the designer reports about each object (id, type, flags, layer, points, custom data) to `logs/runtime.log`. Delete the file to switch diagnostics off.
+
+## Numbers on bars and name hints (2026-12-10)
+
+- Every bar layer has a **Numbers on bar** setting: none, `3450 / 5000`, `69%`, both (`3450 / 5000  (69%)`) or the current number only. The export adds a text layer named "<layer> numbers" on top of the bar, centred on it. The addon draws it with the `full` format, added for health and power.
+- **Read names** also sets the type from the layer's name: Health/HP/Hälsa → health bar, Mana/Power/Energy/Rage → power bar, XP/Experience → XP bar, Name → name text, Level → level text.
+
+## What modules can't do (tested 2026-12-10)
+
+- The designer doesn't tell modules which project file is open, and `document.open` ignores a path argument (it always shows the Open dialog).
+- `document_add` adds a shape to the selected layer, but modules can't create or name layers. So **Element** can't insert a ready "Player frame" with named layers; templates opened with **Load** (`presets/`) are used instead.
+- `on_paint` gets the whole window with zoom 1 and pan 0, so a module that draws on the canvas has to work out the canvas position itself (from `pointer.x/y` against `canvas.x/y`).

@@ -91,6 +91,8 @@ Det här är det viktigaste verktyget!
 
 **Rutnätet (Grid snap):** Papperet har små rutor. Om du klickar **väldigt nära** ett hörn på en ruta, hoppar pricken exakt dit. Då blir det lätt att göra raka, snygga linjer!
 
+**Börja från en mall:** Vill du inte börja med ett tomt papper? Tryck **Load** och öppna `presets/Player_Health_Mana.suiDoc`. Där finns en färdig Health-mätare och en Mana-mätare. Dra i prickarna för att ändra formen, och spara sedan med **Save As** under ditt eget namn.
+
 **Rakhjälpen:** Om din linje är *nästan* vågrät, *nästan* rakt upp eller *nästan* perfekt sned, gör programmet den helt rak åt dig. Håll inne **Shift** när du klickar om du vill ha en sned vinkel med flit. Bara om du **drar** med musen när du klickar blir det en kurva.
 
 **Små former:** Zooma in med mushjulet först. Klickar du precis på en linje du redan ritat lägger programmet till en prick på den linjen i stället.

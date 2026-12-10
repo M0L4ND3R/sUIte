@@ -139,6 +139,15 @@ local function PercentText(w, pct)
     end
 end
 
+-- "cur / max  (69%)"; just "cur / max" when the percent can't be worked out.
+local function FullText(w, cur, max, pct)
+    if not IsSecret(pct) and pct == nil then
+        SetText(w.fs, "%s / %s", Short(cur), Short(max))
+    else
+        SetText(w.fs, "%s / %s  (%.0f%%)", Short(cur), Short(max), pct)
+    end
+end
+
 ---------------------------------------------------------------------------
 -- Value sources. Each has the events that change it, and a function for
 -- each widget kind it supports ("bar" and/or "text").
@@ -155,6 +164,8 @@ SOURCES.health = {
         local cur, max = UnitHealth(u), UnitHealthMax(u)
         if f == "percent" then
             PercentText(w, Percent(UnitHealthPercent and function(c) return UnitHealthPercent(u, true, c) end, cur, max))
+        elseif f == "full" then
+            FullText(w, cur, max, Percent(UnitHealthPercent and function(c) return UnitHealthPercent(u, true, c) end, cur, max))
         elseif f == "current" then
             SetText(w.fs, "%s", Short(cur))
         elseif f == "max" then
@@ -175,6 +186,8 @@ SOURCES.power = {
         local cur, max = UnitPower(u), UnitPowerMax(u)
         if f == "percent" then
             PercentText(w, Percent(UnitPowerPercent and function(c) return UnitPowerPercent(u, nil, false, c) end, cur, max))
+        elseif f == "full" then
+            FullText(w, cur, max, Percent(UnitPowerPercent and function(c) return UnitPowerPercent(u, nil, false, c) end, cur, max))
         elseif f == "current" then
             SetText(w.fs, "%s", Short(cur))
         elseif f == "max" then

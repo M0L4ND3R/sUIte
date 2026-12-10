@@ -91,6 +91,8 @@ This is the most important tool!
 
 **Grid snap:** The paper has little squares. When you click **really close** to a corner of a square, your dot jumps exactly onto it. This makes straight, neat lines easy!
 
+**Start from a template:** Don't want to start from an empty page? Press **Load** and open `presets/Player_Health_Mana.suiDoc`. It has a ready Health bar and Mana bar. Drag the dots to change the shape, then **Save As** under your own name.
+
 **Straight helper:** If your line is *almost* flat, *almost* straight up or *almost* a perfect slant, the designer makes it perfectly straight for you. Hold **Shift** while clicking if you want a wonky angle on purpose. Only a click where you **drag** the mouse makes a curve.
 
 **Tiny shapes:** Zoom in with the mouse wheel first. If you click right on top of a line you already drew, the designer adds a dot to that line instead.

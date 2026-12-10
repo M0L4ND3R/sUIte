@@ -126,6 +126,7 @@ void LoadSettings(ExportJob& job) {
         c.direction = Get(m, k + L"direction", L"RIGHT");
         c.justify = Get(m, k + L"justify", L"CENTER");
         c.darkBackground = Get(m, k + L"background", L"1") != L"0";
+        c.barText = Get(m, k + L"bartext", L"");
         c.remembered = true;
     }
 
@@ -158,6 +159,7 @@ void SaveSettings(const ExportJob& job) {
         out += k + L"direction=" + c.direction + L"\n";
         out += k + L"justify=" + c.justify + L"\n";
         out += k + L"background=" + std::wstring(c.darkBackground ? L"1" : L"0") + L"\n";
+        out += k + L"bartext=" + c.barText + L"\n";
     }
     int i = 0;
     for (const auto& p : job.parentUnits) {

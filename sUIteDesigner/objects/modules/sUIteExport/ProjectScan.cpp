@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <cwchar>
 #include <cwctype>
+#include <initializer_list>
 
 namespace sx {
 
@@ -198,6 +199,35 @@ ProjectHints ScanProjectFile(const std::wstring& path) {
     return hints;
 }
 
+namespace {
+
+// A layer's name often says what it shows ("Health", "Mana", "XP"...).
+// Returns true and fills kind/value when the name is recognised.
+bool GuessFromName(const std::wstring& name, Kind& kind, std::wstring& value) {
+    std::wstring n;
+    for (wchar_t ch : name) n += static_cast<wchar_t>(towlower(ch));
+    auto has = [&](std::initializer_list<const wchar_t*> words) {
+        for (const wchar_t* w : words) {
+            if (n.find(w) != std::wstring::npos) return true;
+        }
+        return false;
+    };
+    if (has({L"health", L"hälsa", L"halsa"}) || n == L"hp" || n.rfind(L"hp ", 0) == 0) {
+        kind = Kind::Bar; value = L"health"; return true;
+    }
+    if (has({L"mana", L"power", L"energy", L"rage", L"focus bar", L"kraft"})) {
+        kind = Kind::Bar; value = L"power"; return true;
+    }
+    if (has({L"experience", L"erfarenhet"}) || n == L"xp" || n.rfind(L"xp ", 0) == 0) {
+        kind = Kind::Bar; value = L"xp.percent"; return true;
+    }
+    if (n == L"name" || n == L"namn") { kind = Kind::Text; value = L"name"; return true; }
+    if (n == L"level" || n == L"nivå" || n == L"niva") { kind = Kind::Text; value = L"level"; return true; }
+    return false;
+}
+
+}  // namespace
+
 int ApplyHints(const ProjectHints& hints, ExportJob& job, bool force) {
     if (!hints.readOk) {
         job.hintStatus = L"Could not read the project file.";
@@ -239,7 +269,12 @@ int ApplyHints(const ProjectHints& hints, ExportJob& job, bool force) {
         if (!l.name.empty()) c.name = l.name;
         int p = hints.layerParent[i];
         if (p >= 0 && p < static_cast<int>(hints.parents.size())) c.parent = hints.parents[p].name;
-        if (l.type == L"Progress Bar") {
+        Kind guessedKind = Kind::Picture;
+        std::wstring guessedValue;
+        if (GuessFromName(c.name, guessedKind, guessedValue)) {
+            c.kind = guessedKind;
+            c.value = guessedValue;
+        } else if (l.type == L"Progress Bar") {
             c.kind = Kind::Bar;
             if (c.value.empty()) c.value = L"health";   // the usual choice; shown in the window to change
         } else if (c.kind == Kind::Bar) {

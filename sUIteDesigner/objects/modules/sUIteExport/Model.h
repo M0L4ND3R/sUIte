@@ -65,6 +65,7 @@ struct LayerChoice {
     std::wstring direction = L"RIGHT";
     std::wstring justify = L"CENTER";
     bool darkBackground = true;
+    std::wstring barText;             // numbers on a bar: L"" none, L"value", L"percent", L"full", L"current"
     bool remembered = false;          // loaded from settings, so hints must not overwrite it
 };
 
