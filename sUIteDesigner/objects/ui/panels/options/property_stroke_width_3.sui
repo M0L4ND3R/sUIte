@@ -1,0 +1,10 @@
+kind=button
+area=right.properties
+label=3 px
+id=property_stroke_width_3
+action=appearance.stroke-width
+action.arg1=3
+row=stroke_width
+group=
+scope=visual,action
+order=27

@@ -27,6 +27,27 @@ The host cannot create behavior that has not been supplied as a runtime definiti
 
 Draw creates vector masks from anchor points and connecting straight or Bézier segments. It supports open Strokes and closed Regions, point and curve editing, point-type cycling, and grid snapping. It is path and mask editing, not freehand painting. The editable input routing lives in `objects/handlers/draw_and_path.suh`; reusable path geometry and the native document model are provided by the host.
 
+Draw behaves like the After Effects Pen tool, without automatic features:
+
+| Action | Input |
+|---|---|
+| Corner point / smooth point | Click / click-drag (while dragging: Shift = 45° steps, Alt = break the handle, Space = move the point) |
+| Close as a filled Region | Click the first point |
+| Finish as an open Stroke | Enter, Esc or double-click (Esc with one point cancels) |
+| Take back the last point while drawing | Ctrl+Z |
+| Continue an open path | Click one of its end points while its layer is selected |
+| Add a point without changing the shape | Click the outline |
+| Corner/smooth toggle | Alt+click a point |
+| New handles / break a handle | Alt+drag a point / Alt+drag a handle |
+| Move only (no new points) | Hold Ctrl |
+| Delete a point | Ctrl+Alt+click it, or select it and press Delete |
+| Select several points / nudge | Shift+click, then arrow keys (Shift = 10) |
+| Cycle point type | Right-click a point |
+
+The right pane has Close path (Region), Open path (Stroke) and stroke widths 1/2/3/5/8 px. Open paths are never filled and export with `fill="none"`.
+
+Rename a parent or layer by double-clicking its row or pressing F2 (Enter keeps, Esc cancels, Ctrl+Z undoes). Names are unique within their parent.
+
 ## Project layout
 
 - `sUIteDesigner.exe` — the native application host.

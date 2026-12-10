@@ -195,7 +195,9 @@ std::wstring LayerSvg(const LayerData& layer, double ox, double oy, int w, int h
         if (s.nodes.size() < 2) continue;
         std::wstring fill = L"none";
         std::wstring extra;
-        if (s.filled) {
+        // Only a closed path (a Region) is filled. An open path is a Stroke: a line with fill="none",
+        // even when its fill flag is on (the designer never fills it either).
+        if (s.filled && s.closed) {
             if (background) {
                 fill = L"#0B0F14";
                 extra = L" fill-opacity=\"0.85\"";

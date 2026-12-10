@@ -11,6 +11,23 @@
 #   - A click only makes a curve when the mouse is dragged on purpose: small
 #     wobbles while clicking are ignored, so clicks give sharp corners.
 # Tune it in `event app.start` at the bottom of this file.
+#
+# Draw is a Pen tool like the one in After Effects (without its automatic
+# features). The host does the work in the path.* commands; this file only
+# routes the mouse and keys to them:
+#   click = corner point, drag = smooth point (Shift 45 degrees, Alt breaks
+#   the handle, hold Space to move the point while dragging)
+#   click the first point = close: a filled Region
+#   Enter, Esc or double-click = finish as an open Stroke (Esc with fewer
+#   than 2 points cancels)
+#   click an end point of the selected open shape = continue drawing it
+#   click the outline = add a point (the shape does not change)
+#   Alt+click a point = corner/smooth, Alt+drag a point = new handles,
+#   Alt+drag a handle = break it from its partner
+#   Ctrl = move points and handles only, Ctrl+Alt+click a point = delete it
+#   Shift+click points = select several, arrow keys nudge (Shift = 10),
+#   Delete removes the selected points, Ctrl+Z while drawing takes back the
+#   last point, right-click a point cycles its type.
 
 event tool.changed
 if $path.drawing == true
@@ -31,6 +48,12 @@ if $pointer.in_canvas == true
         copy draw.x $canvas.x
         copy draw.y $canvas.y
         if $path.drawing == true
+            # Line up with the path's real last and first points (they can
+            # have been moved, or the path continued from its other end).
+            copy draw.last.x $path.last.x
+            copy draw.last.y $path.last.y
+            copy draw.first.x $path.first.x
+            copy draw.first.y $path.first.y
             emit draw.straighten
         endif
         emit draw.snap
@@ -38,7 +61,10 @@ if $pointer.in_canvas == true
             copy draw.first.x $draw.x
             copy draw.first.y $draw.y
         endif
-        call path.pointer-down $draw.x $draw.y
+        # First pair: where a new point goes. Second pair: the pointer
+        # itself, which the host uses to find the point, handle or outline
+        # that was clicked.
+        call path.pointer-down $draw.x $draw.y $canvas.x $canvas.y
         emit draw.remember
         consume
     endif
@@ -210,6 +236,13 @@ if $tool.active == Draw
         endif
         consume
     endif
+    # Not pressed: show what a click would do (add point, close, continue,
+    # convert, delete ...) next to the pointer and in the status bar.
+    if $pointer.in_canvas == true
+        call path.hover $canvas.x $canvas.y
+    else
+        call path.hover
+    endif
 endif
 end
 
@@ -250,9 +283,35 @@ endif
 end
 
 # Shift (key code 16) is tracked here so Draw can skip straightening.
+# Shift, Ctrl and Alt (16, 17, 18) also change what a Draw click does, so the
+# hint next to the pointer is worked out again.
 event key.up
 if $key.code == 16
     set draw.shift false
+endif
+emit draw.modifier
+end
+
+event key.system.down
+emit draw.modifier
+end
+
+event key.system.up
+emit draw.modifier
+end
+
+event draw.modifier
+if $tool.active != Draw
+    stop
+endif
+if $key.code < 16
+    stop
+endif
+if $key.code > 18
+    stop
+endif
+if $pointer.in_canvas == true
+    call path.hover $canvas.x $canvas.y
 endif
 end
 
@@ -260,24 +319,43 @@ event key.down
 if $key.code == 16
     set draw.shift true
 endif
+emit draw.modifier
 if $tool.active == Draw
-    # In Draw, Delete removes only the clicked point and joins its two
-    # neighbours (Ctrl+Z brings it back). With no point clicked it only shows a
-    # hint, so pressing Delete twice never wipes the whole shape. Whole shapes
-    # are deleted with Select + Delete, or Remove + Items.
+    # In Draw, Delete removes only the selected point(s) and joins their
+    # neighbours (Ctrl+Z brings them back). With no point selected it only
+    # shows a hint, so pressing Delete twice never wipes the whole shape.
+    # Whole shapes are deleted with Select + Delete, or Remove + Items.
     if $key.code == 46
         call path.point-delete
         consume
     endif
-    # Enter and Esc only belong to Draw while a path is being drawn; otherwise
-    # they pass through (for example so Esc can still deselect).
+    # Arrow keys nudge the selected points 1 step (Shift+arrow 10 steps).
+    if $key.code == 37
+        call path.nudge -1 0
+        consume
+    endif
+    if $key.code == 38
+        call path.nudge 0 -1
+        consume
+    endif
+    if $key.code == 39
+        call path.nudge 1 0
+        consume
+    endif
+    if $key.code == 40
+        call path.nudge 0 1
+        consume
+    endif
+    # Esc finishes the path as an open Stroke when it has 2 or more points
+    # (fewer: it is thrown away). Not drawing: Esc deselects the points.
+    if $key.code == 27
+        call path.escape
+        consume
+    endif
+    # Enter finishes the path as an open Stroke.
     if $path.drawing == true
         if $key.code == 13
             call path.finish false
-            consume
-        endif
-        if $key.code == 27
-            call path.cancel
             consume
         endif
     endif

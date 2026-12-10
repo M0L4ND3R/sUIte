@@ -1,0 +1,9 @@
+kind=button
+area=right.properties
+label=Close path (Region)
+id=property_path_close
+action=path.set-closed
+action.arg1=true
+group=
+scope=visual,action
+order=22

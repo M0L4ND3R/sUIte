@@ -58,6 +58,9 @@ I World of Warcraft ser du massor av rutor och mätare på skärmen: din hälsom
 - **New Layer** lägger en ny bok i väskan du har klickat på.
 - **Remove Parent** slänger väskan.
 - **Remove + Items** slänger lagret **OCH allt som är ritat i det**. Var försiktig!
+- **Dubbelklicka på ett namn** (eller klicka på det och tryck **F2**) för att byta namn. Tryck **Enter** för att behålla det nya namnet eller **Esc** för att avbryta. Två saker i samma väska kan inte heta likadant, så en siffra läggs till (*Health Bar 2*). **Ctrl+Z** ångrar ett namnbyte.
+
+> Bra namn hjälper! Namn som **Health Bar** eller **Name Text** talar om för exporten vad lagret är.
 
 ---
 
@@ -75,19 +78,34 @@ I World of Warcraft ser du massor av rutor och mätare på skärmen: din hälsom
 - **Dra precis utanför en hörnfyrkant** för att snurra den.
 
 ### ✏️ Draw (rita former)
-Det här är det viktigaste verktyget!
+Det här är det viktigaste verktyget! Det fungerar som **Pen**-verktyget i After Effects (men det ändrar aldrig din form av sig självt).
 
-1. **Klicka** för att sätta ut en prick (en "punkt").
+1. **Klicka** för att sätta ut en skarp prick (en "punkt").
 2. **Klicka igen någon annanstans.** Det kommer en linje mellan prickarna.
-3. **Klicka och dra** i stället för att bara klicka, så blir linjen **böjd**.
+3. **Klicka och dra** i stället för att bara klicka, så blir pricken **rund** med två handtag. Medan du drar:
+   - håll **Shift** för att vrida handtaget i jämna steg (var 45:e grad),
+   - håll **Alt** för att bara böja nästa del av linjen (handtagen bryts isär),
+   - håll **Mellanslag** för att flytta själva pricken till ett bättre ställe.
 4. När du är klar väljer du ett av dessa:
-   - **Klicka på den allra första pricken igen** → formen stängs. Det kallas en **Region** (en ifylld form, till exempel en mätare).
-   - **Tryck Enter** → linjen förblir öppen. Det kallas en **Stroke** (bara en linje).
-5. **Tryck Esc** om du vill sluta och slänga teckningen.
+   - **Klicka på den allra första pricken igen** → formen stängs. Det kallas en **Region** (en ifylld form, till exempel en mätare). Du kan dra när du klickar för att göra det sista hörnet runt.
+   - **Tryck Enter** (eller **Esc**, eller dubbelklicka) → linjen förblir öppen. Det kallas en **Stroke** (bara en linje, aldrig ifylld).
+5. **Esc** med bara en prick slänger teckningen. **Ctrl+Z** medan du ritar tar tillbaka den sista pricken.
 
-**Extra knep:**
-- **Högerklicka på en prick** för att växla mellan ett skarpt hörn och olika sorters kurvor.
-- **Klicka på en linje** för att lägga till en ny prick mitt på den.
+Musen visar vad ett klick kommer att göra: en liten etikett bredvid pekaren säger *add point*, *close: Region*, *continue*, *move*, *convert* eller *delete*. Raden längst ner i fönstret förklarar.
+
+**Ändra en form du redan har ritat** (klicka först på dess lager, tryck sedan **Draw**):
+- **Dra i en prick** för att flytta den. **Dra i ett handtag** (den lilla runda änden) för att böja linjen. En rund prick håller sina två handtag på en rak linje.
+- **Klicka på en linje** för att lägga till en ny prick. Formen ändras **inte**.
+- **Alt + klick på en prick** växlar mellan skarp och rund. **Alt + dra en prick** drar ut nya handtag. **Alt + dra ett handtag** bryter loss det från det andra handtaget.
+- **Ctrl** = bara flytta saker. Håll in den så läggs inget nytt till, inte ens om du klickar på tomt papper.
+- **Ctrl + Alt + klick på en prick**, eller klicka på den och tryck **Delete**, tar bort den.
+- **Shift + klick** på fler prickar för att välja flera. Dra i en av dem så flyttas alla. **Piltangenterna** flyttar de valda prickarna 1 steg (**Shift** + pil = 10 steg). **Delete** tar bort alla valda prickar.
+- **Klicka på första eller sista pricken på en öppen linje** för att fortsätta rita därifrån.
+- **Högerklicka på en prick** för att stega mellan prick-typerna (skarp, rund, ett handtag...).
+- En form behåller alltid tillräckligt många prickar: en Region behöver 3, en linje behöver 2.
+- Varje ändring är ett **Ctrl+Z**-steg.
+
+**Region eller Stroke:** Till höger ändrar **Close path (Region)** och **Open path (Stroke)** en form som redan finns. **Stroke width** (1, 2, 3, 5 eller 8 px) bestämmer hur tjock linjen är.
 
 **Rutnätet (Grid snap):** Papperet har små rutor. Om du klickar **väldigt nära** ett hörn på en ruta, hoppar pricken exakt dit. Då blir det lätt att göra raka, snygga linjer!
 
@@ -136,6 +154,8 @@ Klicka på ett lager eller en form, så visar höger sida dess inställningar:
 - **Fill Color**: färgen inuti en form.
 - **Stroke Color**: färgen på linjen runt formen.
 - **Region Settings**: extra inställningar för stängda former.
+- **Close path (Region) / Open path (Stroke)**: gör en form stängd och ifylld, eller till en öppen linje som aldrig fylls i.
+- **Stroke width**: hur tjock linjen är (1, 2, 3, 5 eller 8 px).
 - **Player frame / Settings window / Chat widget / Custom frame**: talar om för programmet vad en Parent ska vara.
 - **Keep as Visual Layer / Make Action Layer (a bar)**: är lagret bara en bild, eller en mätare som fylls? Pathing och Stretch fungerar bara på ett Action Layer.
 

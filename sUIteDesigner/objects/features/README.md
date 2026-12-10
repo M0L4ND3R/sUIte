@@ -88,6 +88,20 @@ The settings are in that file's `event app.start` block. Grid snapping itself is
 
 When Draw is active, the Delete key always goes to the `path.point-delete` host command and is consumed, so it can never fall through and delete a whole shape. `path.point-delete` removes the selected point and joins its neighbours as one undo step; it refuses to go below 3 points for a region or 2 for a line and says to use `Remove + Items` instead. The layer removal control is labeled `Remove + Items` to make its destructive effect clear; the current host still removes the layer's contents with it.
 
+## Pen commands (Draw, 2026-12-10)
+
+Draw is a Pen tool like the one in After Effects. The routing is in `objects/handlers/draw_and_path.suh`; the host commands are:
+- `path.pointer-down x y [rawx rawy]`, `path.pointer-move x y [rawx rawy]`, `path.pointer-up`: one press/drag/release gesture. `x y` is the snapped and straightened point, `rawx rawy` the real pointer position used for hit testing. Ctrl, Alt, Shift and Space are read from the keyboard.
+- `path.hover [x y]`: updates the hover label and status hint (no arguments clears it).
+- `path.escape`: finishes the drawn path as an open Stroke, or cancels it if it has only one point.
+- `path.point-delete`: deletes all selected points (also while drawing), with the same minimum-point rules.
+- `path.nudge dx dy`: moves the selected points (Shift multiplies by 10).
+- `path.set-closed true|false`: makes the selected shape a filled Region or an open Stroke (never on an Action Layer's Pathing line).
+- `appearance.stroke-width N`: sets the line width of the selected shape.
+- The host publishes `path.first.x/y` and `path.last.x/y` so the straight-line guidance can line up with the end point being continued.
+
+Right-pane items in `objects/ui/panels/options/` may share a line: items with the same `row=` value are laid out side by side (used by the stroke width buttons).
+
 The Draw color controls are scoped to the selected Visual or Action Layer (`scope=visual,action`). The runtime definition format does not expose a path-type condition for showing Region-only and Stroke-only properties, so it cannot yet switch those controls based on whether a Region or Stroke is selected.
 
 ## Vector fill ramps

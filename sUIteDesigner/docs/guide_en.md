@@ -58,6 +58,9 @@ In World of Warcraft you see a lot of boxes and bars on the screen: your health 
 - **New Layer** puts a new book in the bag you have clicked on.
 - **Remove Parent** throws the bag away.
 - **Remove + Items** throws away the layer **AND everything drawn in it**. Be careful!
+- **Double-click a name** (or click it and press **F2**) to rename it. Press **Enter** to keep the new name or **Esc** to cancel. Two things in the same bag can't have the same name, so a number is added (*Health Bar 2*). **Ctrl+Z** undoes a rename.
+
+> Good names help! Names like **Health Bar** or **Name Text** tell the exporter what the layer is.
 
 ---
 
@@ -75,19 +78,34 @@ In World of Warcraft you see a lot of boxes and bars on the screen: your health 
 - **Drag just outside a corner square** to spin it around.
 
 ### ✏️ Draw (making shapes)
-This is the most important tool!
+This is the most important tool! It works like the **Pen** tool in After Effects (but it never changes your shape on its own).
 
-1. **Click** to put down a dot (a "point").
+1. **Click** to put down a sharp dot (a "point").
 2. **Click again somewhere else.** A line appears between the dots.
-3. **Click and drag** instead of just clicking to make a **curvy** line.
+3. **Click and drag** instead of just clicking to make a **round** dot with two handles. While you drag:
+   - hold **Shift** to turn the handle in neat steps (every 45 degrees),
+   - hold **Alt** to bend only the next part of the line (the handles break apart),
+   - hold **Space** to move the dot itself to a better place.
 4. When you are done, choose one:
-   - **Click the very first dot again** → the shape closes. This is a **Region** (a filled shape, like a bar).
-   - **Press Enter** → the line stays open. This is a **Stroke** (just a line).
-5. **Press Esc** if you want to stop and throw the drawing away.
+   - **Click the very first dot again** → the shape closes. This is a **Region** (a filled shape, like a bar). You can drag when you click it to make the closing corner round.
+   - **Press Enter** (or **Esc**, or double-click) → the line stays open. This is a **Stroke** (just a line, never filled).
+5. **Esc** with only one dot throws the drawing away. **Ctrl+Z** while drawing takes back the last dot.
 
-**Extra tricks:**
-- **Right-click a dot** to change it between a sharp corner and different kinds of curves.
-- **Click on a line** to add a new dot in the middle of it.
+The mouse shows what a click will do: a small label next to the pointer says *add point*, *close: Region*, *continue*, *move*, *convert* or *delete*. The line at the very bottom of the window explains it.
+
+**Changing a shape you already drew** (click its layer first, then press **Draw**):
+- **Drag a dot** to move it. **Drag a handle** (the small round end) to bend the line. A round dot keeps its two handles in a straight line.
+- **Click on a line** to add a new dot. The shape does **not** change.
+- **Alt + click a dot** switches it between sharp and round. **Alt + drag a dot** pulls out new handles. **Alt + drag a handle** breaks it away from the other handle.
+- **Ctrl** = only move things. Hold it and nothing new is added, even if you click on empty paper.
+- **Ctrl + Alt + click a dot**, or click it and press **Delete**, removes it.
+- **Shift + click** more dots to pick several. Drag one of them to move them all. The **arrow keys** move the picked dots 1 step (**Shift** + arrow = 10 steps). **Delete** removes all picked dots.
+- **Click the first or last dot of an open line** to keep drawing from there.
+- **Right-click a dot** to step through the dot types (sharp, round, one handle...).
+- A shape always keeps enough dots: a Region needs 3, a line needs 2.
+- Every change is one **Ctrl+Z** step.
+
+**Region or Stroke:** On the right, **Close path (Region)** and **Open path (Stroke)** change an existing shape. **Stroke width** (1, 2, 3, 5 or 8 px) sets how thick the line is.
 
 **Grid snap:** The paper has little squares. When you click **really close** to a corner of a square, your dot jumps exactly onto it. This makes straight, neat lines easy!
 
@@ -136,6 +154,8 @@ Click a layer or a shape, and the right side shows its settings:
 - **Fill Color**: the color inside a shape.
 - **Stroke Color**: the color of the line around it.
 - **Region Settings**: extra settings for closed shapes.
+- **Close path (Region) / Open path (Stroke)**: makes a shape closed and filled, or an open line that is never filled.
+- **Stroke width**: how thick the line is (1, 2, 3, 5 or 8 px).
 - **Player frame / Settings window / Chat widget / Custom frame**: tells the program what kind of thing a Parent is.
 - **Keep as Visual Layer / Make Action Layer (a bar)**: is this layer just a picture, or a bar that fills up? Pathing and Stretch work only on an Action Layer.
 
