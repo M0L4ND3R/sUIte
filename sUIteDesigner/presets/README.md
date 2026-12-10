@@ -22,6 +22,8 @@ Reshape a bar: click its layer (e.g. Health), then press **Draw**. Round dots ap
 
 The 8 square handles you see in Navigate/Select are a resize box: they stretch the whole bar, not one corner.
 
+**Make two bars identical:** click Health, press **Copy shape to...** (or *Copy mirrored*, *Copy upside down*, *Copy turned around*), then click Mana. Mana gets exactly the same shape and size and keeps its own colour.
+
 **Export** → *Project file* = your file in My designs → **Read names**. Health, Mana and XP are set up by themselves. Pick **Numbers on bar** (number, %, or both).
 
 The template only appears when the design is still empty, so it never replaces work you've already done. To start over, press **New** and then a frame type.

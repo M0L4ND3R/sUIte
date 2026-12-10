@@ -1,0 +1,9 @@
+kind=button
+area=right.properties
+label=Copy turned around
+id=property_shape_copy_turn
+action=shape.copy-to
+action.arg1=turn
+group=
+order=33
+scope=draw

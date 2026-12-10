@@ -93,6 +93,8 @@ This is the most important tool!
 
 **Start with ready bars:** Choose your frame in the list on the left, then press **Player frame** (or Target, Focus, Pet...) on the right. The bars appear right away with their names (Health, Mana, XP). To change the shape, click the bar's layer (e.g. Health), press **Draw**, and drag a round corner dot. Click on a line to add a new dot. (The 8 squares in Select only stretch the whole bar.) Want to draw everything yourself? Press **Custom frame** instead: it stays empty.
 
+**Make two bars the same:** Click the bar you like (e.g. Health), press **Copy shape to...** on the right, then click the other bar (e.g. Mana). It gets exactly the same shape and size. Use **Copy mirrored**, **Copy upside down** or **Copy turned around** to flip it.
+
 **Straight helper:** If your line is *almost* flat, *almost* straight up or *almost* a perfect slant, the designer makes it perfectly straight for you. Hold **Shift** while clicking if you want a wonky angle on purpose. Only a click where you **drag** the mouse makes a curve.
 
 **Tiny shapes:** Zoom in with the mouse wheel first. If you click right on top of a line you already drew, the designer adds a dot to that line instead.

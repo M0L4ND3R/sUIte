@@ -93,6 +93,8 @@ Det här är det viktigaste verktyget!
 
 **Börja med färdiga mätare:** Välj din ram i listan till vänster och tryck sedan **Player frame** (eller Target, Focus, Pet...) till höger. Mätarna dyker upp direkt med sina namn (Health, Mana, XP). För att ändra formen: klicka på mätarens lager (t.ex. Health), tryck **Draw** och dra i en rund hörnprick. Klicka på en linje för att lägga till en ny prick. (De 8 fyrkanterna i Select drar bara ut hela mätaren.) Vill du rita allt själv? Tryck **Custom frame** i stället, den förblir tom.
 
+**Gör två mätare likadana:** Klicka på mätaren du gillar (t.ex. Health), tryck **Copy shape to...** till höger och klicka sedan på den andra mätaren (t.ex. Mana). Den får exakt samma form och storlek. Med **Copy mirrored** (spegelvänd), **Copy upside down** (upp och ner) eller **Copy turned around** (vänd helt) blir den vänd åt andra hållet.
+
 **Rakhjälpen:** Om din linje är *nästan* vågrät, *nästan* rakt upp eller *nästan* perfekt sned, gör programmet den helt rak åt dig. Håll inne **Shift** när du klickar om du vill ha en sned vinkel med flit. Bara om du **drar** med musen när du klickar blir det en kurva.
 
 **Små former:** Zooma in med mushjulet först. Klickar du precis på en linje du redan ritat lägger programmet till en prick på den linjen i stället.

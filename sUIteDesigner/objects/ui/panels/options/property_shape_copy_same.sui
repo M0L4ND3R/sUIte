@@ -1,0 +1,9 @@
+kind=button
+area=right.properties
+label=Copy shape to...
+id=property_shape_copy_same
+action=shape.copy-to
+action.arg1=same
+group=
+order=30
+scope=draw
