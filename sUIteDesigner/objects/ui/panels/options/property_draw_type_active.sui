@@ -1,0 +1,9 @@
+kind=button
+area=right.properties
+label=Make Active Layer (a bar)
+id=draw_layer_type_active
+action=workspace.type
+action.arg1=Active Layer
+group=
+scope=draw
+order=2

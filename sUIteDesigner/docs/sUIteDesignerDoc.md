@@ -28,3 +28,32 @@
 
 # Break-down
 - Tell the user in no uncertain terms in Swedish what everything's supposed to be, what they do and how they work in an engaging way, throw in your 2-cents what you think about the designer and what it can do for the addon community and whatever else you might want to put in there.
+# Layers and points (added 2026-12-10)
+- A plain left-click makes a normal (sharp) point. Left-click and drag makes a curved point.
+- **Parents** only hold layers; you can't draw inside a parent. They move a whole finished thing (a full Player Unit Frame, a settings window, the quest log) and have the frame-type choices. They are not for parts such as bars, text or numbers.
+- **Layers** are what you draw in. Elements also create layers, not parents.
+- If there is no layer, drawing always creates a **Visual Layer**.
+- You can only work in the selected layer. Drawing outside its area creates a new Visual Layer.
+- **Visual Layer:** a background for an Active Layer.
+- **Active Layer:** what a Visual Layer becomes when you convert it. Pathing and Stretch are used on Active Layers to turn them into a working bar, which is why it is no longer called a Visual Layer.
+- **Draw Layers should not exist.**
+- If a point in a region is selected, deleting removes it and joins the two neighbouring points with a line.
+- A new region is always made in a new Visual Layer. **Only one region per layer**, whether it is a Visual Layer or an Active Layer.
+- It should work exactly like the After Effects mask tool, plus quality-of-life additions such as the existing right-click that cycles a point through normal, exclusive curve and non-exclusive curve.
+
+<details><summary>Original text (Swedish)</summary>
+
+vanlig vänster-klick > vanling prick. drag-vänster-klick > kurvig prick.
+Parents håller bara layers och kan inte bli ritat innuti, layers kan man rita i, sen skapar elements också layers, inte parents, parents är bara för att flytta och hantera mer klara saker som en hel player unit frame och inte delar som bars, text, nummer osv.
+
+om det inte finns ett layer så är det alltid ett Visual Layer som skapas.
+Det valda Layer är det man kan interagera med, men om man opererar utanför dess yta så ska ett nytt Visual Layer bli skapat.
+Parent: Bara håller och låter dig flytta runt alla lager under och har funktioner att välja som Player Unit Frame, Settings window, quest log osv.
+Visual Layer: Bakgrunder till Active Layer.
+Active Layer: Det här är vad en Visual Layer konverteras till när man gör om den till ett Active Layer och Active Layers är dom som man kan använda Pathing and Stretch på för att göra om det till en aktiv bar, just därför det här lagret heter "Active Layer" och inte "Visual Layer" Längre
+Draw Layers ska inte existera
+Om en punkt i en region är vald så ska den punkten tas bort och kopplas ihop med dom närmsta punkterna som linjen är kopplad till
+
+Ny region skapas i ett nytt Visual Layer, man ska inte kunna ha flera regions i ett och samma lager, spelar ingen roll om det är ett Visual Layer eller ett Action Layer, bara 1 region ska kunna existera innuti ett lager.
+Det är precis exakt samma funktioner som After Effects har in sin mask tool, men också har lite andra quality of life tillägg som det redan fungerande höger-klick-ändra mellan alla mellan vanlig punkt till exklusiva och icke exklusiva kurvor man kan snurra igenom.
+</details>

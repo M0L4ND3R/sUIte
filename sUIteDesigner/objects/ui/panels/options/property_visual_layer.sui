@@ -1,6 +1,6 @@
 kind=button
 area=right.properties
-label=Keep as Vis Layer
+label=Keep as Visual Layer
 id=visual_layer_type
 action=workspace.type
 action.arg1=Vis Layer

@@ -4,7 +4,7 @@
 // (document format 4) stores parent/layer names and their component types.
 // The binary layout is not documented for modules, so this reader does not
 // depend on it: it finds the text stored in the file (UTF-16 or UTF-8),
-// recognises the known type names ("Player Frame", "Progress Bar", ...) and
+// recognises the known type names ("Player Frame", "Active Layer", ...) and
 // pairs each with the name stored next to it. The results are only
 // suggestions. The export window always shows them so the person can fix them.
 
@@ -30,7 +30,7 @@ const wchar_t* const kParentTypes[] = {
     L"Boss Frame", L"Arena Frame", L"Chat Widget", L"Settings Window", L"Custom",
 };
 const wchar_t* const kLayerTypes[] = {
-    L"Vis Layer", L"Progress Bar", L"Draw Layer", L"Element",
+    L"Vis Layer", L"Visual Layer", L"Active Layer", L"Progress Bar", L"Draw Layer", L"Element",
 };
 
 bool IsOneOf(const std::wstring& text, const wchar_t* const* list, size_t count) {
@@ -274,7 +274,7 @@ int ApplyHints(const ProjectHints& hints, ExportJob& job, bool force) {
         if (GuessFromName(c.name, guessedKind, guessedValue)) {
             c.kind = guessedKind;
             c.value = guessedValue;
-        } else if (l.type == L"Progress Bar") {
+        } else if (l.type == L"Active Layer" || l.type == L"Progress Bar") {   // "Progress Bar" in older files
             c.kind = Kind::Bar;
             if (c.value.empty()) c.value = L"health";   // the usual choice; shown in the window to change
         } else if (c.kind == Kind::Bar) {
