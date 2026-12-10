@@ -14,9 +14,13 @@ Select a frame in **Frames / Layers** on a new, empty design, then press a frame
 
 The design is saved as a new file in the **My designs** folder (for example `My designs\Player frame 1.suiDoc`), so **Save** never changes the template.
 
-Reshape the bars:
-- **Drag a dot** and the lines connected to it follow.
-- **Click on a line** to add a dot there.
+Reshape a bar: click its layer (e.g. Health), then press **Draw**. Round dots appear on the corners.
+- **Drag a round dot** and only that corner moves; the two lines connected to it follow.
+- **Click on a line** to add a new dot there, then drag it.
+- **Right-click a dot** to switch between a sharp corner and a curve.
+- **Ctrl+Z** undoes a mistake. Zoom in with the mouse wheel first; small bars are easier to grab.
+
+The 8 square handles you see in Navigate/Select are a resize box: they stretch the whole bar, not one corner.
 
 **Export** → *Project file* = your file in My designs → **Read names**. Health, Mana and XP are set up by themselves. Pick **Numbers on bar** (number, %, or both).
 
