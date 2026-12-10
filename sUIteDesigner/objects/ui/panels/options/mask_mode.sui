@@ -5,4 +5,4 @@ id=property_mask_settings
 action=appearance.mask-toggle
 group=
 order=20
-scope=draw
+scope=visual,action

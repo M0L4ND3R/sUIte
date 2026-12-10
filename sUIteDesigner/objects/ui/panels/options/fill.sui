@@ -5,4 +5,4 @@ id=property_fill_color
 action=appearance.fill-color
 group=
 order=10
-scope=draw,visual
+scope=visual,action

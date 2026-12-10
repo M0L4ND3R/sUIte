@@ -1,9 +1,9 @@
 kind=button
 area=right.properties
-label=Make Active Layer (a bar)
+label=Make Action Layer (a bar)
 id=visual_layer_bar
 action=workspace.type
-action.arg1=Active Layer
-group=visual
-scope=visual
+action.arg1=Action Layer
+group=layer
+scope=visual,action
 order=2

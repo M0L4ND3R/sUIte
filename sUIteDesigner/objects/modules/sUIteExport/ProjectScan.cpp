@@ -4,7 +4,7 @@
 // (document format 4) stores parent/layer names and their component types.
 // The binary layout is not documented for modules, so this reader does not
 // depend on it: it finds the text stored in the file (UTF-16 or UTF-8),
-// recognises the known type names ("Player Frame", "Active Layer", ...) and
+// recognises the known type names ("Player Frame", "Action Layer", ...) and
 // pairs each with the name stored next to it. The results are only
 // suggestions. The export window always shows them so the person can fix them.
 
@@ -30,7 +30,7 @@ const wchar_t* const kParentTypes[] = {
     L"Boss Frame", L"Arena Frame", L"Chat Widget", L"Settings Window", L"Custom",
 };
 const wchar_t* const kLayerTypes[] = {
-    L"Vis Layer", L"Visual Layer", L"Active Layer", L"Progress Bar", L"Draw Layer", L"Element",
+    L"Visual Layer", L"Action Layer", L"Vis Layer", L"Active Layer", L"Progress Bar", L"Draw Layer", L"Element",   // the last ones are from older files
 };
 
 bool IsOneOf(const std::wstring& text, const wchar_t* const* list, size_t count) {
@@ -119,7 +119,12 @@ void SplitOnTypes(std::vector<FoundText>& texts) {
                 bestLen = len;
             }
         }
-        if (bestPos == std::wstring::npos || (bestPos == 0 && bestLen == f.text.size())) {
+        // "Visual Layer 2" is a layer's name (type name + number), not a type.
+        bool numberedName = bestPos == 0 && bestLen + 1 < f.text.size() && f.text[bestLen] == L' ';
+        for (size_t i = bestLen + 1; numberedName && i < f.text.size(); ++i) {
+            if (f.text[i] < L'0' || f.text[i] > L'9') numberedName = false;
+        }
+        if (bestPos == std::wstring::npos || (bestPos == 0 && bestLen == f.text.size()) || numberedName) {
             out.push_back(f);
             continue;
         }
@@ -274,7 +279,7 @@ int ApplyHints(const ProjectHints& hints, ExportJob& job, bool force) {
         if (GuessFromName(c.name, guessedKind, guessedValue)) {
             c.kind = guessedKind;
             c.value = guessedValue;
-        } else if (l.type == L"Active Layer" || l.type == L"Progress Bar") {   // "Progress Bar" in older files
+        } else if (l.type == L"Action Layer" || l.type == L"Active Layer" || l.type == L"Progress Bar") {   // the last two in older files
             c.kind = Kind::Bar;
             if (c.value.empty()) c.value = L"health";   // the usual choice; shown in the window to change
         } else if (c.kind == Kind::Bar) {

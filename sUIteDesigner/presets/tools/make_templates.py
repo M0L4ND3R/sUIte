@@ -4,6 +4,7 @@ def rgb(r,g,b): return r | g<<8 | b<<16
 def darker(c, f=0.55): return rgb(int((c&255)*f), int((c>>8&255)*f), int((c>>16&255)*f))
 def s16(t): return struct.pack("<I",len(t))+t.encode("utf-16-le")
 HEALTH=rgb(40,200,60); MANA=rgb(40,110,230); XP=rgb(150,70,210)
+BARS={"Health","Mana","XP"}   # bars are Action Layers; window and chat parts are Visual Layers
 WINDOW=rgb(28,32,40); TITLE=rgb(60,72,90); CHAT=rgb(20,24,30); INPUT=rgb(45,52,64)
 def doc(parent_name, parent_type, layers):
     objs=b""; tree=struct.pack("<QQIH",1,0,1,1)+s16(parent_name)+s16(parent_type); n=0
@@ -14,7 +15,8 @@ def doc(parent_name, parent_type, layers):
         o+=struct.pack("<iQQI",0,1,node,4)+b"".join(struct.pack("<dd",*p) for p in pts)
         o+=struct.pack("<I",0)+bytes([1])+struct.pack("<I",4)+b"".join(struct.pack("<Idddd",0,x,y,x,y) for x,y in pts)
         objs+=o; n+=1
-        tree+=struct.pack("<QQIH",node,1,2,1)+s16(name)+s16("Draw Layer")
+        kind,typ=(4,"Action Layer") if name in BARS else (3,"Visual Layer")   # tree kinds: 1 Parent, 3 Visual Layer, 4 Action Layer
+        tree+=struct.pack("<QQIH",node,1,kind,1)+s16(name)+s16(typ)
     return b"SUITEDOC"+struct.pack("<II",4,n)+objs+struct.pack("<I",1+n)+tree
 T={
  "player":   ("Player","Player Frame",[("Health",(60,40,360,80),HEALTH),("Mana",(60,86,360,104),MANA),("XP",(60,110,360,122),XP)]),

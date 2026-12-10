@@ -123,7 +123,7 @@ Klicka på ett lager eller en form, så visar höger sida dess inställningar:
 - **Stroke Color**: färgen på linjen runt formen.
 - **Region Settings**: extra inställningar för stängda former.
 - **Player frame / Settings window / Chat widget / Custom frame**: talar om för programmet vad en Parent ska vara.
-- **Keep as Vis Layer / Use as progress bar**: är lagret bara en bild, eller en mätare som fylls?
+- **Keep as Visual Layer / Make Action Layer (a bar)**: är lagret bara en bild, eller en mätare som fylls? Pathing och Stretch fungerar bara på ett Action Layer.
 
 **Knappen Options (uppe till höger):**
 - **Dark / Light**: byter programmets färger (mörkt eller ljust).

@@ -6,4 +6,4 @@ action=shape.copy-to
 action.arg1=turn
 group=
 order=33
-scope=draw
+scope=visual,action

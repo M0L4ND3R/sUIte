@@ -261,12 +261,13 @@ if $key.code == 16
     set draw.shift true
 endif
 if $tool.active == Draw
-    # Protect the complete path while a control point is active. Point deletion
-    # is not exposed by the current runtime command set.
+    # In Draw, Delete removes only the clicked point and joins its two
+    # neighbours (Ctrl+Z brings it back). With no point clicked it only shows a
+    # hint, so pressing Delete twice never wipes the whole shape. Whole shapes
+    # are deleted with Select + Delete, or Remove + Items.
     if $key.code == 46
-        if $path.point.selected >= 0
-            consume
-        endif
+        call path.point-delete
+        consume
     endif
     # Enter and Esc only belong to Draw while a path is being drawn; otherwise
     # they pass through (for example so Esc can still deselect).
@@ -296,8 +297,8 @@ endif
 end
 
 event app.start
-# No point is selected at start-up. Without a starting value the numeric
-# comparison on path.point.selected (Delete key, above) has nothing to compare.
+# No point is selected at start-up (-1). Modules and handlers read this
+# value; the host updates it whenever a point is clicked or deleted.
 set path.point.selected -1
 
 # Straight-line guidance. draw.straight: true = on, false = off.

@@ -6,4 +6,4 @@ action=shape.copy-to
 action.arg1=flip
 group=
 order=32
-scope=draw
+scope=visual,action

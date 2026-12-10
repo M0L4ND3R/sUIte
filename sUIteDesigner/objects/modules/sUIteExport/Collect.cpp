@@ -183,7 +183,7 @@ bool CollectLayers(std::vector<LayerData>& layers, std::wstring& error) {
 
     // The designer reports layer 0 for every object (seen 2026-12-09): the plugin
     // API doesn't expose the Frames / Layers tree. Draw gives every new shape its
-    // own "Draw Layer", so when all shapes report the same layer, each shape
+    // own layer, so when all shapes report the same layer, each shape
     // becomes its own layer. Object ids are saved in the project, so they stay
     // the same between sessions and keep the remembered answers matched up.
     bool sameLayer = found.size() > 1;

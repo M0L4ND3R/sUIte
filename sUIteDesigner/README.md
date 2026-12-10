@@ -31,12 +31,12 @@ Draw creates vector masks from anchor points and connecting straight or Bézier 
 
 - `sUIteDesigner.exe` — the native application host.
 - `objects/` — live runtime definitions, scripts, handler files, module SDK, and optional modules.
-- `build/` — bootstrap C++ source and the initial runtime template, kept for transparent source inspection.
-- `build.bat` — the one-time bootstrap entry point. After its successful final run, it records a completion marker under `logs/` and refuses another project build.
+- `build/` — the host's C++ source and the runtime template that `build.bat` uses.
+- `build.bat` — builds `sUIteDesigner.exe` from `build/src`. Close the designer first; run it as often as needed (see `build/README.md`).
 - `docs/` — project goal source material.
-- `logs/` — bootstrap and runtime diagnostics.
+- `logs/` — build and runtime diagnostics (`build.log`, `runtime.log`).
 
-The final bootstrap writes the executable to the project root and runtime seed files to `objects/`; it does not write build outputs into `build/`. After a successful run, the script writes `logs/bootstrap-finalized.txt` and refuses another project build. The permanent executable has no runtime dependency on `build/` or `build.bat`.
+`build.bat` writes the executable to the project root and adds missing runtime seed files to `objects/`; it does not write build outputs into `build/`. It compiles with Visual C++ if installed, otherwise with Zig, and moves the previous `sUIteDesigner.exe` to the Recycle Bin only after a successful compile. The executable has no runtime dependency on `build/` or `build.bat`.
 
 ## Platform
 

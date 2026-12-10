@@ -10,7 +10,7 @@ It was tested on 2026-12-09 against a stand-in host that served a sample design 
 
 1. **Read the design.** Every shape comes in through the plugin API: its points, Bézier handles, fill, gradient, stroke and layer number. Shapes are grouped by layer.
 2. **Remember.** The answers from your last export are loaded from `sUIteExport.ini`, which is stored next to the module.
-3. **Read the saved project (option B).** If you chose your saved `.suiDoc`, the module reads the frame and layer names and types stored in it, for example `Player Frame` and `Progress Bar`.
+3. **Read the saved project (option B).** If you chose your saved `.suiDoc`, the module reads the frame and layer names and types stored in it, for example `Player Frame` and `Action Layer` (a bar). Older files may say `Active Layer` or `Progress Bar`; both are read as a bar too.
 4. **Ask (option C).** The **Export to WoW Forever** window lists every layer. For each one you set:
    - **Frame:** which frame (parent) the layer belongs to.
    - **Frame follows:** the unit, such as `player` or `target`. A frame with a unit can be clicked in game, and it hides the Blizzard frame it replaces.
@@ -69,7 +69,7 @@ If a picture comes out wrong in game, start by opening its `.svg` file in a web 
 
 ## Layers (found 2026-12-10)
 
-The designer reports layer 0 for every object, because the plugin API doesn't expose the Frames / Layers tree. Draw gives every new shape its own "Draw Layer", so when all shapes report the same layer, each shape becomes its own layer in the export window. The remembered answers are keyed by object id, which is saved in the project file.
+The designer reports layer 0 for every object, because the plugin API doesn't expose the Frames / Layers tree. The designer keeps one shape per layer (every new shape gets its own Visual Layer), so when all shapes report the same layer, each shape becomes its own layer in the export window. The remembered answers are keyed by object id, which is saved in the project file.
 
 ## Diagnostics
 

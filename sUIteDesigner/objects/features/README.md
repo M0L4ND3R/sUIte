@@ -86,9 +86,9 @@ Tested in the running designer on 2026-12-09: wobbly clicks came out level or ex
 The settings are in that file's `event app.start` block. Grid snapping itself is done by the host within `setting.canvas.snap_tolerance_screen_px`, which is 3 px (`objects/ui/layout/panels.sui`).
 
 
-When Draw is active and a path point is selected, the Delete key is consumed so it cannot fall through and delete the entire path. Point deletion itself is not exposed as a runtime host command yet. The layer removal control is labeled `Remove + Items` to make its destructive effect clear; the current host still removes the layer's contents with it.
+When Draw is active, the Delete key always goes to the `path.point-delete` host command and is consumed, so it can never fall through and delete a whole shape. `path.point-delete` removes the selected point and joins its neighbours as one undo step; it refuses to go below 3 points for a region or 2 for a line and says to use `Remove + Items` instead. The layer removal control is labeled `Remove + Items` to make its destructive effect clear; the current host still removes the layer's contents with it.
 
-The Draw color controls are currently scoped to the selected Draw layer. The runtime definition format does not expose a path-type condition for showing Region-only and Stroke-only properties, so it cannot yet switch those controls based on whether a Region or Stroke is selected.
+The Draw color controls are scoped to the selected Visual or Action Layer (`scope=visual,action`). The runtime definition format does not expose a path-type condition for showing Region-only and Stroke-only properties, so it cannot yet switch those controls based on whether a Region or Stroke is selected.
 
 ## Vector fill ramps
 

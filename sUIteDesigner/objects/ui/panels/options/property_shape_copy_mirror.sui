@@ -6,4 +6,4 @@ action=shape.copy-to
 action.arg1=mirror
 group=
 order=31
-scope=draw
+scope=visual,action

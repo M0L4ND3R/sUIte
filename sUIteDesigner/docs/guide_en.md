@@ -123,7 +123,7 @@ Click a layer or a shape, and the right side shows its settings:
 - **Stroke Color**: the color of the line around it.
 - **Region Settings**: extra settings for closed shapes.
 - **Player frame / Settings window / Chat widget / Custom frame**: tells the program what kind of thing a Parent is.
-- **Keep as Vis Layer / Use as progress bar**: is this layer just a picture, or a bar that fills up?
+- **Keep as Visual Layer / Make Action Layer (a bar)**: is this layer just a picture, or a bar that fills up? Pathing and Stretch work only on an Action Layer.
 
 **Options button (top right):**
 - **Dark / Light**: changes the program's colors.
