@@ -1,0 +1,9 @@
+kind=button
+area=right.properties
+label=Target frame
+id=parent_type_target
+action=workspace.type
+action.arg1=Target Frame
+group=parent
+scope=parent
+order=3

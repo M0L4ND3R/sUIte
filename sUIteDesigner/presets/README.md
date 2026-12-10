@@ -1,27 +1,37 @@
-# Templates: start from ready-made bars
+# Templates: frames that start with their bars already drawn
 
-Instead of drawing on an empty grid, open a template and reshape it.
+Select a frame in **Frames / Layers** on a new, empty design, then press a frame type under **Properties**. The bars appear straight away, with clear names:
 
-| File | What's in it |
+| Button | You get |
 |---|---|
-| `Player_Health_Mana.suiDoc` | Frame **Player** (Player frame) with two layers: **Health** (green bar, 300 × 40) and **Mana** (blue bar, 300 × 20). Every corner has a dot. |
+| Player frame | Health, Mana, XP |
+| Target frame | Health, Mana |
+| Focus frame | Health, Mana |
+| Pet frame | Health, Mana |
+| Settings window | Window, Title bar |
+| Chat widget | Chat box, Input line |
+| **Custom frame** | **Nothing: an empty frame to draw yourself** |
 
-## How to use one
+The design is saved as a new file in the **My designs** folder (for example `My designs\Player frame 1.suiDoc`), so **Save** never changes the template.
 
-1. **Load** → choose the file in this `presets` folder.
-2. **Save As** straight away under a new name, so the template stays untouched.
-3. Reshape the bars:
-   - **Drag a dot** and the lines connected to it follow.
-   - **Click on a line** to add a new dot there.
-   - **Right-click a dot** to switch between a sharp corner and curves.
-4. **Export** → set *Project file* to your saved file → **Read names**. Layers called Health, Mana, XP, Name or Level get the right type and value automatically. Choose **Numbers on bar** (number, %, or both) and press **Export**.
+Reshape the bars:
+- **Drag a dot** and the lines connected to it follow.
+- **Click on a line** to add a dot there.
 
-Want an empty canvas instead? Press **New**.
+**Export** → *Project file* = your file in My designs → **Read names**. Health, Mana and XP are set up by themselves. Pick **Numbers on bar** (number, %, or both).
 
-## Making a new template
+The template only appears when the design is still empty, so it never replaces work you've already done. To start over, press **New** and then a frame type.
 
-Draw it, save it here, and give the layers clear names such as "Health", "Mana" or "XP". The designer's layer names can't be renamed in the program yet. The names in `Player_Health_Mana.suiDoc` were set by editing the file. In the file, each name is stored as a 4-byte character count followed by UTF-16 text.
+## Changing or adding templates
+
+The templates are the files in `presets/frames/`. Each file is named after its button: `player`, `target`, `focus`, `pet`, `settings` and `chat`, each ending in `.suiDoc`. To change one, open it with **Load**, edit it, and save it back under the same name. If you add `custom.suiDoc`, Custom frame gets a template too.
+
+Layer names can't be changed inside the designer yet. These files were generated with the right names.
 
 ---
 
-**Svenska:** Öppna en mall med **Load** i stället för att börja från ett tomt rutnät. Spara den direkt med **Save As** under ett nytt namn. Dra prickarna för att ändra formen och klicka på en linje för att lägga till en prick. Vid **Export** väljer du *Project file* och trycker **Read names**. Health och Mana ställs då in automatiskt. Under **Numbers on bar** väljer du siffror, procent eller båda.
+**Svenska:** Markera ramen i **Frames / Layers** på en ny, tom design och tryck på en ramtyp under **Properties**. Mätarna dyker upp direkt med tydliga namn:
+- Player: Health, Mana och XP.
+- Target, Focus och Pet: Health och Mana.
+
+**Custom frame** ger en tom ram, så du kan fortfarande rita helt själv. Designen sparas som en ny fil i mappen **My designs**, så mallen ändras aldrig. Dra i prickarna för att ändra formen.

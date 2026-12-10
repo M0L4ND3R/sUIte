@@ -6,4 +6,4 @@ action=workspace.type
 action.arg1=Chat Widget
 group=parent
 scope=parent
-order=4
+order=7

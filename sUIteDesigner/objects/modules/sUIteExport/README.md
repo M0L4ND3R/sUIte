@@ -83,5 +83,5 @@ Create an empty file `sUIteExport.diag` next to the module. Every export then wr
 ## What modules can't do (tested 2026-12-10)
 
 - The designer doesn't tell modules which project file is open, and `document.open` ignores a path argument (it always shows the Open dialog).
-- `document_add` adds a shape to the selected layer, but modules can't create or name layers. So **Element** can't insert a ready "Player frame" with named layers; templates opened with **Load** (`presets/`) are used instead.
+- `document_add` adds a shape to the selected layer, but modules can't create or name layers. So instead the **sUIte Templates** module (`objects/modules/sUIteTemplates/`) works like this: on an empty design, a frame-type button copies `presets/frames/<type>.suiDoc` to `My designs/` and opens it, filling in the designer's Open window by itself.
 - `on_paint` gets the whole window with zoom 1 and pan 0, so a module that draws on the canvas has to work out the canvas position itself (from `pointer.x/y` against `canvas.x/y`).
