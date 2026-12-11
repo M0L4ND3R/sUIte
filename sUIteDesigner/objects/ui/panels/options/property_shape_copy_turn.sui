@@ -5,5 +5,5 @@ id=property_shape_copy_turn
 action=shape.copy-to
 action.arg1=turn
 group=
-order=33
+order=63
 scope=visual,action

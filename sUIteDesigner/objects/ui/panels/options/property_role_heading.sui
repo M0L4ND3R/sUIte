@@ -1,0 +1,6 @@
+kind=heading
+area=right.properties
+label=This layer is
+id=layer_role_heading
+scope=visual
+order=5

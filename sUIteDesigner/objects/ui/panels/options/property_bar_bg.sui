@@ -1,0 +1,8 @@
+kind=checkbox
+area=right.properties
+label=Show the empty bar behind
+id=bar_bg
+prop=bar.bg
+default=1
+scope=action
+order=17

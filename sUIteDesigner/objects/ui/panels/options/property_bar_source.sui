@@ -1,0 +1,8 @@
+kind=dropdown
+area=right.properties
+label=Bar shows
+id=bar_source
+prop=bar.source
+catalog=bar_sources
+scope=action
+order=11

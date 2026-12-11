@@ -1,0 +1,13 @@
+kind=slider
+area=right.properties
+label=Corner radius
+id=property_shape_radius
+prop=shape.radius
+min=0
+max=100
+step=1
+default=12
+unit= px
+scope=visual,action
+when=shape.kind=rounded
+order=55

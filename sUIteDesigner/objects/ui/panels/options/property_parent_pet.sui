@@ -1,9 +1,0 @@
-kind=button
-area=right.properties
-label=Pet frame
-id=parent_type_pet
-action=workspace.type
-action.arg1=Pet Frame
-group=parent
-scope=parent
-order=5

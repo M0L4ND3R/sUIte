@@ -1,53 +1,76 @@
-# sUIte (addon) — v0.1.0, untested
+# sUIte (addon) — v0.2.0, not yet tested in game
 
-The in-game half of sUIte Designer. It reads exported layout folders and builds the frames.
+The in-game half of sUIte Designer. It loads the designs you export from the designer and builds their frames: pictures, bars that fill along any line, live texts, portraits, the minimap, action bars, group frames, a settings window and small pieces of custom code.
 
 ## Install
 
 1. Copy **`sUIte`** into `World of Warcraft/<your WoW Forever folder>/Interface/AddOns/`.
-2. Copy a layout folder (to start with, **`sUIte_Presets`**) into the same place.
-3. Start the game (restart it fully if you only just added the files).
+2. In sUIte Designer, click **Export**, pick your WoW Forever folder and a design name. The designer finds `Interface\AddOns\sUIte` by itself and writes the design into `sUIte\Designs\<Name>\`.
+3. Start the game. After a **new** design, restart the game fully (a `/reload` doesn't find new files). After exporting a design again, `/reload` is enough.
 
-## Presets
+Older layout folders (`sUIte_Presets`, `sUIte_Layout_<Name>`) still work. Keep them next to `sUIte` and they show up in the same lists.
 
-`sUIte_Presets` holds three ready-made looks. Only one look is shown at a time.
+## Using several designs
 
-| # | Look | What it is |
-|---|---|---|
-| 1 | **Lightning** | Health bars that step up like a lightning bolt `_____/-----/‾‾‾‾‾`. The player's rises to the right, the target's is mirrored. |
-| 2 | **Classic** | Slanted panels with straight bars. |
-| 3 | **Minimal** | Small flat bars with no pictures. It also works if SVG drawing fails. |
+`/suite designs` opens a window with a checkbox per design. Tick as many as you like: for example one design for your unit frames and another for the minimap and action bars. The most recently exported design is used to begin with, and a newly exported design is turned on when the game first sees it.
 
-All three have an XP bar that shows a percentage, like `27.4%`. Type `/suite layouts` to choose a look in a window, or `/suite list 2` / `/suite list classic` in chat. Switching happens right away, without a reload (not in combat). Folders exported from sUIte Designer (`sUIte_Layout_<Name>`) show up in the same list after a game restart. A layout file can hold several looks if each has its own `id`. Every look remembers its own frame positions.
+If two designs in use both provide the same thing (the player frame, the target's health bar, the party frames, the minimap, the action bars, the settings window), a window shows the two next to each other, drawn small from their real pictures. Click **Use this one** under the one you want; the other one is hidden. The choice is remembered. Until you choose, the design you turned on first wins. `/suite conflicts` opens the window again.
 
 ## Commands
 
 | Command | What it does |
 |---|---|
 | `/suite` | Help |
+| `/suite designs` | Choose which designs are used (several at once) |
+| `/suite conflicts` | Compare designs that provide the same frame or bar, and pick one |
+| `/suite settings` | Open or close the settings window: show/hide and resize frames |
+| `/suite layouts` | A window to use only one design or layout. Click one to switch right away |
+| `/suite list` / `/suite list <number or name>` | The same in chat |
 | `/suite unlock` / `/suite lock` | Drag frames around / stop |
 | `/suite reset` | Put everything back where it was designed |
-| `/suite layouts` | Open a window listing every layout (presets and your exports). Click one to use it right away |
-| `/suite list` / `/suite list <number or name>` | The same in chat |
-| `/suite blizzard` | Hide or show the Blizzard frames a layout replaces, right away |
-| `/suite debug` | Extra chat messages |
+| `/suite blizzard` | Hide or show the Blizzard frames your designs replace |
+| `/suite debug` | Extra chat messages (also says which text ids aren't supported) |
+
+None of this can be changed in combat, because unit frames and action buttons are protected frames. Changes made in combat happen when combat ends.
+
+## What a design can contain
+
+- **Pictures**: every shape becomes an SVG drawn with `CreateVectorGraphics`.
+- **Bars** for health, power, cast, threat, XP, rested XP, reputation, breath and fatigue. A bar with a **Pathing line** fills along that line, around corners and curves. Health bars also show incoming heals and shields.
+- **Texts** with live values, for example `{uf.target.name} {uf.target.health.percent}`. See `EXPORT_FORMAT.md` for every id. Unknown ids just show nothing.
+- **Portrait** (round if the client supports masks, otherwise square), **elite marker** (only on elite, rare and boss units), **minimap** (the game's minimap moved into your box, round or square), **action bars** (1–8 rows of real action buttons; the first row uses your normal action bar keys), **buffs** (a simple row of icons) and **meter** placeholders.
+- **Group frames**: party, raid, boss and arena frames are built once per member.
+- **Settings window**: a Settings Window frame in your design becomes a real window (`/suite settings`) with show/hide and size per frame and per section.
+- **Custom code**: small Lua scripts that run in a sandbox. What they can and can't do is described under "Custom code" in `EXPORT_FORMAT.md`.
 
 ## Files
 
-- `Core.lua`: the global `sUIte.RegisterLayout` API, start-up, scaling, saved positions and slash commands.
-- `Bindings.lua`: live values (health, power, XP, name, level). It is safe with WoW Forever's *secret values*.
-- `Render.lua`: builds parents and layers (SVG shapes, bars, text) and handles unlock/move.
+- `Core.lua`: `sUIte.RegisterDesign` / `sUIte.RegisterLayout`, which designs are active, conflicts, start-up, scaling, saved settings and slash commands.
+- `Bindings.lua`: live values for texts and bars. It is safe with WoW Forever's *secret values*.
+- `Render.lua`: builds parents and layers (pictures, bars and slices, texts, portrait, elite, minimap, action bars, auras, group cells), previews, unlock/move.
+- `Sandbox.lua`: runs custom code.
+- `Settings.lua`: the settings window.
+- `Designs.lua`: the `/suite designs` and conflict windows.
 - `Picker.lua`: the `/suite layouts` window.
-- `EXPORT_FORMAT.md`: the file format the designer must export.
+- `Designs/Designs.xml`: loads the exported designs (rewritten by the designer on every export).
+- `EXPORT_FORMAT.md`: the file format the designer exports.
+
+Saved per character in `sUIteDB`: which designs are active, the conflict choices, moved positions, and hidden frames and sizes from the settings window.
 
 ## How shaped bars work
 
-A bar is a normal `StatusBar` with an invisible fill texture. A clipping frame is anchored to that texture, and the full SVG bar shape sits inside the clipping frame. As the game fills the StatusBar, the clip window grows and reveals more of the shape. The addon never does math on health, so this keeps working when values are secret (in combat or PvP).
+A bar is a normal `StatusBar` with an invisible fill texture. A clipping frame is anchored to that texture, and the SVG bar shape sits inside the clipping frame. As the game fills the StatusBar, the clip window grows and reveals more of the shape. A bar along a Pathing line is cut into many small slices, each one such a StatusBar covering its own part of the bar. While health is secret (in combat or PvP), the addon doesn't do any math on it: each slice gets its own curve and the game works out how full that slice is.
 
 ## First things to test in game
 
-1. Does `SetSVG` load the example SVGs (gradients, strokes, opacity)?
-2. Do the bars fill correctly in all four directions (the target bars fill `LEFT`)?
-3. Does the bar look right at 0 % and at 100 %?
-4. Does `unit.health.percent` show sensible numbers in and out of combat?
-5. Left-click a frame to target, right-click for the menu. `/suite unlock`, drag, `/suite lock`, then `/reload`. Does the position stick?
+1. Does `SetSVG` load the exported SVGs (gradients, strokes, opacity, pointed line ends)?
+2. Does a bar with a curved or zig-zag Pathing line fill smoothly, without gaps between slices, at 0 %, 50 % and 100 %?
+3. Does it keep working in combat (secret values), and do heals and shields show out of combat?
+4. Do texts like `{uf.player.health.percent}` update in and out of combat?
+5. Are the portrait round, the minimap moved and round, and the action buttons clickable with your keys?
+6. Tick two designs that both have a player frame: does the conflict window show both, and does the choice stick after `/reload`?
+7. `/suite settings`: do show/hide and size work and stay after `/reload`?
+
+## Not verified yet (client functions that may be missing)
+
+Every one of these is guarded, so a missing function only switches the feature off: `C_CurveUtil` and `UnitHealthPercent`/`UnitPowerPercent` with a curve, `UnitGetIncomingHeals`, `UnitGetTotalAbsorbs`, `UnitHealthMissing`, `CreateMaskTexture`/`AddMaskTexture` (round portrait), `Minimap:SetMaskTexture`, `SetOverrideBindingClick`, `ActionButtonTemplate`, `C_UnitAuras`, `C_Map.GetPlayerMapPosition`, `C_QuestLog`, `C_Container`, `C_Reputation`.

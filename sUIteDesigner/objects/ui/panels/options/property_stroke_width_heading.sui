@@ -1,7 +1,0 @@
-kind=heading
-area=right.properties
-label=Stroke width
-id=property_stroke_width_heading
-group=
-scope=visual,action
-order=24

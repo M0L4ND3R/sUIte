@@ -1,0 +1,8 @@
+kind=dropdown
+area=right.properties
+label=Frame type
+id=parent_type
+prop=workspace.type
+catalog=frame_types
+scope=parent
+order=1

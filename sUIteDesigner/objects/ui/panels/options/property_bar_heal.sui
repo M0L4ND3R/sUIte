@@ -1,0 +1,8 @@
+kind=checkbox
+area=right.properties
+label=Incoming heal
+id=bar_heal
+prop=bar.heal
+row=heal
+scope=action
+order=13

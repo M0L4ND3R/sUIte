@@ -1,9 +1,0 @@
-kind=button
-area=right.properties
-label=Settings window
-id=parent_type_settings
-action=workspace.type
-action.arg1=Settings Window
-group=parent
-scope=parent
-order=6

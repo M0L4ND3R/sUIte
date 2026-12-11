@@ -1,0 +1,11 @@
+kind=dropdown
+area=right.properties
+label=Edge
+id=text_outline
+prop=text.outline
+options=None=NONE;Outline=OUTLINE;Thick=THICKOUTLINE
+default=OUTLINE
+row=textfmt
+scope=visual
+when=role=text
+order=16

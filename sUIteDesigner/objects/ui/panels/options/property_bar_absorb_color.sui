@@ -1,0 +1,9 @@
+kind=color
+area=right.properties
+label=Shield colour
+id=bar_absorb_color
+prop=bar.absorb.color
+default=#5AB4F0
+row=absorb
+scope=action
+order=16

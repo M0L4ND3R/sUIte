@@ -5,5 +5,5 @@ id=property_shape_copy_flip
 action=shape.copy-to
 action.arg1=flip
 group=
-order=32
+order=62
 scope=visual,action

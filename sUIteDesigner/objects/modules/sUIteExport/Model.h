@@ -1,7 +1,13 @@
 #pragma once
 // sUIte Export module: shared data types.
-// The module turns the open design into a WoW Forever addon folder that the
-// sUIte addon loads (see AddOns/sUIte/EXPORT_FORMAT.md, format 1).
+//
+// The module reads a snapshot of the open design (.suiDoc format 4, 5 or 6), turns it
+// into a "design" (parents, layers, roles, bindings) and writes it into the sUIte addon:
+//     <WoW>\Interface\AddOns\sUIte\Designs\<Name>.svg          the whole design (1920x1080)
+//     <WoW>\Interface\AddOns\sUIte\Designs\<Name>\layout.lua   what the addon runs
+//     <WoW>\Interface\AddOns\sUIte\Designs\<Name>\parts\*.svg  one picture per layer / bar slice
+//     <WoW>\Interface\AddOns\sUIte\Designs\Designs.xml         loads every design's layout.lua
+// The contract is AddOns/sUIte/EXPORT_FORMAT.md (format 2).
 
 #include "../sdk/PluginAPI.h"
 
@@ -12,7 +18,23 @@
 
 namespace sx {
 
-// One anchor of a path, with its two Bezier handles in absolute document
+// ---------------------------------------------------------------- geometry basics
+
+struct Box {
+    double x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+    bool empty = true;
+    void Add(double x, double y);
+    void Add(const Box& other);
+    double W() const { return empty ? 0 : x1 - x0; }
+    double H() const { return empty ? 0 : y1 - y0; }
+};
+
+struct Pt {
+    double x = 0, y = 0;
+};
+using Poly = std::vector<Pt>;
+
+// One anchor of a path with its two Bezier handles in absolute document
 // coordinates. A handle equal to its anchor means "no curve on that side".
 struct Node {
     double x = 0, y = 0;
@@ -32,79 +54,135 @@ struct Fill {
     std::vector<GradStop> stops;
 };
 
-struct Box {
-    double x0 = 0, y0 = 0, x1 = 0, y1 = 0;
-    bool empty = true;
-    void Add(double x, double y);
-    void Add(const Box& other);
-    double W() const { return empty ? 0 : x1 - x0; }
-    double H() const { return empty ? 0 : y1 - y0; }
-};
-
+// One drawn object of the document.
 struct Shape {
     uint64_t id = 0;
+    uint32_t type = 0;          // 1 freehand, 2 polyline, 3 rectangle, 4 ellipse, 5 line, 6 bezier
     bool filled = false;
     bool closed = false;
+    bool visible = true;
     uint32_t strokeColor = 0;
     uint32_t fillColor = 0;
     double strokeWidth = 0;
+    uint32_t lineCap = 0;       // 0 round, 1 flat, 2 square, 3 pointed (format 6)
     std::vector<Node> nodes;
-    bool hasFill = false;  // true when `fill` came from the host's fill API
+    bool hasFill = false;       // a gradient (style 1 or 2 with 2+ stops)
     Fill fill;
-    Box box;               // anchors and handles (curves never leave this box)
+    Box box;                    // anchors and handles (curves never leave this box)
+    uint64_t parentId = 0, layerId = 0;
+    size_t order = 0;           // index in the document's object list (= drawing order)
 };
 
-enum class Kind { Picture = 0, Bar = 1, Text = 2, Skip = 3 };
-
-// What the person chose for one designer layer in the export window.
-struct LayerChoice {
-    std::wstring name;
-    std::wstring parent;
-    Kind kind = Kind::Picture;
-    std::wstring value;               // key from Values(): L"health", L"xp.percent", ...
-    std::wstring direction = L"RIGHT";
-    std::wstring justify = L"CENTER";
-    bool darkBackground = true;
-    std::wstring barText;             // numbers on a bar: L"" none, L"value", L"percent", L"full", L"current"
-    bool remembered = false;          // loaded from settings, so hints must not overwrite it
+// One parent (kind 1) or layer (kind 3 Visual, 4 Action; 2 = old layer) of the Frames / Layers tree.
+struct TreeItem {
+    uint64_t id = 0, parent = 0;
+    uint32_t kind = 0;
+    bool visible = true, locked = false;
+    std::wstring name, type;
+    std::vector<std::pair<std::wstring, std::wstring>> props;   // format 6
+    std::wstring Prop(const std::wstring& key, const std::wstring& fallback = L"") const;
+    bool HasProp(const std::wstring& key) const;
 };
 
-struct LayerData {
-    int32_t layerId = 0;
-    std::vector<Shape> shapes;
-    Box box;
-    LayerChoice choice;
+struct Doc {
+    uint32_t version = 0;
+    std::vector<Shape> objects;
+    std::vector<TreeItem> tree;
 };
+
+// ---------------------------------------------------------------- the design to write
+
+enum class Role { Picture, Bar, Text, Portrait, Elite, Map, ActionBar, Aura, Meter, Custom };
+
+struct Slice {
+    std::vector<std::pair<size_t, Poly>> pieces;   // region shape index -> polygon piece
+    int x0 = 0, y0 = 0, x1 = 0, y1 = 0;            // absolute design pixels
+    std::wstring dir;                              // RIGHT, LEFT, UP, DOWN: the way it fills
+    double f0 = 0, f1 = 1;                         // its stretch of the line, 0..1
+};
+
+struct OutLayer {
+    const TreeItem* item = nullptr;
+    std::wstring id, name;
+    Role role = Role::Picture;
+    std::vector<const Shape*> shapes;   // what is drawn (bars: the region shapes)
+    const Shape* pathLine = nullptr;    // bars: the Pathing line
+    int x0 = 0, y0 = 0, x1 = 0, y1 = 0; // absolute design pixels (box incl. stroke)
+    size_t order = 0;
+
+    // Bars
+    std::wstring source;                // bar_sources.txt id
+    bool heal = false, absorb = false, bg = true;
+    std::wstring healColor = L"#2E7D32", absorbColor = L"#5AB4F0";
+    double preview = 0.7;
+    std::wstring direction = L"RIGHT";  // fallback fill without a path
+    std::vector<Slice> slices;
+    double pathLength = 0;
+    bool hasStroke = false;
+
+    // Texts
+    std::wstring text, preview_text, justify = L"CENTER", color = L"#FFFFFF", outline = L"OUTLINE";
+    double size = 14;
+
+    // Portrait / elite / map / aura
+    std::wstring unit, mapShape;
+
+    // Custom code
+    std::wstring code;
+
+    // Files (relative to the design folder)
+    std::wstring healSvg, absorbSvg;   // overlays of a bar without slices
+    std::wstring svg, bgSvg, lineSvg, slicePattern, healPattern, absorbPattern;
+};
+
+struct OutParent {
+    const TreeItem* item = nullptr;
+    std::wstring id, name, type, unit;
+    std::wstring group;                 // party, raid, boss, arena or empty
+    int groupCount = 0;
+    bool settingsWindow = false;
+    std::vector<std::wstring> links, sections;
+    int actionbarCount = 1, actionbarButtons = 12;
+    std::vector<std::wstring> slots;
+    std::vector<OutLayer> layers;
+    int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+    bool any = false;
+};
+
+struct Design {
+    std::wstring name;        // as typed
+    std::wstring safe;        // folder / file name
+    std::vector<OutParent> parents;
+    std::vector<std::wstring> warnings;
+    std::vector<std::wstring> errors;   // the export is refused when there is one
+    std::vector<std::wstring> summary;  // one line per layer for the confirmation window
+};
+
+// ---------------------------------------------------------------- the export job
 
 struct ExportJob {
-    std::wstring layoutName;
-    std::wstring projectFile;         // saved .suiDoc, read for names and types
-    std::wstring destProject;
-    std::wstring destWow;
-    bool toProject = true;
-    bool toWow = true;
-    std::vector<LayerData> layers;
-    std::map<std::wstring, std::wstring> parentUnits;   // parent name -> unit ("" = none)
-    std::vector<std::wstring> knownParents;             // parent names offered in the window
-    std::wstring hintStatus;                            // what reading the project file found
+    std::wstring snapshotPath;   // args[0]: fresh snapshot written by the host
+    std::wstring documentPath;   // args[1]: the design's own saved file (may be empty)
+    std::wstring wowFolder;      // the WoW Forever folder the person chose
+    std::wstring addonPath;      // ...\Interface\AddOns\sUIte, found inside wowFolder
+    std::wstring designName;
+    bool silent = false;
+    Doc doc;
+    std::wstring docSource;      // where the document came from (for messages)
 };
 
-// The values a bar or text can show.
-struct ValueInfo {
-    const wchar_t* key;    // stored in LayerChoice::value
-    const wchar_t* label;  // shown in the export window
-    const wchar_t* stat;   // binding stat: health, power, xp, name, level
-    const wchar_t* format; // text format, or nullptr
-    bool barOk;
-    bool playerOnly;
+// ---------------------------------------------------------------- catalogue (objects/data/*.txt)
+
+struct CatalogueEntry {
+    std::wstring label, sample;
 };
-const std::vector<ValueInfo>& Values();
-const ValueInfo* FindValue(const std::wstring& key);
+struct Catalogue {
+    std::map<std::wstring, CatalogueEntry> texts, bars, sections;
+    bool loaded = false;
+};
+const Catalogue& Sources();
 
-// Units a parent can follow.
-const std::vector<const wchar_t*>& Units();
-
-// ---- Plugin.cpp
+// ---------------------------------------------------------------- Plugin.cpp
 const SuiteHostApiV1* Host();
 void Log(uint32_t level, const std::wstring& message);
 bool DiagnosticsOn();
@@ -112,47 +190,63 @@ std::wstring ModuleFolder();     // folder holding this DLL, no trailing slash
 std::wstring AppRoot();          // sUIte Designer folder, no trailing slash
 void* HostWindow();
 
-// ---- Collect.cpp: reads the document through the plugin API
-bool CollectLayers(std::vector<LayerData>& layers, std::wstring& error);
+// ---------------------------------------------------------------- SuiDoc.cpp
+bool ReadSuiDoc(const std::wstring& path, Doc& doc, std::wstring& error);
 
-// ---- ProjectScan.cpp: option B, names and types from a saved .suiDoc
-struct NamedType {
-    std::wstring name;
-    std::wstring type;
-};
-struct ProjectHints {
-    bool readOk = false;
-    std::vector<NamedType> parents;   // in file order
-    std::vector<NamedType> layers;    // in file order
-    std::vector<int> layerParent;     // index into parents for each layer, or -1
-    // Exact links read from the file's structure (empty when it could only be read as text):
-    // object id -> index into `layers`, and whether the object is a bar's Pathing line.
-    struct ObjectLink { int layer = -1; bool pathLine = false; };
-    std::map<uint64_t, ObjectLink> objects;
-};
-ProjectHints ScanProjectFile(const std::wstring& path);
-// Fills names, parents, kinds and units from the hints. With `force` false,
-// layers whose choice was remembered from the last export are left alone.
-// Returns how many layers received hints.
-int ApplyHints(const ProjectHints& hints, ExportJob& job, bool force);
-std::wstring UnitForParentType(const std::wstring& type);
+// ---------------------------------------------------------------- Collect.cpp (old hosts: no snapshot)
+bool CollectFromHost(Doc& doc, std::wstring& error);
 
-// ---- Settings.cpp: remembers the last export's answers
-void LoadSettings(ExportJob& job);
-void SaveSettings(const ExportJob& job);
+// ---------------------------------------------------------------- Geometry.cpp
+Poly Flatten(const Shape& s, bool& closed);              // Bezier curves become short lines
+double PolyArea(const Poly& p);
+Poly ClipHalfPlane(const Poly& p, double nx, double ny, double c, bool closed);   // keeps nx*x + ny*y <= c
+// Cuts the region shapes of a bar into slices along its Pathing line.
+bool SliceAlongPath(const std::vector<const Shape*>& regions, const Shape& path, std::vector<Slice>& out,
+                    double& length, std::wstring& note);
 
-// ---- Dialog.cpp: option C, the export window
-bool RunExportDialog(void* owner, ExportJob& job);
+// ---------------------------------------------------------------- Build.cpp
+Design BuildDesign(const Doc& doc, const std::wstring& name);
+std::wstring SafeName(const std::wstring& name);
+// Returns an empty string when the code is allowed, otherwise the reason (naming the line).
+std::wstring CheckCustomCode(const std::wstring& code);
 
-// ---- Writer.cpp: writes the addon folder(s)
-bool WriteExport(const ExportJob& job, std::wstring& report);
-std::wstring FolderNameFor(const std::wstring& layoutName);
+// ---------------------------------------------------------------- Svg.cpp
+std::wstring Num(double v);
+std::wstring Color(uint32_t colorref);
+std::wstring ShapeElements(const Shape& s, double ox, double oy, std::wstring& defs, int& gradientCounter,
+                           int mode);   // mode 0 normal, 1 fill only, 2 stroke only
+std::wstring SvgDocument(int w, int h, const std::wstring& defs, const std::wstring& body);
+std::wstring PolySvg(const std::vector<std::pair<const Shape*, const Poly*>>& pieces, double ox, double oy, int w,
+                     int h, const std::wstring& solidColor);   // solidColor empty = the shape's own fill
+std::wstring LayerSvg(const OutLayer& l, int mode, const std::wstring& tint);   // mode as above; tint for bg
+std::wstring DesignSvg(const Design& d);
 
-// ---- Text helpers (Writer.cpp)
+// ---------------------------------------------------------------- WowFind.cpp
+// Finds <folder>\...\Interface\AddOns\sUIte (case-insensitive, breadth first, limited depth).
+bool FindSuiteAddon(const std::wstring& folder, std::wstring& addonPath, std::wstring& note);
+
+// ---------------------------------------------------------------- Writer.cpp
+bool WriteDesign(const Design& d, const std::wstring& addonPath, std::wstring& report);
 std::string ToUtf8(const std::wstring& text);
 std::wstring FromUtf8(const std::string& text);
 bool ReadWholeFile(const std::wstring& path, std::string& bytes, uint64_t limit);
 bool WriteWholeFile(const std::wstring& path, const std::string& bytes);
 bool FolderExists(const std::wstring& path);
+bool FileExists(const std::wstring& path);
+bool MakeFolder(const std::wstring& path);
+std::wstring LuaString(const std::wstring& s);
+
+// ---------------------------------------------------------------- Settings.cpp
+struct Remembered {
+    std::wstring wowFolder;
+    std::wstring lastName;
+    std::map<std::wstring, std::wstring> namesByDocument;   // saved .suiDoc path -> design name
+};
+Remembered LoadSettings();
+void SaveSettings(const Remembered& r);
+
+// ---------------------------------------------------------------- Dialog.cpp
+// The confirmation window: WoW folder, design name, what will be exported. Returns false on Cancel.
+bool RunExportDialog(void* owner, ExportJob& job, const Design& preview);
 
 }  // namespace sx

@@ -1,4 +1,4 @@
--- sUIte: the layout picker window (/suite layouts).
+-- sUIte: the layout picker window (/suite layouts): use only one design or layout.
 -- Lists every layout the game loaded: the presets and every folder exported
 -- from sUIte Designer. Clicking one switches to it right away.
 
@@ -59,7 +59,7 @@ local function Build()
 
     f.hint = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     f.hint:SetWidth(WIDTH - 24)
-    f.hint:SetText("Exported a new layout? Restart the game and it shows up here.")
+    f.hint:SetText("Click one to use only that design. /suite designs lets you use several at once. Exported a new one? Restart the game.")
     f.buttons = {}
 
     -- Escape closes the window.
@@ -78,9 +78,9 @@ function P.Show()
             b:SetPoint("TOP", 0, -42 - (i - 1) * ROW_H)
             frame.buttons[i] = b
         end
-        local inUse = layout == S.activeLayout
+        local inUse = S.IsActive(layout)
         b:SetText(layout.name .. (inUse and "  (in use)" or ""))
-        b:SetEnabled(not inUse)
+        b:SetEnabled(true)
         b:SetScript("OnClick", function()
             frame:Hide()
             S.SwitchLayout(layout)

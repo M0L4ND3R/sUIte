@@ -1,0 +1,11 @@
+kind=dropdown
+area=right.properties
+label=Align
+id=text_align
+prop=text.align
+options=Left=LEFT;Center=CENTER;Right=RIGHT
+default=CENTER
+row=textfmt
+scope=visual
+when=role=text
+order=15

@@ -1,0 +1,40 @@
+# Written by presets/tools/make_sources.py. Line: Menu/Path/Label|id. Edit the script, not this file.
+Unit Frames/Player Frame|settings.unit.frames.player.frame|
+Unit Frames/Target Frame|settings.unit.frames.target.frame|
+Unit Frames/Target of Target|settings.unit.frames.target.of.target|
+Unit Frames/Focus Frame|settings.unit.frames.focus.frame|
+Unit Frames/Focus Target|settings.unit.frames.focus.target|
+Unit Frames/Pet Frame|settings.unit.frames.pet.frame|
+Unit Frames/Party Frames|settings.unit.frames.party.frames|
+Unit Frames/Raid Frames|settings.unit.frames.raid.frames|
+Unit Frames/Boss Frames|settings.unit.frames.boss.frames|
+Unit Frames/Arena Frames|settings.unit.frames.arena.frames|
+Unit Frames/Portraits|settings.unit.frames.portraits|
+Unit Frames/Elite Icons|settings.unit.frames.elite.icons|
+Bars/Action Bars|settings.bars.action.bars|
+Bars/Pet Bar|settings.bars.pet.bar|
+Bars/Stance Bar|settings.bars.stance.bar|
+Bars/Cast Bar|settings.bars.cast.bar|
+Bars/XP Bar|settings.bars.xp.bar|
+Bars/Reputation Bar|settings.bars.reputation.bar|
+Bars/Buff Bars|settings.bars.buff.bars|
+Bars/Debuff Bars|settings.bars.debuff.bars|
+Maps/Mini Map|settings.maps.mini.map|
+Maps/Detached Mini Map|settings.maps.detached.mini.map|
+Maps/Map|settings.maps.map|
+Maps/Zone Text|settings.maps.zone.text|
+Maps/Coordinates|settings.maps.coordinates|
+Maps/Clock|settings.maps.clock|
+Widgets/Chat|settings.widgets.chat|
+Widgets/Quest Tracker|settings.widgets.quest.tracker|
+Widgets/Damage Meter|settings.widgets.damage.meter|
+Widgets/Threat Meter|settings.widgets.threat.meter|
+Widgets/Bags|settings.widgets.bags|
+Widgets/Tooltip|settings.widgets.tooltip|
+Widgets/Custom Elements|settings.widgets.custom.elements|
+General/Scale|settings.general.scale|
+General/Fonts|settings.general.fonts|
+General/Colours|settings.general.colours|
+General/Profiles|settings.general.profiles|
+General/Keybindings|settings.general.keybindings|
+General/Designs|settings.general.designs|

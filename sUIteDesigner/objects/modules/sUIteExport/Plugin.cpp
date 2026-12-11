@@ -1,12 +1,20 @@
 // sUIte Export module: entry point and the "suite.export" command.
 //
+// The host calls suite.export with:
+//   args[0]  the path of a fresh snapshot of the whole open design (.suiDoc format 6),
+//            written by the host just before the call (objects/cache/export_snapshot.suiDoc)
+//   args[1]  the design's own saved path, or empty
+// and optionally, for automated tests (no window at all, messages go to the host log):
+//   --silent  --wow=<WoW Forever folder>  --name=<design name>
+//
 // Export flow:
-//   1. Read every shape from the open design (plugin document API).
-//   2. Load the answers from the last export (Settings.cpp).
-//   3. Option B: read names and types from the saved .suiDoc (ProjectScan.cpp).
-//   4. Option C: show the export window so the person can check or set
-//      everything the plugin API does not expose (Dialog.cpp).
-//   5. Write the addon folder to the project and/or WoW AddOns folder (Writer.cpp).
+//   1. Read the snapshot (SuiDoc.cpp). Old hosts without a snapshot: read the shapes
+//      through the plugin API instead (Collect.cpp).
+//   2. Turn it into a design: frames, layers, roles, bindings (Build.cpp).
+//   3. Ask for the WoW Forever folder and the design's name, show what will be
+//      exported (Dialog.cpp).
+//   4. Find Interface\AddOns\sUIte in that folder (WowFind.cpp) and write the design
+//      into its Designs folder (Writer.cpp, Svg.cpp, Geometry.cpp).
 
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -20,7 +28,6 @@
 
 #include <cwchar>
 
-// Windows libraries this module uses (other compilers take them on the command line).
 #ifdef _MSC_VER
 #pragma comment(lib, "user32.lib")
 #pragma comment(lib, "comdlg32.lib")
@@ -98,75 +105,123 @@ void Box::Add(const Box& other) {
     Add(other.x1, other.y1);
 }
 
-const std::vector<ValueInfo>& Values() {
-    // key, label, stat, text format, can be a bar, player only
-    static const std::vector<ValueInfo> values = {
-        {L"",               L"(nothing)",                 L"",       nullptr,    false, false},
-        {L"health",         L"Health (current / max)",    L"health", nullptr,    true,  false},
-        {L"health.percent", L"Health %",                  L"health", L"percent", true,  false},
-        {L"health.current", L"Health (current)",          L"health", L"current", true,  false},
-        {L"power",          L"Power (current / max)",     L"power",  nullptr,    true,  false},
-        {L"power.percent",  L"Power %",                   L"power",  L"percent", true,  false},
-        {L"xp",             L"XP (current / max)",        L"xp",     nullptr,    true,  true},
-        {L"xp.percent",     L"XP %",                      L"xp",     L"percent", true,  true},
-        {L"xp.full",        L"XP (current / max and %)",  L"xp",     L"full",    true,  true},
-        {L"name",           L"Name",                      L"name",   nullptr,    false, false},
-        {L"level",          L"Level",                     L"level",  nullptr,    false, false},
-    };
-    return values;
-}
-
-const ValueInfo* FindValue(const std::wstring& key) {
-    for (const ValueInfo& v : Values()) {
-        if (key == v.key) return &v;
-    }
-    return nullptr;
-}
-
-const std::vector<const wchar_t*>& Units() {
-    static const std::vector<const wchar_t*> units = {
-        L"", L"player", L"target", L"focus", L"pet", L"targettarget", L"focustarget",
-        L"party1", L"party2", L"party3", L"party4",
-        L"boss1", L"boss2", L"boss3", L"boss4", L"boss5",
-        L"arena1", L"arena2", L"arena3",
-    };
-    return units;
-}
-
 namespace {
 
-void ShowMessage(const std::wstring& text, const wchar_t* title, UINT icon) {
-    MessageBoxW(static_cast<HWND>(HostWindow()), text.c_str(), title, MB_OK | icon);
+void ShowMessage(const ExportJob& job, const std::wstring& text, const wchar_t* title, UINT icon) {
+    Log(icon == MB_ICONINFORMATION ? 1 : 2, text);
+    if (!job.silent) MessageBoxW(static_cast<HWND>(HostWindow()), text.c_str(), title, MB_OK | icon);
 }
 
-void RunExport() {
+bool IsAbsolute(const std::wstring& p) {
+    return (p.size() > 2 && p[1] == L':') || (p.size() > 1 && (p[0] == L'\\' || p[0] == L'/'));
+}
+
+std::wstring Stem(const std::wstring& path) {
+    size_t slash = path.find_last_of(L"\\/");
+    std::wstring file = slash == std::wstring::npos ? path : path.substr(slash + 1);
+    size_t dot = file.find_last_of(L'.');
+    return dot == std::wstring::npos || dot == 0 ? file : file.substr(0, dot);
+}
+
+void RunExport(const wchar_t* const* args, uint32_t argCount) {
     ExportJob job;
+    std::vector<std::wstring> positional;
+    std::wstring wowArg, nameArg;
+    for (uint32_t i = 0; i < argCount; ++i) {
+        std::wstring a = args && args[i] ? args[i] : L"";
+        if (a == L"--silent") job.silent = true;
+        else if (a.compare(0, 6, L"--wow=") == 0) wowArg = a.substr(6);
+        else if (a.compare(0, 7, L"--name=") == 0) nameArg = a.substr(7);
+        else positional.push_back(a);
+    }
+    if (positional.size() > 0) job.snapshotPath = positional[0];
+    if (positional.size() > 1) job.documentPath = positional[1];
+    if (!job.snapshotPath.empty() && !IsAbsolute(job.snapshotPath)) job.snapshotPath = AppRoot() + L"\\" + job.snapshotPath;
+
     std::wstring error;
-    if (!CollectLayers(job.layers, error)) {
-        ShowMessage(error, L"Export", MB_ICONWARNING);
-        return;
-    }
-    if (job.layers.empty()) {
-        ShowMessage(L"There is nothing to export yet.\n\nDraw something on the canvas first.", L"Export",
-                    MB_ICONINFORMATION);
-        return;
+    if (!job.snapshotPath.empty()) {
+        if (!ReadSuiDoc(job.snapshotPath, job.doc, error)) {
+            ShowMessage(job, L"Could not read the design to export.\n\n" + error, L"Export", MB_ICONWARNING);
+            return;
+        }
+        job.docSource = job.snapshotPath;
+    } else {
+        if (!CollectFromHost(job.doc, error)) {
+            ShowMessage(job, error, L"Export", MB_ICONWARNING);
+            return;
+        }
+        job.docSource = L"(plugin API)";
+        Log(1, L"No snapshot was passed to suite.export, so every shape is exported as a picture in one frame. "
+               L"Update sUIte Designer to export frames, bars and texts.");
     }
 
-    LoadSettings(job);
-    if (!job.projectFile.empty()) {
-        ApplyHints(ScanProjectFile(job.projectFile), job, false);
+    if (DiagnosticsOn()) {
+        // sUIteExport.diag next to the module: write what was read to the log
+        Log(1, L"[diag] " + job.docSource + L": .suiDoc v" + std::to_wstring(job.doc.version) + L", " +
+                   std::to_wstring(job.doc.objects.size()) + L" objects, " + std::to_wstring(job.doc.tree.size()) +
+                   L" tree items");
+        for (const TreeItem& t : job.doc.tree) {
+            std::wstring line = L"[diag] item " + std::to_wstring(t.id) + L" parent " + std::to_wstring(t.parent) +
+                                L" kind " + std::to_wstring(t.kind) + (t.visible ? L"" : L" hidden") + L" '" + t.name +
+                                L"' type '" + t.type + L"'";
+            for (const auto& kv : t.props) line += L" " + kv.first + L"=" + kv.second;
+            Log(1, line);
+        }
+        for (const Shape& o : job.doc.objects) {
+            Log(1, L"[diag] object " + std::to_wstring(o.id) + L" type " + std::to_wstring(o.type) + L" layer " +
+                       std::to_wstring(o.layerId) + L" parent " + std::to_wstring(o.parentId) + L" nodes " +
+                       std::to_wstring(o.nodes.size()) + (o.closed ? L" closed" : L" open") + L" lineCap " +
+                       std::to_wstring(o.lineCap));
+        }
     }
 
-    if (!RunExportDialog(HostWindow(), job)) {
+    Remembered mem = LoadSettings();
+    job.wowFolder = !wowArg.empty() ? wowArg : mem.wowFolder;
+    if (!nameArg.empty()) job.designName = nameArg;
+    else if (!job.documentPath.empty() && mem.namesByDocument.count(job.documentPath)) job.designName = mem.namesByDocument[job.documentPath];
+    else if (!job.documentPath.empty()) job.designName = Stem(job.documentPath);
+    else if (!mem.lastName.empty()) job.designName = mem.lastName;
+    else job.designName = L"My Design";
+
+    Design preview = BuildDesign(job.doc, job.designName);
+    if (job.silent) {
+        if (!preview.errors.empty()) {
+            std::wstring t = L"Export refused:";
+            for (const std::wstring& e : preview.errors) t += L"\n  " + e;
+            Log(2, t);
+            return;
+        }
+        std::wstring note;
+        if (!FindSuiteAddon(job.wowFolder, job.addonPath, note)) {
+            Log(2, L"Export stopped: " + note);
+            return;
+        }
+    } else if (!RunExportDialog(HostWindow(), job, preview)) {
         Log(1, L"Export cancelled.");
         return;
     }
-    SaveSettings(job);
+
+    Design design = BuildDesign(job.doc, job.designName);
+    if (!design.errors.empty()) {
+        std::wstring t = L"The design can't be exported:\n";
+        for (const std::wstring& e : design.errors) t += L"\n  - " + e;
+        ShowMessage(job, t, L"Export", MB_ICONWARNING);
+        return;
+    }
+    for (const std::wstring& l : design.summary) Log(1, l);
+
+    mem.wowFolder = job.wowFolder;
+    mem.lastName = job.designName;
+    if (!job.documentPath.empty()) mem.namesByDocument[job.documentPath] = job.designName;
+    SaveSettings(mem);
 
     std::wstring report;
-    bool ok = WriteExport(job, report);
-    Log(ok ? 1 : 2, report);
-    ShowMessage(report, ok ? L"Export finished" : L"Export problem", ok ? MB_ICONINFORMATION : MB_ICONWARNING);
+    bool ok = WriteDesign(design, job.addonPath, report);
+    if (!design.warnings.empty()) {
+        report += L"\n\nPlease check:";
+        for (const std::wstring& w : design.warnings) report += L"\n  - " + w;
+    }
+    ShowMessage(job, report, ok ? L"Export finished" : L"Export problem", ok ? MB_ICONINFORMATION : MB_ICONWARNING);
 }
 
 int32_t SUITE_PLUGIN_CALL Initialize(const SuiteHostApiV1* host) {
@@ -175,19 +230,24 @@ int32_t SUITE_PLUGIN_CALL Initialize(const SuiteHostApiV1* host) {
     return 1;
 }
 
-void SUITE_PLUGIN_CALL Shutdown() {
-    g_host = nullptr;
-}
+void SUITE_PLUGIN_CALL Shutdown() { g_host = nullptr; }
 
-int32_t SUITE_PLUGIN_CALL OnCommand(const wchar_t* command, const wchar_t* const*, uint32_t) {
+int32_t SUITE_PLUGIN_CALL OnCommand(const wchar_t* command, const wchar_t* const* args, uint32_t argCount) {
     if (!command || std::wcscmp(command, L"suite.export") != 0) return 0;
     if (!g_host) return 1;
     try {
-        RunExport();
+        RunExport(args, argCount);
     } catch (...) {
         // Never let an exception cross the C ABI into the host.
-        ShowMessage(L"Export stopped because of an unexpected error. Nothing else was changed.", L"Export problem",
-                    MB_ICONERROR);
+        Log(3, L"Export stopped because of an unexpected error. Nothing else was changed.");
+        bool silent = false;
+        for (uint32_t i = 0; args && i < argCount; ++i) {
+            if (args[i] && std::wcscmp(args[i], L"--silent") == 0) silent = true;
+        }
+        if (!silent) {
+            MessageBoxW(static_cast<HWND>(HostWindow()), L"Export stopped because of an unexpected error. Nothing else was changed.",
+                        L"Export problem", MB_OK | MB_ICONERROR);
+        }
     }
     return 1;
 }
@@ -203,7 +263,7 @@ SuitePlugin_Entry(uint32_t requestedAbi, const SuiteHostApiV1*) {
     d.abi_version = SUITE_PLUGIN_ABI_VERSION;
     d.id = L"suite.export";
     d.name = L"sUIte Export";
-    d.version = L"1.0.0";
+    d.version = L"2.0.0";
     d.initialize = &sx::Initialize;
     d.shutdown = &sx::Shutdown;
     d.on_command = &sx::OnCommand;

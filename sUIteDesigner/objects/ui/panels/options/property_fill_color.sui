@@ -1,0 +1,9 @@
+kind=color
+area=right.properties
+label=Fill colour
+id=property_fill_color
+prop=obj.fill
+row=colors
+scope=visual,action
+when=has=shape
+order=41

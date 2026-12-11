@@ -1,8 +1,9 @@
 kind=button
 area=right.properties
-label=Region Settings
+label=Fill on / off
 id=property_mask_settings
 action=appearance.mask-toggle
 group=
-order=20
+order=43
 scope=visual,action
+when=has=shape

@@ -1,0 +1,9 @@
+kind=color
+area=right.properties
+label=Heal colour
+id=bar_heal_color
+prop=bar.heal.color
+default=#2E7D32
+row=heal
+scope=action
+order=14

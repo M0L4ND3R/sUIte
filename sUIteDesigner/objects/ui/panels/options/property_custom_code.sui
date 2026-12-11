@@ -1,0 +1,9 @@
+kind=textarea
+area=right.properties
+label=Click to edit. Blocked: files, web addresses, chat sending, loadstring, _G ...
+id=custom_code
+prop=code
+height=200
+scope=visual,action
+when=role=custom
+order=11

@@ -1,0 +1,9 @@
+kind=dropdown
+area=right.properties
+label=Shape
+id=property_shape_kind
+prop=shape.kind
+catalog=shapes
+scope=visual,action
+when=has=shape
+order=52

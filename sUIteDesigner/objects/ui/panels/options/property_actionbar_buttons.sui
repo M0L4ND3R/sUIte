@@ -1,0 +1,12 @@
+kind=slider
+area=right.properties
+label=Buttons in this row
+id=layer_actionbar_buttons
+prop=actionbar.buttons
+min=1
+max=12
+step=1
+default=12
+scope=visual
+when=role=actionbar
+order=10

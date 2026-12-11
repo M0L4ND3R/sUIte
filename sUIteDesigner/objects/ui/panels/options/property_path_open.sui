@@ -6,4 +6,5 @@ action=path.set-closed
 action.arg1=false
 group=
 scope=visual,action
-order=23
+order=51
+row=openclose

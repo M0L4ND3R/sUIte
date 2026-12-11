@@ -1,0 +1,12 @@
+kind=slider
+area=right.properties
+label=Stroke width
+id=property_stroke_width
+prop=obj.strokeWidth
+min=1
+max=100
+step=1
+unit= px
+scope=visual,action
+when=has=shape
+order=44

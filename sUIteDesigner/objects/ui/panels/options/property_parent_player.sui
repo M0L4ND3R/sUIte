@@ -1,9 +1,0 @@
-kind=button
-area=right.properties
-label=Player frame
-id=parent_type_player
-action=workspace.type
-action.arg1=Player Frame
-group=parent
-scope=parent
-order=2

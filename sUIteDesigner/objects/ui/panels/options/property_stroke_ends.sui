@@ -1,0 +1,10 @@
+kind=dropdown
+area=right.properties
+label=Line ends
+id=property_stroke_ends
+prop=obj.lineCap
+options=Rounded=0;Flat=1;Squared=2;Pointed=3
+default=0
+scope=visual,action
+when=has=shape
+order=45

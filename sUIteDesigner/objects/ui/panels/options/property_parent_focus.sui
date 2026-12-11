@@ -1,9 +1,0 @@
-kind=button
-area=right.properties
-label=Focus frame
-id=parent_type_focus
-action=workspace.type
-action.arg1=Focus Frame
-group=parent
-scope=parent
-order=4

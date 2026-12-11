@@ -1,0 +1,14 @@
+kind=slider
+area=right.properties
+label=Star inner size
+id=property_star_inner
+prop=shape.inner
+min=10
+max=95
+step=1
+scale=0.01
+default=0.5
+unit= %
+scope=visual,action
+when=shape.kind=star
+order=54

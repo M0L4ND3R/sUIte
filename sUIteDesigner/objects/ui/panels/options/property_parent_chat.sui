@@ -1,9 +1,0 @@
-kind=button
-area=right.properties
-label=Chat widget
-id=parent_type_chat
-action=workspace.type
-action.arg1=Chat Widget
-group=parent
-scope=parent
-order=7

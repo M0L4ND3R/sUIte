@@ -1,0 +1,32 @@
+# Written by presets/tools/make_sources.py. Line: Menu/Path/Label|id. Edit the script, not this file.
+Custom|Custom|
+Unit Frames/Player Frame|Player Frame|
+Unit Frames/Target Frame|Target Frame|
+Unit Frames/Target of Target Frame|Target of Target Frame|
+Unit Frames/Focus Frame|Focus Frame|
+Unit Frames/Focus Target Frame|Focus Target Frame|
+Unit Frames/Pet Frame|Pet Frame|
+Unit Frames/Party Frames|Party Frames|
+Unit Frames/Raid Frames|Raid Frames|
+Unit Frames/Boss Frames|Boss Frames|
+Unit Frames/Arena Frames|Arena Frames|
+Bars/Action Bars|Action Bars|
+Bars/Pet Bar|Pet Bar|
+Bars/Stance Bar|Stance Bar|
+Bars/Cast Bar|Cast Bar|
+Bars/XP Bar|XP Bar|
+Bars/Reputation Bar|Reputation Bar|
+Bars/Buff Bar|Buff Bar|
+Bars/Debuff Bar|Debuff Bar|
+Widgets/Mini Map|Mini Map|
+Widgets/Detached Mini Map|Detached Mini Map|
+Widgets/Map|Map|
+Widgets/Quest Tracker|Quest Tracker|
+Widgets/Chat Widget|Chat Widget|
+Widgets/Damage Meter|Damage Meter|
+Widgets/Threat Meter|Threat Meter|
+Widgets/Bags|Bags|
+Widgets/Clock|Clock|
+Widgets/Custom Element|Custom Element|
+Windows/Settings Window|Settings Window|
+Windows/Custom Window|Custom Window|

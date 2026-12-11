@@ -1,7 +1,7 @@
 kind=heading
 area=right.properties
-label=Shape: Region or Stroke
+label=Shape
 id=property_path_heading
 group=
 scope=visual,action
-order=21
+order=50

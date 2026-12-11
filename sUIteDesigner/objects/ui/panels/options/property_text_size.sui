@@ -1,0 +1,13 @@
+kind=slider
+area=right.properties
+label=Font size
+id=text_size
+prop=text.size
+min=6
+max=72
+step=1
+default=14
+unit= px
+scope=visual
+when=role=text
+order=14

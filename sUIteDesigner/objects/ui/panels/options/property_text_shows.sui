@@ -1,0 +1,10 @@
+kind=dropdown
+area=right.properties
+label=Shows
+id=text_shows
+prop=text.source
+catalog=text_sources
+mode=replace
+scope=visual
+when=role=text
+order=11

@@ -1,0 +1,8 @@
+kind=checkbox
+area=right.properties
+label=Shield
+id=bar_absorb
+prop=bar.absorb
+row=absorb
+scope=action
+order=15

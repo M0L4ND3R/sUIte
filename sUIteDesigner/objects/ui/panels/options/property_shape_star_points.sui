@@ -1,0 +1,12 @@
+kind=slider
+area=right.properties
+label=Star points
+id=property_star_points
+prop=shape.points
+min=3
+max=100
+step=1
+default=5
+scope=visual,action
+when=shape.kind=star
+order=53

@@ -5,5 +5,5 @@ id=property_shape_copy_mirror
 action=shape.copy-to
 action.arg1=mirror
 group=
-order=31
+order=61
 scope=visual,action

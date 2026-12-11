@@ -1,0 +1,8 @@
+kind=textfield
+area=right.properties
+label=Text
+id=text_value
+prop=text.value
+scope=visual
+when=role=text
+order=13

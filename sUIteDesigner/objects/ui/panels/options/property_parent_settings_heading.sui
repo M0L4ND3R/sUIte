@@ -1,0 +1,7 @@
+kind=heading
+area=right.properties
+label=Settings window
+id=parent_settings_heading
+scope=parent
+when=type=Settings Window
+order=20

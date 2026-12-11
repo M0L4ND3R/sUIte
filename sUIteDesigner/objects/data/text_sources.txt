@@ -1,0 +1,531 @@
+# Written by presets/tools/make_sources.py. Line: Menu/Path/Label|id|sample. Edit the script, not this file.
+Normal Text Field|text|
+UF/Player/Player Name|uf.player.name|Aileena Falanaar
+UF/Player/Player Guild|uf.player.guild|<Moonsong>
+UF/Player/Player Level|uf.player.level|60
+UF/Player/Player Class|uf.player.class|Druid
+UF/Player/Player Race|uf.player.race|Night Elf
+UF/Player/Player Elite / Rare|uf.player.classification|Elite
+UF/Player/Player Health #|uf.player.health|9000 / 10000
+UF/Player/Player Health Current|uf.player.health.current|9000
+UF/Player/Player Health Max|uf.player.health.max|10000
+UF/Player/Player Health %|uf.player.health.percent|90%
+UF/Player/Player Health # & %|uf.player.health.full|9000 / 10000 (90%)
+UF/Player/Player Health Missing|uf.player.health.deficit|-1000
+UF/Player/Player Resource #|uf.player.power|4200 / 6000
+UF/Player/Player Resource Current|uf.player.power.current|4200
+UF/Player/Player Resource Max|uf.player.power.max|6000
+UF/Player/Player Resource %|uf.player.power.percent|70%
+UF/Player/Player Resource # & %|uf.player.power.full|4200 / 6000 (70%)
+UF/Player/Player Incoming Heal|uf.player.heal|+250
+UF/Player/Player Incoming Heal %|uf.player.heal.percent|93%
+UF/Player/Player Shield|uf.player.absorb|250
+UF/Player/Player Shield %|uf.player.absorb.percent|95%
+UF/Player/Player Cast Name|uf.player.cast|Healing Touch
+UF/Player/Player Cast Time|uf.player.cast.time|1.4
+UF/Player/Player Threat %|uf.player.threat|100%
+UF/Player/Player XP #|uf.player.xp|27400 / 100000
+UF/Player/Player XP %|uf.player.xp.percent|27.4%
+UF/Player/Player Rested XP|uf.player.xp.rested|+15000
+UF/Player/Player Gold|uf.player.money|12g 34s 56c
+UF/Player/Player Combo Points|uf.player.combo|3
+UF/Target/Target Name|uf.target.name|Gnarlpine Ursa
+UF/Target/Target Guild|uf.target.guild|<No Guild>
+UF/Target/Target Level|uf.target.level|61
+UF/Target/Target Class|uf.target.class|Warrior
+UF/Target/Target Race|uf.target.race|Furbolg
+UF/Target/Target Elite / Rare|uf.target.classification|Elite
+UF/Target/Target Health #|uf.target.health|9000 / 10000
+UF/Target/Target Health Current|uf.target.health.current|9000
+UF/Target/Target Health Max|uf.target.health.max|10000
+UF/Target/Target Health %|uf.target.health.percent|90%
+UF/Target/Target Health # & %|uf.target.health.full|9000 / 10000 (90%)
+UF/Target/Target Health Missing|uf.target.health.deficit|-1000
+UF/Target/Target Resource #|uf.target.power|4200 / 6000
+UF/Target/Target Resource Current|uf.target.power.current|4200
+UF/Target/Target Resource Max|uf.target.power.max|6000
+UF/Target/Target Resource %|uf.target.power.percent|70%
+UF/Target/Target Resource # & %|uf.target.power.full|4200 / 6000 (70%)
+UF/Target/Target Incoming Heal|uf.target.heal|+250
+UF/Target/Target Incoming Heal %|uf.target.heal.percent|93%
+UF/Target/Target Shield|uf.target.absorb|250
+UF/Target/Target Shield %|uf.target.absorb.percent|95%
+UF/Target/Target Cast Name|uf.target.cast|Healing Touch
+UF/Target/Target Cast Time|uf.target.cast.time|1.4
+UF/Target/Target Threat %|uf.target.threat|100%
+UF/Target of Target/Target of Target Name|uf.targettarget.name|Aileena Falanaar
+UF/Target of Target/Target of Target Guild|uf.targettarget.guild|<Moonsong>
+UF/Target of Target/Target of Target Level|uf.targettarget.level|60
+UF/Target of Target/Target of Target Class|uf.targettarget.class|Druid
+UF/Target of Target/Target of Target Race|uf.targettarget.race|Night Elf
+UF/Target of Target/Target of Target Elite / Rare|uf.targettarget.classification|Elite
+UF/Target of Target/Target of Target Health #|uf.targettarget.health|9000 / 10000
+UF/Target of Target/Target of Target Health Current|uf.targettarget.health.current|9000
+UF/Target of Target/Target of Target Health Max|uf.targettarget.health.max|10000
+UF/Target of Target/Target of Target Health %|uf.targettarget.health.percent|90%
+UF/Target of Target/Target of Target Health # & %|uf.targettarget.health.full|9000 / 10000 (90%)
+UF/Target of Target/Target of Target Health Missing|uf.targettarget.health.deficit|-1000
+UF/Target of Target/Target of Target Resource #|uf.targettarget.power|4200 / 6000
+UF/Target of Target/Target of Target Resource Current|uf.targettarget.power.current|4200
+UF/Target of Target/Target of Target Resource Max|uf.targettarget.power.max|6000
+UF/Target of Target/Target of Target Resource %|uf.targettarget.power.percent|70%
+UF/Target of Target/Target of Target Resource # & %|uf.targettarget.power.full|4200 / 6000 (70%)
+UF/Target of Target/Target of Target Incoming Heal|uf.targettarget.heal|+250
+UF/Target of Target/Target of Target Incoming Heal %|uf.targettarget.heal.percent|93%
+UF/Target of Target/Target of Target Shield|uf.targettarget.absorb|250
+UF/Target of Target/Target of Target Shield %|uf.targettarget.absorb.percent|95%
+UF/Target of Target/Target of Target Cast Name|uf.targettarget.cast|Healing Touch
+UF/Target of Target/Target of Target Cast Time|uf.targettarget.cast.time|1.4
+UF/Target of Target/Target of Target Threat %|uf.targettarget.threat|100%
+UF/Focus/Focus Name|uf.focus.name|Thaelis
+UF/Focus/Focus Guild|uf.focus.guild|<Moonsong>
+UF/Focus/Focus Level|uf.focus.level|59
+UF/Focus/Focus Class|uf.focus.class|Priest
+UF/Focus/Focus Race|uf.focus.race|Human
+UF/Focus/Focus Elite / Rare|uf.focus.classification|Elite
+UF/Focus/Focus Health #|uf.focus.health|9000 / 10000
+UF/Focus/Focus Health Current|uf.focus.health.current|9000
+UF/Focus/Focus Health Max|uf.focus.health.max|10000
+UF/Focus/Focus Health %|uf.focus.health.percent|90%
+UF/Focus/Focus Health # & %|uf.focus.health.full|9000 / 10000 (90%)
+UF/Focus/Focus Health Missing|uf.focus.health.deficit|-1000
+UF/Focus/Focus Resource #|uf.focus.power|4200 / 6000
+UF/Focus/Focus Resource Current|uf.focus.power.current|4200
+UF/Focus/Focus Resource Max|uf.focus.power.max|6000
+UF/Focus/Focus Resource %|uf.focus.power.percent|70%
+UF/Focus/Focus Resource # & %|uf.focus.power.full|4200 / 6000 (70%)
+UF/Focus/Focus Incoming Heal|uf.focus.heal|+250
+UF/Focus/Focus Incoming Heal %|uf.focus.heal.percent|93%
+UF/Focus/Focus Shield|uf.focus.absorb|250
+UF/Focus/Focus Shield %|uf.focus.absorb.percent|95%
+UF/Focus/Focus Cast Name|uf.focus.cast|Healing Touch
+UF/Focus/Focus Cast Time|uf.focus.cast.time|1.4
+UF/Focus/Focus Threat %|uf.focus.threat|100%
+UF/Focus Target/Focus Target Name|uf.focustarget.name|Webwood Lurker
+UF/Focus Target/Focus Target Guild|uf.focustarget.guild|<No Guild>
+UF/Focus Target/Focus Target Level|uf.focustarget.level|58
+UF/Focus Target/Focus Target Class|uf.focustarget.class|Rogue
+UF/Focus Target/Focus Target Race|uf.focustarget.race|Spider
+UF/Focus Target/Focus Target Elite / Rare|uf.focustarget.classification|Rare
+UF/Focus Target/Focus Target Health #|uf.focustarget.health|9000 / 10000
+UF/Focus Target/Focus Target Health Current|uf.focustarget.health.current|9000
+UF/Focus Target/Focus Target Health Max|uf.focustarget.health.max|10000
+UF/Focus Target/Focus Target Health %|uf.focustarget.health.percent|90%
+UF/Focus Target/Focus Target Health # & %|uf.focustarget.health.full|9000 / 10000 (90%)
+UF/Focus Target/Focus Target Health Missing|uf.focustarget.health.deficit|-1000
+UF/Focus Target/Focus Target Resource #|uf.focustarget.power|4200 / 6000
+UF/Focus Target/Focus Target Resource Current|uf.focustarget.power.current|4200
+UF/Focus Target/Focus Target Resource Max|uf.focustarget.power.max|6000
+UF/Focus Target/Focus Target Resource %|uf.focustarget.power.percent|70%
+UF/Focus Target/Focus Target Resource # & %|uf.focustarget.power.full|4200 / 6000 (70%)
+UF/Focus Target/Focus Target Incoming Heal|uf.focustarget.heal|+250
+UF/Focus Target/Focus Target Incoming Heal %|uf.focustarget.heal.percent|93%
+UF/Focus Target/Focus Target Shield|uf.focustarget.absorb|250
+UF/Focus Target/Focus Target Shield %|uf.focustarget.absorb.percent|95%
+UF/Focus Target/Focus Target Cast Name|uf.focustarget.cast|Healing Touch
+UF/Focus Target/Focus Target Cast Time|uf.focustarget.cast.time|1.4
+UF/Focus Target/Focus Target Threat %|uf.focustarget.threat|100%
+UF/Pet/Pet Name|uf.pet.name|Nightpaw
+UF/Pet/Pet Guild|uf.pet.guild|<No Guild>
+UF/Pet/Pet Level|uf.pet.level|60
+UF/Pet/Pet Class|uf.pet.class|Hunter
+UF/Pet/Pet Race|uf.pet.race|Cat
+UF/Pet/Pet Elite / Rare|uf.pet.classification|Elite
+UF/Pet/Pet Health #|uf.pet.health|9000 / 10000
+UF/Pet/Pet Health Current|uf.pet.health.current|9000
+UF/Pet/Pet Health Max|uf.pet.health.max|10000
+UF/Pet/Pet Health %|uf.pet.health.percent|90%
+UF/Pet/Pet Health # & %|uf.pet.health.full|9000 / 10000 (90%)
+UF/Pet/Pet Health Missing|uf.pet.health.deficit|-1000
+UF/Pet/Pet Resource #|uf.pet.power|4200 / 6000
+UF/Pet/Pet Resource Current|uf.pet.power.current|4200
+UF/Pet/Pet Resource Max|uf.pet.power.max|6000
+UF/Pet/Pet Resource %|uf.pet.power.percent|70%
+UF/Pet/Pet Resource # & %|uf.pet.power.full|4200 / 6000 (70%)
+UF/Pet/Pet Incoming Heal|uf.pet.heal|+250
+UF/Pet/Pet Incoming Heal %|uf.pet.heal.percent|93%
+UF/Pet/Pet Shield|uf.pet.absorb|250
+UF/Pet/Pet Shield %|uf.pet.absorb.percent|95%
+UF/Pet/Pet Cast Name|uf.pet.cast|Healing Touch
+UF/Pet/Pet Cast Time|uf.pet.cast.time|1.4
+UF/Pet/Pet Threat %|uf.pet.threat|100%
+UF/Party/Party Member 1/Party Member 1 Name|uf.party1.name|Thaelis
+UF/Party/Party Member 1/Party Member 1 Guild|uf.party1.guild|<Moonsong>
+UF/Party/Party Member 1/Party Member 1 Level|uf.party1.level|60
+UF/Party/Party Member 1/Party Member 1 Class|uf.party1.class|Priest
+UF/Party/Party Member 1/Party Member 1 Race|uf.party1.race|Human
+UF/Party/Party Member 1/Party Member 1 Elite / Rare|uf.party1.classification|Elite
+UF/Party/Party Member 1/Party Member 1 Health #|uf.party1.health|9000 / 10000
+UF/Party/Party Member 1/Party Member 1 Health Current|uf.party1.health.current|9000
+UF/Party/Party Member 1/Party Member 1 Health Max|uf.party1.health.max|10000
+UF/Party/Party Member 1/Party Member 1 Health %|uf.party1.health.percent|90%
+UF/Party/Party Member 1/Party Member 1 Health # & %|uf.party1.health.full|9000 / 10000 (90%)
+UF/Party/Party Member 1/Party Member 1 Health Missing|uf.party1.health.deficit|-1000
+UF/Party/Party Member 1/Party Member 1 Resource #|uf.party1.power|4200 / 6000
+UF/Party/Party Member 1/Party Member 1 Resource Current|uf.party1.power.current|4200
+UF/Party/Party Member 1/Party Member 1 Resource Max|uf.party1.power.max|6000
+UF/Party/Party Member 1/Party Member 1 Resource %|uf.party1.power.percent|70%
+UF/Party/Party Member 1/Party Member 1 Resource # & %|uf.party1.power.full|4200 / 6000 (70%)
+UF/Party/Party Member 1/Party Member 1 Incoming Heal|uf.party1.heal|+250
+UF/Party/Party Member 1/Party Member 1 Incoming Heal %|uf.party1.heal.percent|93%
+UF/Party/Party Member 1/Party Member 1 Shield|uf.party1.absorb|250
+UF/Party/Party Member 1/Party Member 1 Shield %|uf.party1.absorb.percent|95%
+UF/Party/Party Member 1/Party Member 1 Cast Name|uf.party1.cast|Healing Touch
+UF/Party/Party Member 1/Party Member 1 Cast Time|uf.party1.cast.time|1.4
+UF/Party/Party Member 1/Party Member 1 Threat %|uf.party1.threat|100%
+UF/Party/Party Member 2/Party Member 2 Name|uf.party2.name|Brakka
+UF/Party/Party Member 2/Party Member 2 Guild|uf.party2.guild|<Moonsong>
+UF/Party/Party Member 2/Party Member 2 Level|uf.party2.level|60
+UF/Party/Party Member 2/Party Member 2 Class|uf.party2.class|Warrior
+UF/Party/Party Member 2/Party Member 2 Race|uf.party2.race|Orc
+UF/Party/Party Member 2/Party Member 2 Elite / Rare|uf.party2.classification|Elite
+UF/Party/Party Member 2/Party Member 2 Health #|uf.party2.health|9000 / 10000
+UF/Party/Party Member 2/Party Member 2 Health Current|uf.party2.health.current|9000
+UF/Party/Party Member 2/Party Member 2 Health Max|uf.party2.health.max|10000
+UF/Party/Party Member 2/Party Member 2 Health %|uf.party2.health.percent|90%
+UF/Party/Party Member 2/Party Member 2 Health # & %|uf.party2.health.full|9000 / 10000 (90%)
+UF/Party/Party Member 2/Party Member 2 Health Missing|uf.party2.health.deficit|-1000
+UF/Party/Party Member 2/Party Member 2 Resource #|uf.party2.power|4200 / 6000
+UF/Party/Party Member 2/Party Member 2 Resource Current|uf.party2.power.current|4200
+UF/Party/Party Member 2/Party Member 2 Resource Max|uf.party2.power.max|6000
+UF/Party/Party Member 2/Party Member 2 Resource %|uf.party2.power.percent|70%
+UF/Party/Party Member 2/Party Member 2 Resource # & %|uf.party2.power.full|4200 / 6000 (70%)
+UF/Party/Party Member 2/Party Member 2 Incoming Heal|uf.party2.heal|+250
+UF/Party/Party Member 2/Party Member 2 Incoming Heal %|uf.party2.heal.percent|93%
+UF/Party/Party Member 2/Party Member 2 Shield|uf.party2.absorb|250
+UF/Party/Party Member 2/Party Member 2 Shield %|uf.party2.absorb.percent|95%
+UF/Party/Party Member 2/Party Member 2 Cast Name|uf.party2.cast|Healing Touch
+UF/Party/Party Member 2/Party Member 2 Cast Time|uf.party2.cast.time|1.4
+UF/Party/Party Member 2/Party Member 2 Threat %|uf.party2.threat|100%
+UF/Party/Party Member 3/Party Member 3 Name|uf.party3.name|Ilyra
+UF/Party/Party Member 3/Party Member 3 Guild|uf.party3.guild|<Moonsong>
+UF/Party/Party Member 3/Party Member 3 Level|uf.party3.level|60
+UF/Party/Party Member 3/Party Member 3 Class|uf.party3.class|Mage
+UF/Party/Party Member 3/Party Member 3 Race|uf.party3.race|Night Elf
+UF/Party/Party Member 3/Party Member 3 Elite / Rare|uf.party3.classification|Elite
+UF/Party/Party Member 3/Party Member 3 Health #|uf.party3.health|9000 / 10000
+UF/Party/Party Member 3/Party Member 3 Health Current|uf.party3.health.current|9000
+UF/Party/Party Member 3/Party Member 3 Health Max|uf.party3.health.max|10000
+UF/Party/Party Member 3/Party Member 3 Health %|uf.party3.health.percent|90%
+UF/Party/Party Member 3/Party Member 3 Health # & %|uf.party3.health.full|9000 / 10000 (90%)
+UF/Party/Party Member 3/Party Member 3 Health Missing|uf.party3.health.deficit|-1000
+UF/Party/Party Member 3/Party Member 3 Resource #|uf.party3.power|4200 / 6000
+UF/Party/Party Member 3/Party Member 3 Resource Current|uf.party3.power.current|4200
+UF/Party/Party Member 3/Party Member 3 Resource Max|uf.party3.power.max|6000
+UF/Party/Party Member 3/Party Member 3 Resource %|uf.party3.power.percent|70%
+UF/Party/Party Member 3/Party Member 3 Resource # & %|uf.party3.power.full|4200 / 6000 (70%)
+UF/Party/Party Member 3/Party Member 3 Incoming Heal|uf.party3.heal|+250
+UF/Party/Party Member 3/Party Member 3 Incoming Heal %|uf.party3.heal.percent|93%
+UF/Party/Party Member 3/Party Member 3 Shield|uf.party3.absorb|250
+UF/Party/Party Member 3/Party Member 3 Shield %|uf.party3.absorb.percent|95%
+UF/Party/Party Member 3/Party Member 3 Cast Name|uf.party3.cast|Healing Touch
+UF/Party/Party Member 3/Party Member 3 Cast Time|uf.party3.cast.time|1.4
+UF/Party/Party Member 3/Party Member 3 Threat %|uf.party3.threat|100%
+UF/Party/Party Member 4/Party Member 4 Name|uf.party4.name|Durn
+UF/Party/Party Member 4/Party Member 4 Guild|uf.party4.guild|<Moonsong>
+UF/Party/Party Member 4/Party Member 4 Level|uf.party4.level|60
+UF/Party/Party Member 4/Party Member 4 Class|uf.party4.class|Paladin
+UF/Party/Party Member 4/Party Member 4 Race|uf.party4.race|Dwarf
+UF/Party/Party Member 4/Party Member 4 Elite / Rare|uf.party4.classification|Elite
+UF/Party/Party Member 4/Party Member 4 Health #|uf.party4.health|9000 / 10000
+UF/Party/Party Member 4/Party Member 4 Health Current|uf.party4.health.current|9000
+UF/Party/Party Member 4/Party Member 4 Health Max|uf.party4.health.max|10000
+UF/Party/Party Member 4/Party Member 4 Health %|uf.party4.health.percent|90%
+UF/Party/Party Member 4/Party Member 4 Health # & %|uf.party4.health.full|9000 / 10000 (90%)
+UF/Party/Party Member 4/Party Member 4 Health Missing|uf.party4.health.deficit|-1000
+UF/Party/Party Member 4/Party Member 4 Resource #|uf.party4.power|4200 / 6000
+UF/Party/Party Member 4/Party Member 4 Resource Current|uf.party4.power.current|4200
+UF/Party/Party Member 4/Party Member 4 Resource Max|uf.party4.power.max|6000
+UF/Party/Party Member 4/Party Member 4 Resource %|uf.party4.power.percent|70%
+UF/Party/Party Member 4/Party Member 4 Resource # & %|uf.party4.power.full|4200 / 6000 (70%)
+UF/Party/Party Member 4/Party Member 4 Incoming Heal|uf.party4.heal|+250
+UF/Party/Party Member 4/Party Member 4 Incoming Heal %|uf.party4.heal.percent|93%
+UF/Party/Party Member 4/Party Member 4 Shield|uf.party4.absorb|250
+UF/Party/Party Member 4/Party Member 4 Shield %|uf.party4.absorb.percent|95%
+UF/Party/Party Member 4/Party Member 4 Cast Name|uf.party4.cast|Healing Touch
+UF/Party/Party Member 4/Party Member 4 Cast Time|uf.party4.cast.time|1.4
+UF/Party/Party Member 4/Party Member 4 Threat %|uf.party4.threat|100%
+UF/Raid/Raid Member (each)/Raid Member (each) Name|uf.raid.name|Ilyra
+UF/Raid/Raid Member (each)/Raid Member (each) Guild|uf.raid.guild|<Moonsong>
+UF/Raid/Raid Member (each)/Raid Member (each) Level|uf.raid.level|60
+UF/Raid/Raid Member (each)/Raid Member (each) Class|uf.raid.class|Mage
+UF/Raid/Raid Member (each)/Raid Member (each) Race|uf.raid.race|Night Elf
+UF/Raid/Raid Member (each)/Raid Member (each) Elite / Rare|uf.raid.classification|Elite
+UF/Raid/Raid Member (each)/Raid Member (each) Health #|uf.raid.health|9000 / 10000
+UF/Raid/Raid Member (each)/Raid Member (each) Health Current|uf.raid.health.current|9000
+UF/Raid/Raid Member (each)/Raid Member (each) Health Max|uf.raid.health.max|10000
+UF/Raid/Raid Member (each)/Raid Member (each) Health %|uf.raid.health.percent|90%
+UF/Raid/Raid Member (each)/Raid Member (each) Health # & %|uf.raid.health.full|9000 / 10000 (90%)
+UF/Raid/Raid Member (each)/Raid Member (each) Health Missing|uf.raid.health.deficit|-1000
+UF/Raid/Raid Member (each)/Raid Member (each) Resource #|uf.raid.power|4200 / 6000
+UF/Raid/Raid Member (each)/Raid Member (each) Resource Current|uf.raid.power.current|4200
+UF/Raid/Raid Member (each)/Raid Member (each) Resource Max|uf.raid.power.max|6000
+UF/Raid/Raid Member (each)/Raid Member (each) Resource %|uf.raid.power.percent|70%
+UF/Raid/Raid Member (each)/Raid Member (each) Resource # & %|uf.raid.power.full|4200 / 6000 (70%)
+UF/Raid/Raid Member (each)/Raid Member (each) Incoming Heal|uf.raid.heal|+250
+UF/Raid/Raid Member (each)/Raid Member (each) Incoming Heal %|uf.raid.heal.percent|93%
+UF/Raid/Raid Member (each)/Raid Member (each) Shield|uf.raid.absorb|250
+UF/Raid/Raid Member (each)/Raid Member (each) Shield %|uf.raid.absorb.percent|95%
+UF/Raid/Raid Member (each)/Raid Member (each) Cast Name|uf.raid.cast|Healing Touch
+UF/Raid/Raid Member (each)/Raid Member (each) Cast Time|uf.raid.cast.time|1.4
+UF/Raid/Raid Member (each)/Raid Member (each) Threat %|uf.raid.threat|100%
+UF/Boss/Boss 1/Boss 1 Name|uf.boss1.name|Onyxia
+UF/Boss/Boss 1/Boss 1 Guild|uf.boss1.guild|<No Guild>
+UF/Boss/Boss 1/Boss 1 Level|uf.boss1.level|??
+UF/Boss/Boss 1/Boss 1 Class|uf.boss1.class|Warrior
+UF/Boss/Boss 1/Boss 1 Race|uf.boss1.race|Dragon
+UF/Boss/Boss 1/Boss 1 Elite / Rare|uf.boss1.classification|Boss
+UF/Boss/Boss 1/Boss 1 Health #|uf.boss1.health|9000 / 10000
+UF/Boss/Boss 1/Boss 1 Health Current|uf.boss1.health.current|9000
+UF/Boss/Boss 1/Boss 1 Health Max|uf.boss1.health.max|10000
+UF/Boss/Boss 1/Boss 1 Health %|uf.boss1.health.percent|90%
+UF/Boss/Boss 1/Boss 1 Health # & %|uf.boss1.health.full|9000 / 10000 (90%)
+UF/Boss/Boss 1/Boss 1 Health Missing|uf.boss1.health.deficit|-1000
+UF/Boss/Boss 1/Boss 1 Resource #|uf.boss1.power|4200 / 6000
+UF/Boss/Boss 1/Boss 1 Resource Current|uf.boss1.power.current|4200
+UF/Boss/Boss 1/Boss 1 Resource Max|uf.boss1.power.max|6000
+UF/Boss/Boss 1/Boss 1 Resource %|uf.boss1.power.percent|70%
+UF/Boss/Boss 1/Boss 1 Resource # & %|uf.boss1.power.full|4200 / 6000 (70%)
+UF/Boss/Boss 1/Boss 1 Incoming Heal|uf.boss1.heal|+250
+UF/Boss/Boss 1/Boss 1 Incoming Heal %|uf.boss1.heal.percent|93%
+UF/Boss/Boss 1/Boss 1 Shield|uf.boss1.absorb|250
+UF/Boss/Boss 1/Boss 1 Shield %|uf.boss1.absorb.percent|95%
+UF/Boss/Boss 1/Boss 1 Cast Name|uf.boss1.cast|Healing Touch
+UF/Boss/Boss 1/Boss 1 Cast Time|uf.boss1.cast.time|1.4
+UF/Boss/Boss 1/Boss 1 Threat %|uf.boss1.threat|100%
+UF/Boss/Boss 2/Boss 2 Name|uf.boss2.name|Boss 2
+UF/Boss/Boss 2/Boss 2 Guild|uf.boss2.guild|<No Guild>
+UF/Boss/Boss 2/Boss 2 Level|uf.boss2.level|??
+UF/Boss/Boss 2/Boss 2 Class|uf.boss2.class|Warrior
+UF/Boss/Boss 2/Boss 2 Race|uf.boss2.race|Dragon
+UF/Boss/Boss 2/Boss 2 Elite / Rare|uf.boss2.classification|Boss
+UF/Boss/Boss 2/Boss 2 Health #|uf.boss2.health|9000 / 10000
+UF/Boss/Boss 2/Boss 2 Health Current|uf.boss2.health.current|9000
+UF/Boss/Boss 2/Boss 2 Health Max|uf.boss2.health.max|10000
+UF/Boss/Boss 2/Boss 2 Health %|uf.boss2.health.percent|90%
+UF/Boss/Boss 2/Boss 2 Health # & %|uf.boss2.health.full|9000 / 10000 (90%)
+UF/Boss/Boss 2/Boss 2 Health Missing|uf.boss2.health.deficit|-1000
+UF/Boss/Boss 2/Boss 2 Resource #|uf.boss2.power|4200 / 6000
+UF/Boss/Boss 2/Boss 2 Resource Current|uf.boss2.power.current|4200
+UF/Boss/Boss 2/Boss 2 Resource Max|uf.boss2.power.max|6000
+UF/Boss/Boss 2/Boss 2 Resource %|uf.boss2.power.percent|70%
+UF/Boss/Boss 2/Boss 2 Resource # & %|uf.boss2.power.full|4200 / 6000 (70%)
+UF/Boss/Boss 2/Boss 2 Incoming Heal|uf.boss2.heal|+250
+UF/Boss/Boss 2/Boss 2 Incoming Heal %|uf.boss2.heal.percent|93%
+UF/Boss/Boss 2/Boss 2 Shield|uf.boss2.absorb|250
+UF/Boss/Boss 2/Boss 2 Shield %|uf.boss2.absorb.percent|95%
+UF/Boss/Boss 2/Boss 2 Cast Name|uf.boss2.cast|Healing Touch
+UF/Boss/Boss 2/Boss 2 Cast Time|uf.boss2.cast.time|1.4
+UF/Boss/Boss 2/Boss 2 Threat %|uf.boss2.threat|100%
+UF/Boss/Boss 3/Boss 3 Name|uf.boss3.name|Boss 3
+UF/Boss/Boss 3/Boss 3 Guild|uf.boss3.guild|<No Guild>
+UF/Boss/Boss 3/Boss 3 Level|uf.boss3.level|??
+UF/Boss/Boss 3/Boss 3 Class|uf.boss3.class|Warrior
+UF/Boss/Boss 3/Boss 3 Race|uf.boss3.race|Dragon
+UF/Boss/Boss 3/Boss 3 Elite / Rare|uf.boss3.classification|Boss
+UF/Boss/Boss 3/Boss 3 Health #|uf.boss3.health|9000 / 10000
+UF/Boss/Boss 3/Boss 3 Health Current|uf.boss3.health.current|9000
+UF/Boss/Boss 3/Boss 3 Health Max|uf.boss3.health.max|10000
+UF/Boss/Boss 3/Boss 3 Health %|uf.boss3.health.percent|90%
+UF/Boss/Boss 3/Boss 3 Health # & %|uf.boss3.health.full|9000 / 10000 (90%)
+UF/Boss/Boss 3/Boss 3 Health Missing|uf.boss3.health.deficit|-1000
+UF/Boss/Boss 3/Boss 3 Resource #|uf.boss3.power|4200 / 6000
+UF/Boss/Boss 3/Boss 3 Resource Current|uf.boss3.power.current|4200
+UF/Boss/Boss 3/Boss 3 Resource Max|uf.boss3.power.max|6000
+UF/Boss/Boss 3/Boss 3 Resource %|uf.boss3.power.percent|70%
+UF/Boss/Boss 3/Boss 3 Resource # & %|uf.boss3.power.full|4200 / 6000 (70%)
+UF/Boss/Boss 3/Boss 3 Incoming Heal|uf.boss3.heal|+250
+UF/Boss/Boss 3/Boss 3 Incoming Heal %|uf.boss3.heal.percent|93%
+UF/Boss/Boss 3/Boss 3 Shield|uf.boss3.absorb|250
+UF/Boss/Boss 3/Boss 3 Shield %|uf.boss3.absorb.percent|95%
+UF/Boss/Boss 3/Boss 3 Cast Name|uf.boss3.cast|Healing Touch
+UF/Boss/Boss 3/Boss 3 Cast Time|uf.boss3.cast.time|1.4
+UF/Boss/Boss 3/Boss 3 Threat %|uf.boss3.threat|100%
+UF/Boss/Boss 4/Boss 4 Name|uf.boss4.name|Boss 4
+UF/Boss/Boss 4/Boss 4 Guild|uf.boss4.guild|<No Guild>
+UF/Boss/Boss 4/Boss 4 Level|uf.boss4.level|??
+UF/Boss/Boss 4/Boss 4 Class|uf.boss4.class|Warrior
+UF/Boss/Boss 4/Boss 4 Race|uf.boss4.race|Dragon
+UF/Boss/Boss 4/Boss 4 Elite / Rare|uf.boss4.classification|Boss
+UF/Boss/Boss 4/Boss 4 Health #|uf.boss4.health|9000 / 10000
+UF/Boss/Boss 4/Boss 4 Health Current|uf.boss4.health.current|9000
+UF/Boss/Boss 4/Boss 4 Health Max|uf.boss4.health.max|10000
+UF/Boss/Boss 4/Boss 4 Health %|uf.boss4.health.percent|90%
+UF/Boss/Boss 4/Boss 4 Health # & %|uf.boss4.health.full|9000 / 10000 (90%)
+UF/Boss/Boss 4/Boss 4 Health Missing|uf.boss4.health.deficit|-1000
+UF/Boss/Boss 4/Boss 4 Resource #|uf.boss4.power|4200 / 6000
+UF/Boss/Boss 4/Boss 4 Resource Current|uf.boss4.power.current|4200
+UF/Boss/Boss 4/Boss 4 Resource Max|uf.boss4.power.max|6000
+UF/Boss/Boss 4/Boss 4 Resource %|uf.boss4.power.percent|70%
+UF/Boss/Boss 4/Boss 4 Resource # & %|uf.boss4.power.full|4200 / 6000 (70%)
+UF/Boss/Boss 4/Boss 4 Incoming Heal|uf.boss4.heal|+250
+UF/Boss/Boss 4/Boss 4 Incoming Heal %|uf.boss4.heal.percent|93%
+UF/Boss/Boss 4/Boss 4 Shield|uf.boss4.absorb|250
+UF/Boss/Boss 4/Boss 4 Shield %|uf.boss4.absorb.percent|95%
+UF/Boss/Boss 4/Boss 4 Cast Name|uf.boss4.cast|Healing Touch
+UF/Boss/Boss 4/Boss 4 Cast Time|uf.boss4.cast.time|1.4
+UF/Boss/Boss 4/Boss 4 Threat %|uf.boss4.threat|100%
+UF/Boss/Boss 5/Boss 5 Name|uf.boss5.name|Boss 5
+UF/Boss/Boss 5/Boss 5 Guild|uf.boss5.guild|<No Guild>
+UF/Boss/Boss 5/Boss 5 Level|uf.boss5.level|??
+UF/Boss/Boss 5/Boss 5 Class|uf.boss5.class|Warrior
+UF/Boss/Boss 5/Boss 5 Race|uf.boss5.race|Dragon
+UF/Boss/Boss 5/Boss 5 Elite / Rare|uf.boss5.classification|Boss
+UF/Boss/Boss 5/Boss 5 Health #|uf.boss5.health|9000 / 10000
+UF/Boss/Boss 5/Boss 5 Health Current|uf.boss5.health.current|9000
+UF/Boss/Boss 5/Boss 5 Health Max|uf.boss5.health.max|10000
+UF/Boss/Boss 5/Boss 5 Health %|uf.boss5.health.percent|90%
+UF/Boss/Boss 5/Boss 5 Health # & %|uf.boss5.health.full|9000 / 10000 (90%)
+UF/Boss/Boss 5/Boss 5 Health Missing|uf.boss5.health.deficit|-1000
+UF/Boss/Boss 5/Boss 5 Resource #|uf.boss5.power|4200 / 6000
+UF/Boss/Boss 5/Boss 5 Resource Current|uf.boss5.power.current|4200
+UF/Boss/Boss 5/Boss 5 Resource Max|uf.boss5.power.max|6000
+UF/Boss/Boss 5/Boss 5 Resource %|uf.boss5.power.percent|70%
+UF/Boss/Boss 5/Boss 5 Resource # & %|uf.boss5.power.full|4200 / 6000 (70%)
+UF/Boss/Boss 5/Boss 5 Incoming Heal|uf.boss5.heal|+250
+UF/Boss/Boss 5/Boss 5 Incoming Heal %|uf.boss5.heal.percent|93%
+UF/Boss/Boss 5/Boss 5 Shield|uf.boss5.absorb|250
+UF/Boss/Boss 5/Boss 5 Shield %|uf.boss5.absorb.percent|95%
+UF/Boss/Boss 5/Boss 5 Cast Name|uf.boss5.cast|Healing Touch
+UF/Boss/Boss 5/Boss 5 Cast Time|uf.boss5.cast.time|1.4
+UF/Boss/Boss 5/Boss 5 Threat %|uf.boss5.threat|100%
+UF/Arena/Arena Enemy 1/Arena Enemy 1 Name|uf.arena1.name|Enemy 1
+UF/Arena/Arena Enemy 1/Arena Enemy 1 Guild|uf.arena1.guild|<No Guild>
+UF/Arena/Arena Enemy 1/Arena Enemy 1 Level|uf.arena1.level|60
+UF/Arena/Arena Enemy 1/Arena Enemy 1 Class|uf.arena1.class|Rogue
+UF/Arena/Arena Enemy 1/Arena Enemy 1 Race|uf.arena1.race|Undead
+UF/Arena/Arena Enemy 1/Arena Enemy 1 Elite / Rare|uf.arena1.classification|Elite
+UF/Arena/Arena Enemy 1/Arena Enemy 1 Health #|uf.arena1.health|9000 / 10000
+UF/Arena/Arena Enemy 1/Arena Enemy 1 Health Current|uf.arena1.health.current|9000
+UF/Arena/Arena Enemy 1/Arena Enemy 1 Health Max|uf.arena1.health.max|10000
+UF/Arena/Arena Enemy 1/Arena Enemy 1 Health %|uf.arena1.health.percent|90%
+UF/Arena/Arena Enemy 1/Arena Enemy 1 Health # & %|uf.arena1.health.full|9000 / 10000 (90%)
+UF/Arena/Arena Enemy 1/Arena Enemy 1 Health Missing|uf.arena1.health.deficit|-1000
+UF/Arena/Arena Enemy 1/Arena Enemy 1 Resource #|uf.arena1.power|4200 / 6000
+UF/Arena/Arena Enemy 1/Arena Enemy 1 Resource Current|uf.arena1.power.current|4200
+UF/Arena/Arena Enemy 1/Arena Enemy 1 Resource Max|uf.arena1.power.max|6000
+UF/Arena/Arena Enemy 1/Arena Enemy 1 Resource %|uf.arena1.power.percent|70%
+UF/Arena/Arena Enemy 1/Arena Enemy 1 Resource # & %|uf.arena1.power.full|4200 / 6000 (70%)
+UF/Arena/Arena Enemy 1/Arena Enemy 1 Incoming Heal|uf.arena1.heal|+250
+UF/Arena/Arena Enemy 1/Arena Enemy 1 Incoming Heal %|uf.arena1.heal.percent|93%
+UF/Arena/Arena Enemy 1/Arena Enemy 1 Shield|uf.arena1.absorb|250
+UF/Arena/Arena Enemy 1/Arena Enemy 1 Shield %|uf.arena1.absorb.percent|95%
+UF/Arena/Arena Enemy 1/Arena Enemy 1 Cast Name|uf.arena1.cast|Healing Touch
+UF/Arena/Arena Enemy 1/Arena Enemy 1 Cast Time|uf.arena1.cast.time|1.4
+UF/Arena/Arena Enemy 1/Arena Enemy 1 Threat %|uf.arena1.threat|100%
+UF/Arena/Arena Enemy 2/Arena Enemy 2 Name|uf.arena2.name|Enemy 2
+UF/Arena/Arena Enemy 2/Arena Enemy 2 Guild|uf.arena2.guild|<No Guild>
+UF/Arena/Arena Enemy 2/Arena Enemy 2 Level|uf.arena2.level|60
+UF/Arena/Arena Enemy 2/Arena Enemy 2 Class|uf.arena2.class|Rogue
+UF/Arena/Arena Enemy 2/Arena Enemy 2 Race|uf.arena2.race|Undead
+UF/Arena/Arena Enemy 2/Arena Enemy 2 Elite / Rare|uf.arena2.classification|Elite
+UF/Arena/Arena Enemy 2/Arena Enemy 2 Health #|uf.arena2.health|9000 / 10000
+UF/Arena/Arena Enemy 2/Arena Enemy 2 Health Current|uf.arena2.health.current|9000
+UF/Arena/Arena Enemy 2/Arena Enemy 2 Health Max|uf.arena2.health.max|10000
+UF/Arena/Arena Enemy 2/Arena Enemy 2 Health %|uf.arena2.health.percent|90%
+UF/Arena/Arena Enemy 2/Arena Enemy 2 Health # & %|uf.arena2.health.full|9000 / 10000 (90%)
+UF/Arena/Arena Enemy 2/Arena Enemy 2 Health Missing|uf.arena2.health.deficit|-1000
+UF/Arena/Arena Enemy 2/Arena Enemy 2 Resource #|uf.arena2.power|4200 / 6000
+UF/Arena/Arena Enemy 2/Arena Enemy 2 Resource Current|uf.arena2.power.current|4200
+UF/Arena/Arena Enemy 2/Arena Enemy 2 Resource Max|uf.arena2.power.max|6000
+UF/Arena/Arena Enemy 2/Arena Enemy 2 Resource %|uf.arena2.power.percent|70%
+UF/Arena/Arena Enemy 2/Arena Enemy 2 Resource # & %|uf.arena2.power.full|4200 / 6000 (70%)
+UF/Arena/Arena Enemy 2/Arena Enemy 2 Incoming Heal|uf.arena2.heal|+250
+UF/Arena/Arena Enemy 2/Arena Enemy 2 Incoming Heal %|uf.arena2.heal.percent|93%
+UF/Arena/Arena Enemy 2/Arena Enemy 2 Shield|uf.arena2.absorb|250
+UF/Arena/Arena Enemy 2/Arena Enemy 2 Shield %|uf.arena2.absorb.percent|95%
+UF/Arena/Arena Enemy 2/Arena Enemy 2 Cast Name|uf.arena2.cast|Healing Touch
+UF/Arena/Arena Enemy 2/Arena Enemy 2 Cast Time|uf.arena2.cast.time|1.4
+UF/Arena/Arena Enemy 2/Arena Enemy 2 Threat %|uf.arena2.threat|100%
+UF/Arena/Arena Enemy 3/Arena Enemy 3 Name|uf.arena3.name|Enemy 3
+UF/Arena/Arena Enemy 3/Arena Enemy 3 Guild|uf.arena3.guild|<No Guild>
+UF/Arena/Arena Enemy 3/Arena Enemy 3 Level|uf.arena3.level|60
+UF/Arena/Arena Enemy 3/Arena Enemy 3 Class|uf.arena3.class|Rogue
+UF/Arena/Arena Enemy 3/Arena Enemy 3 Race|uf.arena3.race|Undead
+UF/Arena/Arena Enemy 3/Arena Enemy 3 Elite / Rare|uf.arena3.classification|Elite
+UF/Arena/Arena Enemy 3/Arena Enemy 3 Health #|uf.arena3.health|9000 / 10000
+UF/Arena/Arena Enemy 3/Arena Enemy 3 Health Current|uf.arena3.health.current|9000
+UF/Arena/Arena Enemy 3/Arena Enemy 3 Health Max|uf.arena3.health.max|10000
+UF/Arena/Arena Enemy 3/Arena Enemy 3 Health %|uf.arena3.health.percent|90%
+UF/Arena/Arena Enemy 3/Arena Enemy 3 Health # & %|uf.arena3.health.full|9000 / 10000 (90%)
+UF/Arena/Arena Enemy 3/Arena Enemy 3 Health Missing|uf.arena3.health.deficit|-1000
+UF/Arena/Arena Enemy 3/Arena Enemy 3 Resource #|uf.arena3.power|4200 / 6000
+UF/Arena/Arena Enemy 3/Arena Enemy 3 Resource Current|uf.arena3.power.current|4200
+UF/Arena/Arena Enemy 3/Arena Enemy 3 Resource Max|uf.arena3.power.max|6000
+UF/Arena/Arena Enemy 3/Arena Enemy 3 Resource %|uf.arena3.power.percent|70%
+UF/Arena/Arena Enemy 3/Arena Enemy 3 Resource # & %|uf.arena3.power.full|4200 / 6000 (70%)
+UF/Arena/Arena Enemy 3/Arena Enemy 3 Incoming Heal|uf.arena3.heal|+250
+UF/Arena/Arena Enemy 3/Arena Enemy 3 Incoming Heal %|uf.arena3.heal.percent|93%
+UF/Arena/Arena Enemy 3/Arena Enemy 3 Shield|uf.arena3.absorb|250
+UF/Arena/Arena Enemy 3/Arena Enemy 3 Shield %|uf.arena3.absorb.percent|95%
+UF/Arena/Arena Enemy 3/Arena Enemy 3 Cast Name|uf.arena3.cast|Healing Touch
+UF/Arena/Arena Enemy 3/Arena Enemy 3 Cast Time|uf.arena3.cast.time|1.4
+UF/Arena/Arena Enemy 3/Arena Enemy 3 Threat %|uf.arena3.threat|100%
+UF/Arena/Arena Enemy 4/Arena Enemy 4 Name|uf.arena4.name|Enemy 4
+UF/Arena/Arena Enemy 4/Arena Enemy 4 Guild|uf.arena4.guild|<No Guild>
+UF/Arena/Arena Enemy 4/Arena Enemy 4 Level|uf.arena4.level|60
+UF/Arena/Arena Enemy 4/Arena Enemy 4 Class|uf.arena4.class|Rogue
+UF/Arena/Arena Enemy 4/Arena Enemy 4 Race|uf.arena4.race|Undead
+UF/Arena/Arena Enemy 4/Arena Enemy 4 Elite / Rare|uf.arena4.classification|Elite
+UF/Arena/Arena Enemy 4/Arena Enemy 4 Health #|uf.arena4.health|9000 / 10000
+UF/Arena/Arena Enemy 4/Arena Enemy 4 Health Current|uf.arena4.health.current|9000
+UF/Arena/Arena Enemy 4/Arena Enemy 4 Health Max|uf.arena4.health.max|10000
+UF/Arena/Arena Enemy 4/Arena Enemy 4 Health %|uf.arena4.health.percent|90%
+UF/Arena/Arena Enemy 4/Arena Enemy 4 Health # & %|uf.arena4.health.full|9000 / 10000 (90%)
+UF/Arena/Arena Enemy 4/Arena Enemy 4 Health Missing|uf.arena4.health.deficit|-1000
+UF/Arena/Arena Enemy 4/Arena Enemy 4 Resource #|uf.arena4.power|4200 / 6000
+UF/Arena/Arena Enemy 4/Arena Enemy 4 Resource Current|uf.arena4.power.current|4200
+UF/Arena/Arena Enemy 4/Arena Enemy 4 Resource Max|uf.arena4.power.max|6000
+UF/Arena/Arena Enemy 4/Arena Enemy 4 Resource %|uf.arena4.power.percent|70%
+UF/Arena/Arena Enemy 4/Arena Enemy 4 Resource # & %|uf.arena4.power.full|4200 / 6000 (70%)
+UF/Arena/Arena Enemy 4/Arena Enemy 4 Incoming Heal|uf.arena4.heal|+250
+UF/Arena/Arena Enemy 4/Arena Enemy 4 Incoming Heal %|uf.arena4.heal.percent|93%
+UF/Arena/Arena Enemy 4/Arena Enemy 4 Shield|uf.arena4.absorb|250
+UF/Arena/Arena Enemy 4/Arena Enemy 4 Shield %|uf.arena4.absorb.percent|95%
+UF/Arena/Arena Enemy 4/Arena Enemy 4 Cast Name|uf.arena4.cast|Healing Touch
+UF/Arena/Arena Enemy 4/Arena Enemy 4 Cast Time|uf.arena4.cast.time|1.4
+UF/Arena/Arena Enemy 4/Arena Enemy 4 Threat %|uf.arena4.threat|100%
+UF/Arena/Arena Enemy 5/Arena Enemy 5 Name|uf.arena5.name|Enemy 5
+UF/Arena/Arena Enemy 5/Arena Enemy 5 Guild|uf.arena5.guild|<No Guild>
+UF/Arena/Arena Enemy 5/Arena Enemy 5 Level|uf.arena5.level|60
+UF/Arena/Arena Enemy 5/Arena Enemy 5 Class|uf.arena5.class|Rogue
+UF/Arena/Arena Enemy 5/Arena Enemy 5 Race|uf.arena5.race|Undead
+UF/Arena/Arena Enemy 5/Arena Enemy 5 Elite / Rare|uf.arena5.classification|Elite
+UF/Arena/Arena Enemy 5/Arena Enemy 5 Health #|uf.arena5.health|9000 / 10000
+UF/Arena/Arena Enemy 5/Arena Enemy 5 Health Current|uf.arena5.health.current|9000
+UF/Arena/Arena Enemy 5/Arena Enemy 5 Health Max|uf.arena5.health.max|10000
+UF/Arena/Arena Enemy 5/Arena Enemy 5 Health %|uf.arena5.health.percent|90%
+UF/Arena/Arena Enemy 5/Arena Enemy 5 Health # & %|uf.arena5.health.full|9000 / 10000 (90%)
+UF/Arena/Arena Enemy 5/Arena Enemy 5 Health Missing|uf.arena5.health.deficit|-1000
+UF/Arena/Arena Enemy 5/Arena Enemy 5 Resource #|uf.arena5.power|4200 / 6000
+UF/Arena/Arena Enemy 5/Arena Enemy 5 Resource Current|uf.arena5.power.current|4200
+UF/Arena/Arena Enemy 5/Arena Enemy 5 Resource Max|uf.arena5.power.max|6000
+UF/Arena/Arena Enemy 5/Arena Enemy 5 Resource %|uf.arena5.power.percent|70%
+UF/Arena/Arena Enemy 5/Arena Enemy 5 Resource # & %|uf.arena5.power.full|4200 / 6000 (70%)
+UF/Arena/Arena Enemy 5/Arena Enemy 5 Incoming Heal|uf.arena5.heal|+250
+UF/Arena/Arena Enemy 5/Arena Enemy 5 Incoming Heal %|uf.arena5.heal.percent|93%
+UF/Arena/Arena Enemy 5/Arena Enemy 5 Shield|uf.arena5.absorb|250
+UF/Arena/Arena Enemy 5/Arena Enemy 5 Shield %|uf.arena5.absorb.percent|95%
+UF/Arena/Arena Enemy 5/Arena Enemy 5 Cast Name|uf.arena5.cast|Healing Touch
+UF/Arena/Arena Enemy 5/Arena Enemy 5 Cast Time|uf.arena5.cast.time|1.4
+UF/Arena/Arena Enemy 5/Arena Enemy 5 Threat %|uf.arena5.threat|100%
+Chat/Active Tab Name|chat.tab|General
+Chat/Channel Name|chat.channel|[1. General]
+Chat/Last Message|chat.last|[Thaelis]: lfg Deadmines
+Quest Log/Tracked Quest Title|quest.title|The Den
+Quest Log/Tracked Objective|quest.objective|Gnarlpine Ursa slain: 4/8
+Quest Log/Quest Count|quest.count|12/25
+Map/Zone|map.zone|Teldrassil
+Map/Subzone|map.subzone|Dolanaar
+Map/Coordinates|map.coords|55.6, 59.8
+Minimap/Zone Text|minimap.zone|Dolanaar
+Minimap/Clock|clock.time|21:37
+Damage Meter/My DPS|meter.dps|1234.5
+Damage Meter/Top Player|meter.top|Aileena 1234.5
+Threat Meter/My Threat %|threat.percent|87%
+Threat Meter/Tank Name|threat.tank|Brakka
+System/FPS|system.fps|60 fps
+System/Latency|system.latency|45 ms
+System/Time|clock.time|21:37
+System/Date|clock.date|11 Dec
+Bags/Free Slots|bags.free|14/80

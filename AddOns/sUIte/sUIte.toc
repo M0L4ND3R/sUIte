@@ -1,10 +1,14 @@
 ## Interface: 16001
 ## Title: sUIte
-## Notes: Runs UI layouts made in sUIte Designer. Put an exported layout folder next to this one.
-## Version: 0.1.0
+## Notes: Runs UI designs made in sUIte Designer. Export from the designer into this addon (Designs folder), then type /suite designs.
+## Version: 0.2.0
 ## SavedVariables: sUIteDB
 
 Core.lua
 Bindings.lua
 Render.lua
+Sandbox.lua
+Settings.lua
+Designs.lua
 Picker.lua
+Designs\Designs.xml

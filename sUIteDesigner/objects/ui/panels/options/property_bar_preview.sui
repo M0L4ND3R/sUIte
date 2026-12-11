@@ -1,0 +1,12 @@
+kind=slider
+area=right.properties
+label=Preview fill
+id=bar_preview
+prop=bar.preview
+min=0
+max=100
+step=1
+scale=0.01
+unit= %
+scope=action
+order=12

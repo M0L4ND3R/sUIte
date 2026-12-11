@@ -1,0 +1,10 @@
+kind=dropdown
+area=right.properties
+label=Settings for
+id=parent_settings_sections
+prop=settings.sections
+catalog=settings_sections
+mode=toggle
+scope=parent
+when=type=Settings Window
+order=22

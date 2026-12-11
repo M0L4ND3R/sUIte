@@ -5,5 +5,5 @@ id=property_shape_copy_same
 action=shape.copy-to
 action.arg1=same
 group=
-order=30
+order=60
 scope=visual,action

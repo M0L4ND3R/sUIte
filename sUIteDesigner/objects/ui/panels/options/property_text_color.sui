@@ -1,0 +1,9 @@
+kind=color
+area=right.properties
+label=Text colour
+id=text_color
+prop=text.color
+default=#FFFFFF
+scope=visual
+when=role=text
+order=17

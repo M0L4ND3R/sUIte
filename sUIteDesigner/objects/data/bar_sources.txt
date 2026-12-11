@@ -1,0 +1,92 @@
+# Written by presets/tools/make_sources.py. Line: Menu/Path/Label|id|sample. Edit the script, not this file.
+UF/Player/Player Health|uf.player.health|0.9
+UF/Player/Player Resource|uf.player.power|0.7
+UF/Player/Player Cast Bar|uf.player.cast|0.55
+UF/Player/Player Threat|uf.player.threat|0.8
+UF/Player/Player XP|uf.player.xp|0.274
+UF/Player/Player Rested XP|uf.player.xp.rested|0.424
+UF/Player/Player Reputation|uf.player.reputation|0.6
+UF/Target/Target Health|uf.target.health|0.9
+UF/Target/Target Resource|uf.target.power|0.7
+UF/Target/Target Cast Bar|uf.target.cast|0.55
+UF/Target/Target Threat|uf.target.threat|0.8
+UF/Target of Target/Target of Target Health|uf.targettarget.health|0.9
+UF/Target of Target/Target of Target Resource|uf.targettarget.power|0.7
+UF/Target of Target/Target of Target Cast Bar|uf.targettarget.cast|0.55
+UF/Target of Target/Target of Target Threat|uf.targettarget.threat|0.8
+UF/Focus/Focus Health|uf.focus.health|0.9
+UF/Focus/Focus Resource|uf.focus.power|0.7
+UF/Focus/Focus Cast Bar|uf.focus.cast|0.55
+UF/Focus/Focus Threat|uf.focus.threat|0.8
+UF/Focus Target/Focus Target Health|uf.focustarget.health|0.9
+UF/Focus Target/Focus Target Resource|uf.focustarget.power|0.7
+UF/Focus Target/Focus Target Cast Bar|uf.focustarget.cast|0.55
+UF/Focus Target/Focus Target Threat|uf.focustarget.threat|0.8
+UF/Pet/Pet Health|uf.pet.health|0.9
+UF/Pet/Pet Resource|uf.pet.power|0.7
+UF/Pet/Pet Cast Bar|uf.pet.cast|0.55
+UF/Pet/Pet Threat|uf.pet.threat|0.8
+UF/Party/Party Member 1/Party Member 1 Health|uf.party1.health|0.9
+UF/Party/Party Member 1/Party Member 1 Resource|uf.party1.power|0.7
+UF/Party/Party Member 1/Party Member 1 Cast Bar|uf.party1.cast|0.55
+UF/Party/Party Member 1/Party Member 1 Threat|uf.party1.threat|0.8
+UF/Party/Party Member 2/Party Member 2 Health|uf.party2.health|0.9
+UF/Party/Party Member 2/Party Member 2 Resource|uf.party2.power|0.7
+UF/Party/Party Member 2/Party Member 2 Cast Bar|uf.party2.cast|0.55
+UF/Party/Party Member 2/Party Member 2 Threat|uf.party2.threat|0.8
+UF/Party/Party Member 3/Party Member 3 Health|uf.party3.health|0.9
+UF/Party/Party Member 3/Party Member 3 Resource|uf.party3.power|0.7
+UF/Party/Party Member 3/Party Member 3 Cast Bar|uf.party3.cast|0.55
+UF/Party/Party Member 3/Party Member 3 Threat|uf.party3.threat|0.8
+UF/Party/Party Member 4/Party Member 4 Health|uf.party4.health|0.9
+UF/Party/Party Member 4/Party Member 4 Resource|uf.party4.power|0.7
+UF/Party/Party Member 4/Party Member 4 Cast Bar|uf.party4.cast|0.55
+UF/Party/Party Member 4/Party Member 4 Threat|uf.party4.threat|0.8
+UF/Raid/Raid Member (each)/Raid Member (each) Health|uf.raid.health|0.9
+UF/Raid/Raid Member (each)/Raid Member (each) Resource|uf.raid.power|0.7
+UF/Raid/Raid Member (each)/Raid Member (each) Cast Bar|uf.raid.cast|0.55
+UF/Raid/Raid Member (each)/Raid Member (each) Threat|uf.raid.threat|0.8
+UF/Boss/Boss 1/Boss 1 Health|uf.boss1.health|0.9
+UF/Boss/Boss 1/Boss 1 Resource|uf.boss1.power|0.7
+UF/Boss/Boss 1/Boss 1 Cast Bar|uf.boss1.cast|0.55
+UF/Boss/Boss 1/Boss 1 Threat|uf.boss1.threat|0.8
+UF/Boss/Boss 2/Boss 2 Health|uf.boss2.health|0.9
+UF/Boss/Boss 2/Boss 2 Resource|uf.boss2.power|0.7
+UF/Boss/Boss 2/Boss 2 Cast Bar|uf.boss2.cast|0.55
+UF/Boss/Boss 2/Boss 2 Threat|uf.boss2.threat|0.8
+UF/Boss/Boss 3/Boss 3 Health|uf.boss3.health|0.9
+UF/Boss/Boss 3/Boss 3 Resource|uf.boss3.power|0.7
+UF/Boss/Boss 3/Boss 3 Cast Bar|uf.boss3.cast|0.55
+UF/Boss/Boss 3/Boss 3 Threat|uf.boss3.threat|0.8
+UF/Boss/Boss 4/Boss 4 Health|uf.boss4.health|0.9
+UF/Boss/Boss 4/Boss 4 Resource|uf.boss4.power|0.7
+UF/Boss/Boss 4/Boss 4 Cast Bar|uf.boss4.cast|0.55
+UF/Boss/Boss 4/Boss 4 Threat|uf.boss4.threat|0.8
+UF/Boss/Boss 5/Boss 5 Health|uf.boss5.health|0.9
+UF/Boss/Boss 5/Boss 5 Resource|uf.boss5.power|0.7
+UF/Boss/Boss 5/Boss 5 Cast Bar|uf.boss5.cast|0.55
+UF/Boss/Boss 5/Boss 5 Threat|uf.boss5.threat|0.8
+UF/Arena/Arena Enemy 1/Arena Enemy 1 Health|uf.arena1.health|0.9
+UF/Arena/Arena Enemy 1/Arena Enemy 1 Resource|uf.arena1.power|0.7
+UF/Arena/Arena Enemy 1/Arena Enemy 1 Cast Bar|uf.arena1.cast|0.55
+UF/Arena/Arena Enemy 1/Arena Enemy 1 Threat|uf.arena1.threat|0.8
+UF/Arena/Arena Enemy 2/Arena Enemy 2 Health|uf.arena2.health|0.9
+UF/Arena/Arena Enemy 2/Arena Enemy 2 Resource|uf.arena2.power|0.7
+UF/Arena/Arena Enemy 2/Arena Enemy 2 Cast Bar|uf.arena2.cast|0.55
+UF/Arena/Arena Enemy 2/Arena Enemy 2 Threat|uf.arena2.threat|0.8
+UF/Arena/Arena Enemy 3/Arena Enemy 3 Health|uf.arena3.health|0.9
+UF/Arena/Arena Enemy 3/Arena Enemy 3 Resource|uf.arena3.power|0.7
+UF/Arena/Arena Enemy 3/Arena Enemy 3 Cast Bar|uf.arena3.cast|0.55
+UF/Arena/Arena Enemy 3/Arena Enemy 3 Threat|uf.arena3.threat|0.8
+UF/Arena/Arena Enemy 4/Arena Enemy 4 Health|uf.arena4.health|0.9
+UF/Arena/Arena Enemy 4/Arena Enemy 4 Resource|uf.arena4.power|0.7
+UF/Arena/Arena Enemy 4/Arena Enemy 4 Cast Bar|uf.arena4.cast|0.55
+UF/Arena/Arena Enemy 4/Arena Enemy 4 Threat|uf.arena4.threat|0.8
+UF/Arena/Arena Enemy 5/Arena Enemy 5 Health|uf.arena5.health|0.9
+UF/Arena/Arena Enemy 5/Arena Enemy 5 Resource|uf.arena5.power|0.7
+UF/Arena/Arena Enemy 5/Arena Enemy 5 Cast Bar|uf.arena5.cast|0.55
+UF/Arena/Arena Enemy 5/Arena Enemy 5 Threat|uf.arena5.threat|0.8
+Damage Meter/Row Value|meter.row|0.75
+Threat Meter/My Threat|threat.percent|0.87
+Mirror/Breath|mirror.breath|0.5
+Mirror/Fatigue|mirror.fatigue|0.5

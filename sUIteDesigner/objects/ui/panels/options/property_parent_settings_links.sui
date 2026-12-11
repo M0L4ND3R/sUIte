@@ -1,0 +1,10 @@
+kind=dropdown
+area=right.properties
+label=Controls parents
+id=parent_settings_links
+prop=settings.links
+catalog=parents
+mode=toggle
+scope=parent
+when=type=Settings Window
+order=21

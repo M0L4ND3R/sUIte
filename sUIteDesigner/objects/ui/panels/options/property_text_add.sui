@@ -1,0 +1,10 @@
+kind=dropdown
+area=right.properties
+label=+ Add value to the text
+id=text_add
+prop=text.source
+catalog=text_sources
+mode=append
+scope=visual
+when=role=text
+order=12
