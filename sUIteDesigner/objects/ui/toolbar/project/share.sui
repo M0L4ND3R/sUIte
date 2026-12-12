@@ -3,4 +3,6 @@ area=toolbar.project
 label=Share
 id=toolbar_share
 order=6
-w=68
+w=40
+icon=share
+tip=This will make you fill out some fields, and once done, you share it. Other users of sUIte Designer can then go to their "Presets", download your project file and use it in their own project or just use it straight up.

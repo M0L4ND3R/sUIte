@@ -3,4 +3,6 @@ area=toolbar.utilities
 label=Help
 id=toolbar_help
 order=0
-w=62
+w=40
+icon=help
+tip=This will show or hide these bubbles.

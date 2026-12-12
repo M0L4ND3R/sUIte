@@ -3,4 +3,6 @@ area=toolbar.project
 label=Presets
 id=toolbar_presets
 order=5
-w=76
+w=40
+icon=presets
+tip=This allows you to browse user-submitted projects that you can either just export into WoW or edit to your heart's content and make it yours.

@@ -116,3 +116,21 @@ Folders can nest up to three levels: `presets/elements/<Category>/<Sub-category>
 
 - `sUIteDesigner.exe <design.suiDoc>` opens that design.
 - `sUIteDesigner.exe --thumbnail <design.suiDoc> <picture.png> [width height]` writes a preview picture of the design and exits. Exit code 0 means it worked. The `presets/tools` scripts use this to check Element files.
+- `sUIteDesigner.exe --icons <picture.png>` draws every toolbar icon large and at button size, plus one help bubble, and exits. Use it to check icon files.
+
+## Toolbar icons and help bubbles
+
+- Toolbar buttons show icons instead of text. The icons are SVG files in `objects/ui/icons/<name>.svg` (viewBox `0 0 32 32`). The designer draws them with Direct2D, so they stay sharp at any size.
+- `presets/tools/make_icons.py` writes the shipped icons. The designs follow the pixel sheet `Vector_Icon_Sheet.svg`.
+- The designer reads only part of SVG:
+  - elements: `path` (M L H V C S Q T Z), `circle`, `ellipse`, `rect` (rx), `line`, `polyline`, `polygon`;
+  - attributes: fill, stroke, stroke-width, stroke-linecap, stroke-linejoin, stroke-dasharray, opacity, fill-rule.
+  - It skips groups, transforms and arcs.
+- The keys a toolbar `.sui` file can have:
+  - `icon=` names the SVG file;
+  - `tip=` is the text in the help bubble;
+  - `name=` is the bubble title, if it should differ from `label`.
+
+  A button whose icon file is missing shows its label instead.
+- The bubble appears when the pointer rests on a button for about half a second. It appears straight away when you move from one button to the next.
+- **Help** turns the bubbles on and off. The choice is kept in `objects/cache/ui_state.txt`, which is not in git.

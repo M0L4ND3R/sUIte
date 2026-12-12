@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+<line x1="2.16" y1="11.74" x2="7.2" y2="11.74" stroke="#FFFFFF" stroke-width="1.08" stroke-linecap="round"/>
+<line x1="2.16" y1="13.9" x2="7.2" y2="13.9" stroke="#FFFFFF" stroke-width="1.08" stroke-linecap="round"/>
+<polygon points="9.36,10.66 21.96,10.66 19.08,15.7 6.48,15.7" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.1" stroke-linejoin="round"/>
+<polygon points="4.68,17.86 17.28,17.86 14.4,22.9 1.8,22.9" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.1" stroke-linejoin="round"/>
+<line x1="16.56" y1="19.66" x2="21.6" y2="19.66" stroke="#FFFFFF" stroke-width="1.08" stroke-linecap="round"/>
+<line x1="15.48" y1="21.82" x2="20.52" y2="21.82" stroke="#FFFFFF" stroke-width="1.08" stroke-linecap="round"/>
+<polygon points="4.68,25.06 21.96,25.06 19.08,29.74 1.8,29.74" fill="#4A4F55" stroke="#4A4F55" stroke-width="1.1" stroke-linejoin="round"/>
+<polygon points="4.68,25.06 13.32,25.06 10.44,29.74 1.8,29.74" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.1" stroke-linejoin="round"/>
+<path d="M14,14 Q21.61,12.09 25.65,5.36" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<polygon points="29.5,2.5 27.66,8.21 23.5,2.61" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.2" stroke-linejoin="round"/>
+</svg>

@@ -12,3 +12,5 @@ Thumbs.db
 desktop.ini
 __pycache__/
 *.pyc
+sUIteDesigner/objects/cache/
+sUIteDesigner/share/
