@@ -3,6 +3,7 @@
 Two kinds of ready-made designs live here:
 - **`elements/`**: the parts in the **Element** menu (see *The Element menu* below).
 - **`frames/`**: templates that fill an empty frame when you press a frame type (see *Templates* below).
+- **`store/`**: complete, ready-to-export UIs (*Blade UI*, *Arc UI*, *Skewed UI*, *Circled UI*), opened from **Presets**. Each is `design.suiDoc` + `thumbnail.png` + `info.txt`, written by `tools/make_full_uis.py`.
 
 ## The Element menu
 
@@ -10,7 +11,7 @@ Press **Element** in the toolbar. Each folder in `presets/elements/` is a group 
 
 | Category | Entries | Where it goes |
 |---|---|---|
-| Frames | Unit Frames: Player and Target (two styles each: *Blade* and *Arc*), Target of Target, Focus, Focus Target, Pet. Group Frames: Party (5 cells), Raid (5 x 5), Boss (4), Arena (3) | A new Parent |
+| Frames | Unit Frames: Player and Target (four styles each: *Blade*, *Arc*, *Skewed* and *Circled*, each with portrait, health with heal and shield, resource, a cast bar with lag bar and spark, spell icon, name, guild, level and every number; the player also has an XP bar), Target of Target, Focus, Focus Target, Pet. Group Frames: Party (5 cells), Raid (5 x 5), Boss (4), Arena (3) | A new Parent |
 | Bars | Per unit (Player, Target, Focus, Pet): Health, Resource, Cast, Threat, XP, Rested XP, Reputation in several shapes (Straight, Skewed, Chevron, Tapered, Blade, Arc, Ring, Half Ring) | The selected Parent |
 | Texts | Normal Text Field; unit texts (name, guild, level, health # / % / with heal and shield, resource, XP, cast, ...); quest and map texts; system texts (clock, FPS, ...) | The selected Parent |
 | Icons and Portraits | Portraits (circle, circle-square DR/DL/UL/UR, squircle, square), Elite, Rare and Boss icons | The selected Parent |

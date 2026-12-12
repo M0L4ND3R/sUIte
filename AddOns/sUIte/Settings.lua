@@ -2,13 +2,15 @@
 --
 -- A design may contain a "Settings Window" parent. Its pictures are drawn as
 -- usual; on top of them this file adds a close button and a list of rows:
---   * one row per linked parent (settings.links): show/hide and size
+--   * one row per linked parent (settings.links): show/hide and size. A linked parent
+--     drawn outside the page ("hidden until opened") gets an Open box instead: it
+--     opens centred on the screen and is closed again at the next login.
 --   * one row per section (settings.sections): show/hide and size of every frame
 --     in that section (Player Frame, Minimap, Action Bars...). Sections sUIte
 --     can't control yet say "coming soon".
 -- Without such a parent, /suite settings opens a plain window listing every
--- frame on screen. Changes are saved per character (sUIteDB) and can't be made
--- in combat.
+-- frame on screen (and the frames outside the page, to open them). Changes are
+-- saved per character (sUIteDB) and can't be made in combat.
 
 local S = sUIte
 local T = {}
@@ -63,6 +65,7 @@ local function Change(fn)
 end
 
 local function GetHidden(e)
+    if e.kind == "parent" and e.offscreen then return not S.IsOpened(e.key) end
     if e.kind == "parent" then return sUIteDB.parentHidden[e.key] == true end
     if e.kind == "section" then return sUIteDB.sectionHidden[e.key] == true end
     return false
@@ -76,6 +79,10 @@ local function GetScale(e)
 end
 
 local function SetHidden(e, hide)
+    if e.kind == "parent" and e.offscreen then
+        S.SetOpened(e.key, not hide)
+        return
+    end
     Change(function()
         local t = e.kind == "parent" and sUIteDB.parentHidden or sUIteDB.sectionHidden
         t[e.key] = hide or nil
@@ -185,7 +192,7 @@ local function BuildPanel(host, x, y, w, h, entries)
                     show:SetScript("OnClick", function(self) SetHidden(e, not self:GetChecked()) end)
                     local sl = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
                     sl:SetPoint("RIGHT", show, "LEFT", -2, 0)
-                    sl:SetText("Show")
+                    sl:SetText(e.offscreen and "Open" or "Show")
                     r.show = show
                 end
                 table.insert(panel.rows, r)
@@ -232,7 +239,7 @@ function T.Attach(f, layout, p)
             local other = byId[tostring(id)]
             if other and other ~= p then
                 entries[#entries + 1] = { kind = "parent", label = tostring(other.name or id),
-                    key = layout.key .. "/" .. tostring(other.id) }
+                    key = layout.key .. "/" .. tostring(other.id), offscreen = other.offscreen == true }
             end
         end
     end
@@ -349,7 +356,21 @@ local function ShowFallback()
         if not seen[f.sUIteKey] then
             seen[f.sUIteKey] = true
             entries[#entries + 1] = { kind = "parent", label = tostring(f.sUIteDef.name or f.sUIteDef.id)
-                .. "  |cff8b9aa6(" .. tostring(f.sUIteLayout and f.sUIteLayout.name or "") .. ")|r", key = f.sUIteKey }
+                .. "  |cff8b9aa6(" .. tostring(f.sUIteLayout and f.sUIteLayout.name or "") .. ")|r", key = f.sUIteKey,
+                offscreen = f.sUIteDef.offscreen == true }
+        end
+    end
+    -- frames outside the page (hidden until opened), so they can be opened from here
+    for _, layout in ipairs(S.layouts) do
+        if S.IsActive(layout) then
+            for _, f in ipairs(layout.frames or {}) do
+                local def = f.sUIteDef
+                if def.offscreen and not f.sUIteSettings and not def.sUIteSuppressed and not seen[f.sUIteKey] then
+                    seen[f.sUIteKey] = true
+                    entries[#entries + 1] = { kind = "parent", offscreen = true, label = tostring(def.name or def.id)
+                        .. "  |cff8b9aa6(" .. tostring(layout.name or "") .. ")|r", key = f.sUIteKey }
+                end
+            end
         end
     end
     -- hidden frames are not in S.parents; list them too so they can be shown again

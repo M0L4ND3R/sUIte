@@ -3,7 +3,9 @@
 // Everything about the design (frames, layers, what each layer is) now comes
 // from the designer's snapshot, so this window only asks two things and shows
 // what will be exported:
-//   - the folder WoW Forever is installed in (remembered; Browse... to change),
+//   - the folder WoW Forever is installed in (remembered; Browse... to change); the
+//     line under it says whether the sUIte addon is there and whether Export will
+//     install or update it (Install.cpp),
 //   - the design's name (the .svg file name; defaults to the document's name),
 // followed by a read-only list of frames and layers, and any warnings.
 
@@ -74,14 +76,9 @@ void UpdateFound(State& s) {
         SetWindowTextW(s.found, L"Choose the folder WoW Forever is installed in.");
         return;
     }
-    std::wstring addon, note;
-    if (FindSuiteAddon(folder, addon, note)) {
-        SetWindowTextW(s.found, (L"Found the sUIte addon: " + addon).c_str());
-        s.job->addonPath = addon;
-    } else {
-        SetWindowTextW(s.found, note.c_str());
-        s.job->addonPath.clear();
-    }
+    s.job->plan = PlanAddon(folder);
+    SetWindowTextW(s.found, PlanStatus(s.job->plan).c_str());
+    s.job->addonPath = s.job->plan.action == AddonPlan::Fail ? L"" : s.job->plan.addonPath;
 }
 
 void UpdateFile(State& s) {
@@ -179,17 +176,17 @@ void TryExport(State& s) {
     }
     std::wstring folder = Trim(TextOf(s.wow));
     HCURSOR old = SetCursor(LoadCursorW(nullptr, IDC_WAIT));
-    std::wstring addon, note;
-    bool found = !folder.empty() && FindSuiteAddon(folder, addon, note);
+    AddonPlan plan = PlanAddon(folder);
     SetCursor(old);
-    if (!found) {
-        if (folder.empty()) note = L"Choose the folder WoW Forever is installed in first.";
-        SetWindowTextW(s.found, note.c_str());
+    SetWindowTextW(s.found, PlanStatus(plan).c_str());
+    if (plan.action == AddonPlan::Fail) {
+        std::wstring note = folder.empty() ? L"Choose the folder WoW Forever is installed in first." : plan.note;
         MessageBoxW(s.hwnd, note.c_str(), L"Export", MB_OK | MB_ICONWARNING);
         return;
     }
     s.job->wowFolder = folder;
-    s.job->addonPath = addon;
+    s.job->plan = plan;
+    s.job->addonPath = plan.addonPath;
     s.job->designName = name;
     s.ok = true;
     s.done = true;

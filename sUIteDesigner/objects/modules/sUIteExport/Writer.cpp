@@ -3,13 +3,13 @@
 //   Interface\AddOns\sUIte\
 //       sUIte.toc                    gets the line "Designs\Designs.xml" if it is missing
 //       Designs\Designs.xml          one <Script file="<Name>\layout.lua"/> per design folder
-//       Designs\<Name>.svg           the whole design, 1920x1080 (also the design list's preview)
+//       Designs\<Name>.svg           the whole design on its page (1920x1080 unless the design says otherwise)
 //       Designs\<Name>\layout.lua    sUIte.RegisterDesign("<Name>", { format = 2, ... })
 //       Designs\<Name>\parts\*.svg   one picture per layer, bar slices, bar backgrounds
 //
 // The contract is AddOns/sUIte/EXPORT_FORMAT.md (format 2). Coordinates are
-// design pixels: (0,0) is the top-left of the 1920x1080 reference area and y
-// grows downwards, exactly like the designer canvas.
+// design pixels: (0,0) is the top-left of the page (design.width x design.height,
+// 1920x1080 by default) and y grows downwards, exactly like the designer canvas.
 
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -210,8 +210,9 @@ void MakeParts(Design& d, Files& files) {
                     l.lineSvg = base + L"_line.svg";
                     files.list.push_back({l.lineSvg, LayerSvg(l, 2, L"")});
                 }
-                if (l.slices.empty() && (l.heal || l.absorb)) {
-                    // incoming heals and shields of a bar that fills in one direction: the whole bar shape in one colour
+                if (l.slices.empty() && (l.heal || l.absorb || l.lag || l.rested)) {
+                    // heals, shields, rested XP and the lag zone of a bar that fills in one direction:
+                    // the whole bar shape in one colour
                     std::vector<Poly> polys;
                     std::vector<std::pair<const Shape*, const Poly*>> pieces;
                     for (const Shape* sh : l.shapes) {
@@ -226,20 +227,23 @@ void MakeParts(Design& d, Files& files) {
                         if (closed && poly.size() >= 3) pieces.push_back({sh, &polys[k++]});
                     }
                     if (!pieces.empty()) {
-                        if (l.heal) {
-                            l.healSvg = base + L"_heal.svg";
-                            files.list.push_back({l.healSvg, PolySvg(pieces, l.x0, l.y0, l.x1 - l.x0, l.y1 - l.y0, l.healColor)});
-                        }
-                        if (l.absorb) {
-                            l.absorbSvg = base + L"_absorb.svg";
-                            files.list.push_back({l.absorbSvg, PolySvg(pieces, l.x0, l.y0, l.x1 - l.x0, l.y1 - l.y0, l.absorbColor)});
-                        }
+                        auto overlay = [&](bool on, const wchar_t* suffix, const std::wstring& color, std::wstring& file) {
+                            if (!on) return;
+                            file = base + suffix;
+                            files.list.push_back({file, PolySvg(pieces, l.x0, l.y0, l.x1 - l.x0, l.y1 - l.y0, color)});
+                        };
+                        overlay(l.heal, L"_heal.svg", l.healColor, l.healSvg);
+                        overlay(l.absorb, L"_absorb.svg", l.absorbColor, l.absorbSvg);
+                        overlay(l.rested, L"_rested.svg", l.restedColor, l.restedSvg);
+                        overlay(l.lag, L"_lag.svg", l.lagColor, l.lagSvg);
                     }
                 }
                 if (!l.slices.empty()) {
                     l.slicePattern = base + L"_s%02d.svg";
                     if (l.heal) l.healPattern = base + L"_h%02d.svg";
                     if (l.absorb) l.absorbPattern = base + L"_a%02d.svg";
+                    if (l.rested) l.restedPattern = base + L"_r%02d.svg";
+                    if (l.lag) l.lagPattern = base + L"_l%02d.svg";
                     for (size_t i = 0; i < l.slices.size(); ++i) {
                         const Slice& s = l.slices[i];
                         std::vector<std::pair<const Shape*, const Poly*>> pieces;
@@ -250,11 +254,13 @@ void MakeParts(Design& d, Files& files) {
                         files.list.push_back({base + L"_s" + num + L".svg", PolySvg(pieces, s.x0, s.y0, sw, sh, L"")});
                         if (l.heal) files.list.push_back({base + L"_h" + num + L".svg", PolySvg(pieces, s.x0, s.y0, sw, sh, l.healColor)});
                         if (l.absorb) files.list.push_back({base + L"_a" + num + L".svg", PolySvg(pieces, s.x0, s.y0, sw, sh, l.absorbColor)});
+                        if (l.rested) files.list.push_back({base + L"_r" + num + L".svg", PolySvg(pieces, s.x0, s.y0, sw, sh, l.restedColor)});
+                        if (l.lag) files.list.push_back({base + L"_l" + num + L".svg", PolySvg(pieces, s.x0, s.y0, sw, sh, l.lagColor)});
                     }
                 }
                 continue;
             }
-            if (l.role == Role::Portrait || l.role == Role::Map) {
+            if (l.role == Role::Portrait || l.role == Role::Map || l.role == Role::CastIcon) {
                 l.svg = base + L".svg";
                 files.list.push_back({l.svg, LayerSvg(l, 1, L"")});
                 if (l.hasStroke) {
@@ -286,10 +292,15 @@ std::wstring LayerLua(const OutParent& p, const OutLayer& l) {
                  file(L"line", l.lineSvg);
             if (l.heal) s += L"," + ind + L"heal = { color = " + LuaString(l.healColor) + file(L"svg", l.healSvg) + L" }";
             if (l.absorb) s += L"," + ind + L"absorb = { color = " + LuaString(l.absorbColor) + file(L"svg", l.absorbSvg) + L" }";
+            if (l.rested) s += L"," + ind + L"rested = { color = " + LuaString(l.restedColor) + file(L"svg", l.restedSvg) + L" }";
+            if (l.lag) s += L"," + ind + L"lag = { color = " + LuaString(l.lagColor) + file(L"svg", l.lagSvg) + L" }";
+            if (l.spark) s += L", spark = true";
             if (!l.slices.empty()) {
                 s += L"," + ind + L"slices = { file = " + LuaString(l.slicePattern);
                 if (!l.healPattern.empty()) s += L", heal = " + LuaString(l.healPattern);
                 if (!l.absorbPattern.empty()) s += L", absorb = " + LuaString(l.absorbPattern);
+                if (!l.restedPattern.empty()) s += L", rested = " + LuaString(l.restedPattern);
+                if (!l.lagPattern.empty()) s += L", lag = " + LuaString(l.lagPattern);
                 s += L", length = " + I(static_cast<int>(std::lround(l.pathLength)));
                 for (const Slice& sl : l.slices) {
                     s += L"," + ind + L"    { x = " + I(sl.x0 - p.x0) + L", y = " + I(sl.y0 - p.y0) + L", w = " +
@@ -312,6 +323,10 @@ std::wstring LayerLua(const OutParent& p, const OutLayer& l) {
         case Role::Elite:
             s += L"kind = \"elite\", unit = " + LuaString(l.unit) + L"," + ind + box() + file(L"svg", l.svg);
             break;
+        case Role::CastIcon:
+            s += L"kind = \"casticon\", unit = " + LuaString(l.unit) + L", shape = " + LuaString(l.mapShape) + L"," +
+                 ind + box() + file(L"svg", l.svg) + file(L"line", l.lineSvg);
+            break;
         case Role::Map:
             s += L"kind = \"minimap\", shape = " + LuaString(l.mapShape) + L"," + ind + box() + file(L"svg", l.svg) +
                  file(L"line", l.lineSvg);
@@ -333,6 +348,7 @@ std::wstring LayerLua(const OutParent& p, const OutLayer& l) {
             s += L"kind = \"shape\"," + ind + box() + file(L"svg", l.svg);
             break;
     }
+    if (l.alpha < 1) s += L", alpha = " + Num3(std::max(0.0, l.alpha));
     return s + L" },\n";
 }
 
@@ -342,14 +358,14 @@ std::wstring LayoutLua(const Design& d, const std::wstring& stamp, long long uni
     s += L"-- Format: AddOns/sUIte/EXPORT_FORMAT.md (format 2). Loaded by Designs\\Designs.xml.\n\n";
     s += L"if not (sUIte and sUIte.RegisterDesign) then\n";
     s += L"    print(\"|cffffb000sUIte: the design \" .. " + LuaString(d.name) +
-         L" .. \" needs a newer sUIte addon. Copy AddOns\\\\sUIte from the sUIte project into Interface\\\\AddOns.|r\")\n";
+         L" .. \" needs a newer sUIte addon. Export it again from sUIte Designer, which updates the addon.|r\")\n";
     s += L"    return\nend\n\n";
     s += L"sUIte.RegisterDesign(" + LuaString(d.safe) + L", {\n";
     s += L"    format = 2,\n";
     s += L"    name = " + LuaString(d.name) + L",\n";
     s += L"    exported = " + LuaString(stamp) + L", exportedAt = " + std::to_wstring(unixTime) + L",\n";
     s += L"    overview = " + LuaString(L"Interface\\AddOns\\sUIte\\Designs\\" + d.safe + L".svg") + L",\n";
-    s += L"    design = { width = 1920, height = 1080 },\n";
+    s += L"    design = { width = " + I(d.pageW) + L", height = " + I(d.pageH) + L" },\n";
     s += L"    parents = {\n";
     for (const OutParent& p : d.parents) {
         s += L"        {\n";
@@ -373,6 +389,7 @@ std::wstring LayoutLua(const Design& d, const std::wstring& stamp, long long uni
         if (p.settingsWindow) {
             s += L"            settings = { links = " + List(p.links) + L", sections = " + List(p.sections) + L" },\n";
         }
+        if (p.offscreen) s += L"            offscreen = true,   -- outside the page: hidden until opened, then centred\n";
         s += L"            x = " + I(p.x0) + L", y = " + I(p.y0) + L", w = " + I(p.x1 - p.x0) + L", h = " + I(p.y1 - p.y0) + L",\n";
         s += L"            layers = {\n";
         for (const OutLayer& l : p.layers) s += LayerLua(p, l);

@@ -1,0 +1,6 @@
+kind=heading
+area=right.options
+label=Frames / Layers
+id=layers_heading
+order=8
+scope=options

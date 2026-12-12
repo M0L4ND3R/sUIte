@@ -1,9 +1,11 @@
 -- sUIte: turns a layout or design table into frames.
 --
--- Coordinates are design pixels on a 1920x1080 screen with (0,0) in the
--- top-left corner and y growing downwards, exactly like the designer's canvas.
--- Parent x/y are relative to the design screen; layer x/y are relative to their
--- parent. Bar slices (format 2) are relative to the parent too.
+-- Coordinates are design pixels on the design's page (design.width x design.height,
+-- 1920x1080 by default) with (0,0) in the top-left corner and y growing downwards,
+-- exactly like the designer's canvas. Parent x/y are relative to the page (its
+-- root frame, S.RootFor); layer x/y are relative to their parent. Bar slices
+-- (format 2) are relative to the parent too. A parent with offscreen = true lies
+-- outside the page: it is hidden until opened and then shown centred.
 
 local S = sUIte
 local R = {}
@@ -105,6 +107,7 @@ local function ClipBar(host, layout, file, x, y, w, h, dir, level, minValue)
     local o = ORIENT[tostring(dir or "RIGHT"):upper()] or ORIENT.RIGHT
     bar:SetOrientation(o[1])
     bar:SetReverseFill(o[2])
+    bar.sUIteRev = o[2]   -- the Lag Bar flips this for casts (Bindings.SetLag)
     -- The minimum sits just below 0, so an empty slice keeps a hair-thin fill texture
     -- (a StatusBar may hide the texture at its minimum and leave the clip frame stale).
     bar:SetMinMaxValues(minValue or 0, 1)
@@ -126,6 +129,27 @@ local function ClipBar(host, layout, file, x, y, w, h, dir, level, minValue)
     return bar, clip, art
 end
 
+-- The spark of a bar: a bright line at the fill edge (placed by Bindings.PlaceSpark).
+local function MakeSpark(lf, level)
+    local holder = CreateFrame("Frame", nil, lf)
+    holder:SetAllPoints(lf)
+    holder:SetFrameLevel(level)
+    local glow = holder:CreateTexture(nil, "OVERLAY")
+    glow:SetColorTexture(1, 0.86, 0.55, 0.45)
+    local core = holder:CreateTexture(nil, "OVERLAY")
+    core:SetColorTexture(1, 1, 1, 0.95)
+    if glow.SetBlendMode then
+        pcall(glow.SetBlendMode, glow, "ADD")
+        pcall(core.SetBlendMode, core, "ADD")
+    end
+    holder:Hide()
+    return { holder = holder, glow = glow, core = core }
+end
+
+-- Frame levels inside a bar layer (each layer may use 12):
+--   +1 shields, +2 rested XP, +3 incoming heals, +5 the fill, +7 the Lag Bar (and the
+--   secret-value fallback), +9 the outline, +10 the spark.
+
 -- "bar" (format 1, or format 2 without slices): one StatusBar filling in one direction.
 local function BuildSingleBar(lf, layout, l, w, h)
     local bg = l.bg and MakeVector(lf, layout, l.bg, "BACKGROUND")
@@ -142,11 +166,13 @@ local function BuildSingleBar(lf, layout, l, w, h)
         return { bar = ob, clip = oc }
     end
     local absorb = Overlay(l.absorb, base + 1)
+    local rested = Overlay(l.rested, base + 2)
     local heal = Overlay(l.heal, base + 3)
     local bar, clip, art = ClipBar(lf, layout, l.svg, 0, 0, w, h, l.direction, base + 5, 0)
     if not art then
         bar:GetStatusBarTexture():SetVertexColor(ParseColor(l.color, 0.2, 0.75, 0.35, 1))
     end
+    local lag = Overlay(l.lag, base + 7)
     if l.line then
         local holder = CreateFrame("Frame", nil, lf)
         holder:SetAllPoints(lf)
@@ -155,7 +181,9 @@ local function BuildSingleBar(lf, layout, l, w, h)
         if line then line:SetAllPoints(holder) end
     end
     return { kind = "bar", bar = bar, clip = clip, name = l.name or l.id, smooth = l.smooth ~= false, frame = lf,
-        healS = heal, absorbS = absorb }
+        healS = heal, absorbS = absorb, restedS = rested, lagS = lag,
+        spark = l.spark and MakeSpark(lf, base + 10) or nil,
+        sparkBox = { x = 0, y = 0, w = w, h = h, dir = l.direction or "RIGHT" } }
 end
 
 -- "bar" with slices (format 2): fills along the bar's Pathing line.
@@ -173,17 +201,21 @@ local function BuildSlicedBar(lf, layout, l, w, h)
         for i, s in ipairs(sl) do
             local ok, file = pcall(string.format, pattern, i)
             if ok then
-                local bar = ClipBar(lf, layout, file, (s.x or 0) - lx, (s.y or 0) - ly, s.w or 1, s.h or 1, s.dir,
-                    level, -0.001)
-                set[#set + 1] = { bar = bar, f0 = tonumber(s.f0) or 0, f1 = tonumber(s.f1) or 1 }
+                local sx, sy = (s.x or 0) - lx, (s.y or 0) - ly
+                local bar = ClipBar(lf, layout, file, sx, sy, s.w or 1, s.h or 1, s.dir, level, -0.001)
+                set[#set + 1] = { bar = bar, f0 = tonumber(s.f0) or 0, f1 = tonumber(s.f1) or 1,
+                    x = sx, y = sy, w = s.w or 1, h = s.h or 1, dir = s.dir }
             end
         end
         return set
     end
     local widget = { kind = "bar", name = l.name or l.id, frame = lf }
     widget.absorb = l.absorb and Set(sl.absorb, base + 1) or nil
+    widget.rested = l.rested and Set(sl.rested, base + 2) or nil
     widget.heal = l.heal and Set(sl.heal, base + 3) or nil
     widget.fill = Set(sl.file, base + 5) or {}
+    widget.lag = l.lag and Set(sl.lag, base + 7) or nil
+    widget.spark = l.spark and MakeSpark(lf, base + 10) or nil
     -- used when values are secret and the client has no curves
     local fb = ClipBar(lf, layout, l.svg, 0, 0, w, h, l.direction, base + 7, 0)
     fb:Hide()
@@ -275,6 +307,48 @@ local function BuildElite(lf, layout, l, unit, preview)
             art:SetShown(not S.Bindings.IsSecret(c) and ELITE[c or ""] == true)
         end,
         events = { UNIT_CLASSIFICATION_CHANGED = true } })
+end
+
+-- "casticon": the icon of the spell the unit is casting, clipped to the region.
+-- The whole layer is hidden while the unit isn't casting.
+local function BuildCastIcon(lf, layout, l, unit, preview)
+    local back = MakeVector(lf, layout, l.svg, "BACKGROUND")
+    if back then back:SetAllPoints(lf) end
+    local tex = lf:CreateTexture(nil, "ARTWORK")
+    tex:SetAllPoints(lf)
+    if tex.SetTexCoord then tex:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+    if l.shape == "circle" and lf.CreateMaskTexture and tex.AddMaskTexture then
+        pcall(function()
+            local mask = lf:CreateMaskTexture()
+            mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+            mask:SetAllPoints(tex)
+            tex:AddMaskTexture(mask)
+        end)
+    end
+    if l.line then
+        local holder = CreateFrame("Frame", nil, lf)
+        holder:SetAllPoints(lf)
+        holder:SetFrameLevel(lf:GetFrameLevel() + 2)
+        local line = MakeVector(holder, layout, l.line, "OVERLAY")
+        if line then line:SetAllPoints(holder) end
+    end
+    if preview then
+        tex:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark")
+        return
+    end
+    lf:Hide()
+    S.Bindings.Register({ name = l.name, unit = unit, units = { [unit] = true }, frame = lf,
+        events = S.Bindings.CAST_EVENTS,
+        clear = function() lf:Hide() end,
+        update = function(w)
+            local name, _, _, _, icon = S.Bindings.CastInfo(w.unit)
+            if type(name) ~= "nil" or S.unlocked then
+                tex:SetTexture(icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+                lf:Show()
+            else
+                lf:Hide()
+            end
+        end })
 end
 
 -- "minimap": moves the game's Minimap into the layer's box.
@@ -490,7 +564,8 @@ local function BuildAura(lf, layout, l, unit, preview)
 end
 
 ---------------------------------------------------------------------------
--- One layer. ctx: { preview = bool, remap = function(text) -> text for group cells }
+-- One layer. ctx: { preview = bool, remap = function(text) -> text for group cells,
+--                   castParent = the parent frame, when the whole parent is a cast bar }
 ---------------------------------------------------------------------------
 function R.Layer(layout, parentFrame, p, l, level, unit, ctx)
     ctx = ctx or {}
@@ -514,18 +589,28 @@ function R.Layer(layout, parentFrame, p, l, level, unit, ctx)
                 S.Bindings.SetSlices(widget.fill, f)
                 S.Bindings.SetSlices(widget.heal, math.min(1, f + 0.05))
                 S.Bindings.SetSlices(widget.absorb, math.min(1, f + 0.1))
+                S.Bindings.SetSlices(widget.rested, math.min(1, f + 0.15))
             else
                 S.Bindings.SetSingle({ bar = widget.bar, clip = widget.clip }, f, 1)
                 if widget.healS then S.Bindings.SetSingle(widget.healS, math.min(1, f + 0.05), 1) end
                 if widget.absorbS then S.Bindings.SetSingle(widget.absorbS, math.min(1, f + 0.1), 1) end
+                if widget.restedS then S.Bindings.SetSingle(widget.restedS, math.min(1, f + 0.15), 1) end
             end
+            S.Bindings.SetLag({ lag = widget.lag, singleLag = widget.lagS }, 0.12, false)
+            S.Bindings.PlaceSpark(widget, f)
         elseif l.source then
+            local source = remap(l.source)
+            -- A cast bar hides while its unit isn't casting: the whole parent if it is only a cast bar.
+            local castFrame = source:match("%.cast$") and (ctx.castParent or lf) or nil
             if widget.fill then
-                S.Bindings.AttachBar(widget, remap(l.source))
+                widget.castFrame = castFrame
+                S.Bindings.AttachBar(widget, source)
             else
                 S.Bindings.AttachBar({ name = widget.name, frame = lf,
                     single = { bar = widget.bar, clip = widget.clip, smooth = widget.smooth },
-                    singleHeal = widget.healS, singleAbsorb = widget.absorbS }, remap(l.source))
+                    singleHeal = widget.healS, singleAbsorb = widget.absorbS, singleRested = widget.restedS,
+                    singleLag = widget.lagS, spark = widget.spark, sparkBox = widget.sparkBox,
+                    castFrame = castFrame }, source)
             end
         elseif l.bind then
             S.Bindings.Attach(widget, l.bind, unit)
@@ -544,6 +629,8 @@ function R.Layer(layout, parentFrame, p, l, level, unit, ctx)
         BuildPortrait(lf, layout, l, remap(l.unit or unit or "player"), preview)
     elseif kind == "elite" then
         BuildElite(lf, layout, l, remap(l.unit or unit or "target"), preview)
+    elseif kind == "casticon" then
+        BuildCastIcon(lf, layout, l, remap(l.unit or unit or "player"), preview)
     elseif kind == "minimap" or kind == "map" then
         BuildMinimap(lf, layout, l, preview)
     elseif kind == "actionbar" then
@@ -565,16 +652,28 @@ end
 ---------------------------------------------------------------------------
 -- Parents
 ---------------------------------------------------------------------------
-function R.Position(f)
+-- Where a parent sits on its page before the player moves it: its designed place,
+-- or, for a parent outside the page (offscreen), the middle of the page.
+function R.HomeXY(f, s)
     local p = f.sUIteDef
+    if p.offscreen then
+        local root = f.sUIteRoot or S.root
+        local pw, ph = root.sUIteW or S.DESIGN_W, root.sUIteH or S.DESIGN_H
+        return math.floor((pw - (p.w or 100) * s) / 2 + 0.5), math.floor((ph - (p.h or 100) * s) / 2 + 0.5)
+    end
+    return p.x or 0, p.y or 0
+end
+
+function R.Position(f)
     local off = sUIteDB.offsets[f.sUIteKey]
     local s = S.FrameScale(f)
+    local hx, hy = R.HomeXY(f, s)
     -- group cells keep their spacing when the frame is scaled
-    local x = (p.x or 0) + (f.sUIteCellX or 0) * s + (off and off[1] or 0)
-    local y = (p.y or 0) + (f.sUIteCellY or 0) * s + (off and off[2] or 0)
+    local x = hx + (f.sUIteCellX or 0) * s + (off and off[1] or 0)
+    local y = hy + (f.sUIteCellY or 0) * s + (off and off[2] or 0)
     f:SetScale(s)
     f:ClearAllPoints()
-    f:SetPoint("TOPLEFT", S.root, "TOPLEFT", x / s, -y / s)
+    f:SetPoint("TOPLEFT", f.sUIteRoot or S.root, "TOPLEFT", x / s, -y / s)
 end
 
 -- Blizzard frames a layout replaces are moved into a hidden frame. They keep
@@ -698,12 +797,48 @@ local function SectionsFor(p)
     return list
 end
 
+-- A parent that is only a cast bar (cast bars, pictures, texts, cast icons) is hidden
+-- as a whole while its unit isn't casting, so it is a plain frame, not a unit button.
+local function IsCastParent(p)
+    if p.settings then return false end
+    local cast = false
+    for _, l in ipairs(type(p.layers) == "table" and p.layers or {}) do
+        local k = tostring(l.kind or "shape"):lower()
+        if k == "bar" then
+            if type(l.source) == "string" and l.source:match("%.cast$") then cast = true else return false end
+        elseif k ~= "shape" and k ~= "text" and k ~= "casticon" then
+            return false
+        end
+    end
+    return cast
+end
+R.IsCastParent = IsCastParent
+
+-- A parent outside the page may have a layer named "close": a button over it closes the parent.
+local function AddCloseButton(f, p)
+    for _, l in ipairs(type(p.layers) == "table" and p.layers or {}) do
+        if tostring(l.name or l.id or ""):lower():find("close", 1, true) then
+            local close = CreateFrame("Button", nil, f)
+            close:SetPoint("TOPLEFT", f, "TOPLEFT", l.x or 0, -(l.y or 0))
+            close:SetSize(l.w or 24, l.h or 24)
+            close:SetFrameLevel(f.sUIteTopLevel or (f:GetFrameLevel() + 40))
+            local hl = close:CreateTexture(nil, "HIGHLIGHT")
+            hl:SetAllPoints()
+            hl:SetColorTexture(1, 1, 1, 0.15)
+            close:SetScript("OnClick", function() S.SetOpened(f.sUIteKey, false) end)
+            return
+        end
+    end
+end
+
 local function BuildOne(layout, p, index, unit, cell, cellX, cellY, remap)
     local key = layout.key .. "/" .. tostring(p.id or p.name or index)
+    local root = S.RootFor(layout)
+    local castParent = IsCastParent(p)
     -- Unit frames are clickable: left-click targets the unit, right-click opens its menu.
     local f
-    if unit and p.click ~= false then
-        local ok, btn = pcall(CreateFrame, "Button", nil, S.root, "SecureUnitButtonTemplate")
+    if unit and p.click ~= false and not castParent then
+        local ok, btn = pcall(CreateFrame, "Button", nil, root, "SecureUnitButtonTemplate")
         if ok and btn then
             f = btn
             f:SetAttribute("type1", "target")
@@ -711,8 +846,9 @@ local function BuildOne(layout, p, index, unit, cell, cellX, cellY, remap)
             f:RegisterForClicks("AnyUp")
         end
     end
-    f = f or CreateFrame("Frame", nil, S.root)
-    f.sUIteDef, f.sUIteKey, f.sUIteLayout = p, key, layout
+    f = f or CreateFrame("Frame", nil, root)
+    f.sUIteDef, f.sUIteKey, f.sUIteLayout, f.sUIteRoot = p, key, layout, root
+    f.sUIteCastParent = castParent
     f.sUIteCell, f.sUIteCellX, f.sUIteCellY = cell, cellX, cellY
     f.sUIteSections = SectionsFor(p)
     f.sUIteLayerFrames = {}
@@ -728,7 +864,8 @@ local function BuildOne(layout, p, index, unit, cell, cellX, cellY, remap)
     -- Each layer may use up to 10 frame levels (bar slices, heal, shields, outline),
     -- so space them 12 apart: a later layer always draws above an earlier one.
     for i, l in ipairs(layers) do
-        local ok, lfOrErr = pcall(R.Layer, layout, f, p, l, base + i * 12, unit, { remap = remap })
+        local ok, lfOrErr = pcall(R.Layer, layout, f, p, l, base + i * 12, unit,
+            { remap = remap, castParent = castParent and f or nil })
         if ok then
             f.sUIteLayerFrames[#f.sUIteLayerFrames + 1] = lfOrErr
             if l.kind == "actionbar" then f.sUIteHasActionBar = true end
@@ -740,9 +877,17 @@ local function BuildOne(layout, p, index, unit, cell, cellX, cellY, remap)
     end
     f.sUIteTopLevel = base + #layers * 12 + 12
 
+    if p.offscreen and not p.settings then
+        pcall(AddCloseButton, f, p)
+        f:EnableMouse(true)
+        f:RegisterForDrag("LeftButton")
+        f:SetScript("OnDragStart", function() if not InCombatLockdown() then f:StartMoving() end end)
+        f:SetScript("OnDragStop", function() f:StopMovingOrSizing() end)
+    end
     if unit then
         f:SetAttribute("unit", unit)
-        if unit ~= "player" and RegisterUnitWatch then
+        -- (a cast bar parent shows itself while its unit casts, so it isn't watched)
+        if unit ~= "player" and RegisterUnitWatch and not castParent then
             RegisterUnitWatch(f)
             f.sUIteWatched = true
         end
@@ -834,13 +979,14 @@ end
 -- Moving frames: /suite unlock and /suite lock
 ---------------------------------------------------------------------------
 local function SaveOffset(f)
-    local root, p = S.root, f.sUIteDef
+    local root = f.sUIteRoot or S.root
     local s = f:GetEffectiveScale() / root:GetEffectiveScale()
     local left, top, rl, rt = f:GetLeft(), f:GetTop(), root:GetLeft(), root:GetTop()
+    local hx, hy = R.HomeXY(f, S.FrameScale(f))
     if left and top and rl and rt then
         sUIteDB.offsets[f.sUIteKey] = {
-            math.floor(left * s - rl - (p.x or 0) - (f.sUIteCellX or 0) * s + 0.5),
-            math.floor(rt - top * s - (p.y or 0) - (f.sUIteCellY or 0) * s + 0.5),
+            math.floor(left * s - rl - hx - (f.sUIteCellX or 0) * s + 0.5),
+            math.floor(rt - top * s - hy - (f.sUIteCellY or 0) * s + 0.5),
         }
     end
     pcall(f.SetUserPlaced, f, false)
@@ -883,6 +1029,8 @@ function R.SetUnlocked(on, quiet)
         S.Print("There is nothing to move yet.")
         return
     end
+    -- set first: cast bars stay visible while unlocked (Bindings.ShowCast)
+    S.unlocked = on
     for _, f in ipairs(S.parents) do
         if on then
             -- Show frames for missing units (no target etc.) so they can be moved too.
@@ -894,7 +1042,7 @@ function R.SetUnlocked(on, quiet)
             if f.sUIteWatched and RegisterUnitWatch then RegisterUnitWatch(f) end
         end
     end
-    S.unlocked = on
+    if not on then pcall(S.Bindings.RefreshAll) end   -- idle cast bars hide again
     if quiet then return end
     S.Print(on and "Frames unlocked. Drag them with the left mouse button, then type /suite lock."
                 or "Frames locked.")

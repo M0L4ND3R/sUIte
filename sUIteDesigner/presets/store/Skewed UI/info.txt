@@ -1,0 +1,6 @@
+name=Skewed UI
+format=6
+date=2026-12-12
+author=sUIte
+description=A modern take on the classic frame: everything leans on one slant, with slanted portraits, layered plates, gold fins and level tags, parallelogram bars, cast row with lag bar and spark, and an XP strip.
+parents=Player Frame (Player Frame); Target Frame (Target Frame); Target of Target (Target of Target Frame); Focus Frame (Focus Frame); Pet Frame (Pet Frame); Party Frames (Party Frames); Action Bars (Action Bars); Mini Map (Mini Map); Chat (Chat Widget); Quest Tracker (Quest Tracker); Buffs (Buff Bar); Debuffs (Debuff Bar); World Map (Map); Settings Window (Settings Window)

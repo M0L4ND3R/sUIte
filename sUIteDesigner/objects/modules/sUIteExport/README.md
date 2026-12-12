@@ -2,28 +2,53 @@
 
 Exports your design into the WoW Forever **sUIte** addon. In the game, you choose designs with `/suite designs`.
 
-**Status:** version 2.0.0, compiled to **`sUIteExport.suiplugin.dll`** in this folder. Restart the designer to load a new build. It was tested on 2026-12-11 with a stand-in host (silent mode, a v6 snapshot and a fake WoW folder). It has not yet been run inside the real designer or checked in game.
+**Status:** version 2.1.0, compiled to **`sUIteExport.suiplugin.dll`** in this folder. Restart the designer to load a new build. It was tested on 2026-12-12 with a stand-in host (silent mode, v6 and v7 snapshots, fake WoW folders with no addon, an older addon and an up-to-date one). It has not yet been run inside the real designer or checked in game.
+
+## New in 2.1.0
+
+- **Format 7** (`.suiDoc` versions 4–7 are read). The document properties at the end of the file give the page size (`screen.width` x `screen.height`, 1920 x 1080 without them). The overview SVG and `layout.lua` use that page; `layout.lua` says `design = { width, height }` and the addon scales the page to the real screen.
+- **Opacity**: `opacity` on parents and layers and `opacity.break` (Limit Break) on layers. Each layer gets its effective opacity as `alpha` in `layout.lua` (and `opacity` on its group in the overview SVG). 0 is allowed: the layer is built but invisible.
+- **Cast bars and XP bars**: `bar.lag` / `bar.lag.color` (the Lag Bar, latency drawn over the end of a cast), `bar.spark`, `bar.rested` / `bar.rested.color` (rested XP after the fill). Each overlay gets its own pictures, sliced along the Pathing line like heals and shields.
+- **Cast icon**: `role=casticon` with `casticon.unit` becomes `kind = "casticon"`.
+- **Hidden until opened**: a parent whose shapes all lie outside the page is written with `offscreen = true`. The export list says so, and warns when no Settings Window in the design links such a parent.
+- **Installs and updates the addon** (`Install.cpp`): if `Interface\AddOns\sUIte` is missing, the addon that ships with the designer is copied into the `Interface\AddOns` folder found in the chosen WoW folder; if the installed `sUIte.toc` has a lower `## Version:`, it is updated. See below.
+- Silent mode no longer changes the remembered WoW folder and design names in `sUIteExport.ini`.
 
 ## What happens when you click Export
 
 1. **The designer saves a snapshot.** The host writes the whole open design to `objects/cache/export_snapshot.suiDoc` and calls `suite.export` with two arguments: the snapshot path, and the design's saved file path (empty if it was never saved).
-2. **Read the snapshot.** The module reads every shape and the whole Frames/Layers tree from it: frame types, layer kinds, names and the properties you set in the designer (`bar.source`, `text.value`, `role`, `code`, `group.count`...). It reads `.suiDoc` versions 4, 5 and 6. No more guessing and no more questions per layer. If there is no snapshot (an older designer), it falls back to the shapes the plugin API reports, one picture layer each.
+2. **Read the snapshot.** The module reads every shape and the whole Frames/Layers tree from it: frame types, layer kinds, names and the properties you set in the designer (`bar.source`, `text.value`, `role`, `code`, `group.count`, `opacity`...), and the page size (format 7). It reads `.suiDoc` versions 4 to 7. No more guessing and no more questions per layer. If there is no snapshot (an older designer), it falls back to the shapes the plugin API reports, one picture layer each.
 3. **The Export window** asks only two things:
-   - **WoW Forever folder**: the game folder (Browse...). The module searches it for `Interface\AddOns\sUIte` by itself, in any sub-folder (for example `World of Warcraft\_forever_\`), ignoring upper/lower case. It skips big folders like `Data`, `Cache`, `Logs` and `WTF`, and stops after 7 levels. The status line says whether it found the addon.
+   - **WoW Forever folder**: the game folder (Browse...). The module searches it for `Interface\AddOns\sUIte` by itself, in any sub-folder (for example `World of Warcraft\_forever_\`), ignoring upper/lower case. It skips big folders like `Data`, `Cache`, `Logs` and `WTF`, and stops after 7 levels. The status line says what it found and what Export will do with the addon: "sUIte is not installed in ... Export will install sUIte 0.3.0 there", "Found sUIte 0.2.0 ... Export will update it to 0.3.0", or "sUIte 0.3.0 is up to date".
    - **Design name**: the saved file's name to start with. The last name used for this file is remembered.
    The list below shows what will be exported (every frame and layer and what it becomes), problems to check, and the reasons it can't export, if any. **Export** is greyed out while there is a reason it can't (for example custom code that uses a blocked name).
-4. **Write the design** into the addon:
+4. **Install or update the addon** (see [The addon itself](#the-addon-itself)).
+5. **Write the design** into the addon:
 
 ```
 Interface\AddOns\sUIte\
     sUIte.toc                         gets the line Designs\Designs.xml if it is missing
     Designs\Designs.xml               rebuilt: one <Script> line per design folder with a layout.lua
-    Designs\<Name>.svg                the whole design on a 1920x1080 page, with ids and data-suite-* attributes
+    Designs\<Name>.svg                the whole design on its page (1920x1080 unless the design says otherwise), with ids and data-suite-* attributes
     Designs\<Name>\layout.lua         frames, layers, bars, texts, code (format 2)
     Designs\<Name>\parts\*.svg        one picture per layer, bar background/outline, bar slices, heal/shield overlays
 ```
 
-Exporting the same name again replaces that design's part pictures. Other designs are never touched. The format is described in `AddOns/sUIte/EXPORT_FORMAT.md` (format 2). The report at the end says whether to restart the game (new design) or `/reload` (exported before). It also says if the installed sUIte addon is too old for format 2 (its `.toc` doesn't list `Sandbox.lua`).
+Exporting the same name again replaces that design's part pictures. Other designs are never touched. The format is described in `AddOns/sUIte/EXPORT_FORMAT.md` (format 2). The report at the end starts with what happened to the addon ("Installed sUIte 0.3.0", "Updated sUIte 0.2.0 → 0.3.0", "sUIte 0.3.0 is up to date") and says whether to restart the game (new design or new addon files) or `/reload` (exported before). It also says if the installed sUIte addon is too old for format 2 (its `.toc` doesn't list `Sandbox.lua`), which can only happen when it could not be updated.
+
+## The addon itself
+
+The designer ships the addon next to its own folder: `<designer root>\..\AddOns\sUIte`, where the designer root is the folder holding `sUIteDesigner.exe` (the module asks the host with `get_app_root`; if that fails it goes three folders up from this module). Before writing a design:
+
+| In the chosen WoW folder | What Export does |
+|---|---|
+| no `Interface\AddOns\sUIte`, but an `Interface\AddOns` (same search rules) | copies the bundled addon there: "Installed sUIte 0.3.0" |
+| `sUIte.toc` has a lower `## Version:` (or none) | copies the bundled files over it: "Updated sUIte 0.2.0 → 0.3.0" |
+| the same version | nothing: "sUIte 0.3.0 is up to date" |
+| a newer version | nothing; the report says it was left as it is |
+| no `Interface\AddOns` at all | the export stops and says so |
+
+Nothing is deleted. Inside the installed `Designs\` folder nothing is overwritten: only a missing `Designs.xml` is added (the exporter rebuilds it anyway), and no design folders are copied from the bundle, so the person's exported designs always survive an update. `sUIte.toc` is copied last, so an update that stops half-way still shows the old version and is retried by the next export. If the bundled addon can't be found, an installed addon is used as it is, and a missing one can't be installed (the message says to copy it by hand).
 
 ## What the module works out
 
@@ -32,24 +57,28 @@ Exporting the same name again replaces that design's part pictures. Other design
 - **Bars**: the closed shapes are the bar, and the open line in the Action Layer is the **Pathing line**. The bar is cut into 24–64 slices along that line (each slice is the bar clipped by lines at right angles to the path, and at corners by the angle's bisector), so the game can fill it along any curve. Without a Pathing line, it fills in one direction.
 - **Texts**: `text.value` templates with `{id}` tokens. Ids that aren't in `objects/data/text_sources.txt` give a warning (they show nothing in game).
 - **Line ends** (`lineCap`, `.suiDoc` v6): round, flat, square, or pointed (drawn as a flat end plus a triangle, because SVG has no pointed end).
+- **Opacity**: effective layer opacity = the layer's `opacity` x its parent's `opacity` / 100, or only the layer's own with Limit Break (`opacity.break = 1`). Written as `alpha` (0–1) on the layer; the parent itself gets no alpha, so nothing is applied twice.
+- **Cast bars** (`bar.source` ending in `.cast`): Lag Bar and spark on by default. **XP bars** (`uf.player.xp`): rested XP on by default. A Lag Bar on another bar, or rested XP on another bar, is left out with a warning.
+- **Page**: `screen.width` x `screen.height` from format 7 (1920 x 1080 otherwise). A parent with no shape overlapping the page is "hidden until opened" (`offscreen = true`).
 - **Custom code** is checked for blocked names (`loadstring`, `_G`, `SendChatMessage`, web links...). Code that uses one is refused, and the message names the line.
 
 ## Silent test mode
 
-`suite.export <snapshot> <document> --silent --wow=<folder> --name=<name>` exports without any window and writes everything, including the report, to the host log (`logs/runtime.log`). Used for automated tests.
+`suite.export <snapshot> <document> --silent --wow=<folder> --name=<name>` exports without any window and writes everything, including the report, to the host log (`logs/runtime.log`). It installs or updates the addon in `<folder>` like a normal export, and doesn't change the remembered settings in `sUIteExport.ini`. Used for automated tests: run them against fake WoW folders, never the real game. The 2026-12-12 test used a small stand-in host (a console program that loads the DLL, passes `get_app_root` and `log`, and calls `on_command("suite.export", ...)`) with a copy of the DLL outside the module folder.
 
 ## Files
 
 | File | Job |
 |---|---|
 | `Plugin.cpp` | Entry point and the `suite.export` command: arguments, silent mode, the flow |
-| `SuiDoc.cpp` | Reads `.suiDoc` v4–v6 (shapes and the Frames/Layers tree with properties) |
+| `SuiDoc.cpp` | Reads `.suiDoc` v4–v7 (shapes, the Frames/Layers tree with properties, the document properties / page size) |
 | `Collect.cpp` | Fallback: shapes from the plugin API when there is no snapshot |
 | `Build.cpp` | Turns the document into a design: parents, roles, units, bars, texts, slots, checks |
 | `Geometry.cpp` | Curves to lines, clipping, cutting bars into slices along the Pathing line |
 | `Svg.cpp` | All SVG writing (gradients, line ends, overview page) |
-| `WowFind.cpp` | Finds `Interface\AddOns\sUIte` inside the chosen WoW folder |
-| `Writer.cpp` | Writes `layout.lua`, the parts, `Designs.xml`, and patches `sUIte.toc` |
+| `WowFind.cpp` | Finds `Interface\AddOns\sUIte` (and the `Interface\AddOns` folder) inside the chosen WoW folder |
+| `Install.cpp` | Installs the bundled addon, or updates an older one, before the design is written |
+| `Writer.cpp` | Writes `layout.lua`, the parts (including Lag Bar and rested XP overlays), `Designs.xml`, and patches `sUIte.toc` |
 | `Dialog.cpp` | The Export window (plain Win32 controls) |
 | `Settings.cpp` | Remembers the WoW folder and design names in `sUIteExport.ini` (next to the module) |
 | `Model.h` | Shared types |

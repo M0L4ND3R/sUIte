@@ -231,13 +231,16 @@ const wchar_t* RoleName(Role r) {
         case Role::Aura: return L"aura";
         case Role::Meter: return L"meter";
         case Role::Custom: return L"custom";
+        case Role::CastIcon: return L"casticon";
         default: return L"picture";
     }
 }
 
 }  // namespace
 
-// The whole design on one 1920x1080 picture, grouped per parent and layer.
+// The whole design on one picture the size of its page (1920x1080 unless the
+// design says otherwise), grouped per parent and layer. Parents outside the page
+// (hidden until opened) are outside the picture too.
 // The data-suite-* attributes describe what each group is; the addon doesn't
 // need them (it runs layout.lua), but other tools can read them.
 std::wstring DesignSvg(const Design& d) {
@@ -248,6 +251,7 @@ std::wstring DesignSvg(const Design& d) {
                 L"\" data-suite-type=\"" + XmlAttr(p.type) + L"\"";
         if (!p.unit.empty()) body += L" data-suite-unit=\"" + XmlAttr(p.unit) + L"\"";
         if (!p.group.empty()) body += L" data-suite-group=\"" + XmlAttr(p.group) + L"\" data-suite-count=\"" + std::to_wstring(p.groupCount) + L"\"";
+        if (p.offscreen) body += L" data-suite-offscreen=\"1\"";
         body += L">\n";
         for (const OutLayer& l : p.layers) {
             body += L"  <g id=\"" + XmlAttr(p.id + L"-" + l.id) + L"\" data-suite-layer=\"" + XmlAttr(l.name) +
@@ -255,6 +259,7 @@ std::wstring DesignSvg(const Design& d) {
             if (!l.source.empty()) body += L" data-suite-source=\"" + XmlAttr(l.source) + L"\"";
             if (!l.text.empty()) body += L" data-suite-text=\"" + XmlAttr(l.text) + L"\"";
             if (!l.unit.empty()) body += L" data-suite-unit=\"" + XmlAttr(l.unit) + L"\"";
+            if (l.alpha < 1) body += L" opacity=\"" + Num(std::max(0.0, l.alpha)) + L"\"";
             body += L">\n";
             if (l.role != Role::Text && l.role != Role::Custom) {
                 for (const Shape* s : l.shapes) body += L" " + ShapeElements(*s, 0, 0, defs, counter, 0);
@@ -263,8 +268,9 @@ std::wstring DesignSvg(const Design& d) {
         }
         body += L" </g>\n";
     }
-    std::wstring svg = L"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1920\" height=\"1080\" viewBox=\"0 0 1920 1080\" data-suite-design=\"" +
-                       XmlAttr(d.name) + L"\" data-suite-format=\"2\">\n";
+    const std::wstring w = std::to_wstring(d.pageW), h = std::to_wstring(d.pageH);
+    std::wstring svg = L"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"" + w + L"\" height=\"" + h + L"\" viewBox=\"0 0 " + w +
+                       L" " + h + L"\" data-suite-design=\"" + XmlAttr(d.name) + L"\" data-suite-format=\"2\">\n";
     if (!defs.empty()) svg += L" <defs>" + defs + L"</defs>\n";
     return svg + body + L"</svg>\n";
 }

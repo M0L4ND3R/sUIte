@@ -221,7 +221,7 @@ def retarget(layers, old, new):
         L = dict(L); P = {}
         for k, v in L["props"].items():
             if k in ("text.value", "text.source", "bar.source"): v = v.replace("uf.%s." % old, "uf.%s." % new)
-            if k in ("portrait.unit", "elite.unit") and v == old: v = new
+            if k in ("portrait.unit", "elite.unit", "casticon.unit") and v == old: v = new
             P[k] = v
         L["props"] = P; out.append(L)
     return out
@@ -278,20 +278,26 @@ def panel_grad(y0, y1, o=0.94): return grad_v(PANEL_TOP, PANEL_BOT, y0, y1, o0=o
 # ------------------------------------------------------------------ file writer (format 6, see build/src/Document.cpp Save/Load)
 def s16(t): return struct.pack("<I", len(t)) + t.encode("utf-16-le")
 def build_doc(parent_name, parent_type, parent_props, layers):
-    nid = [0]
+    return build_multi_doc([(parent_name, parent_type, parent_props, layers)])
+def build_multi_doc(parents):
+    """Several parents in one file: [(name, type, props, layers)]. The parents get the tree ids 1..N in this order
+    (so a Settings Window can name them in settings.links before the file is written); each parent's layers follow it."""
+    nid = [len(parents)]
     def new():
         nid[0] += 1; return nid[0]
-    pid = new(); objs = []; tree = []
-    tree.append(struct.pack("<QQIBB", pid, 0, 1, 1, 0) + s16(parent_name) + s16(parent_type) + props_blob(parent_props))
-    for L in layers:
-        lid = new()
-        tree.append(struct.pack("<QQIBB", lid, pid, L["kind"], 1, 0) + s16(L["name"]) +
-                    s16("Action Layer" if L["kind"] == ACTION else "Visual Layer") + props_blob(L["props"]))
-        objs.append(obj_blob(new(), pid, lid, L["obj"]))
-        if L.get("line"):
-            line = dict(type=POLYLINE, closed=0, filled=0, fill=PATHLINE, stroke=PATHLINE, width=2.0, grad=None, cap=0,
-                        nodes=[(STRAIGHT, x, y, x, y, x, y) for x, y in L["line"]])
-            objs.append(obj_blob(new(), pid, lid, line))
+    objs = []; tree = []
+    for k, (parent_name, parent_type, parent_props, layers) in enumerate(parents):
+        pid = k + 1
+        tree.append(struct.pack("<QQIBB", pid, 0, 1, 1, 0) + s16(parent_name) + s16(parent_type) + props_blob(parent_props))
+        for L in layers:
+            lid = new()
+            tree.append(struct.pack("<QQIBB", lid, pid, L["kind"], 1, 0) + s16(L["name"]) +
+                        s16("Action Layer" if L["kind"] == ACTION else "Visual Layer") + props_blob(L["props"]))
+            objs.append(obj_blob(new(), pid, lid, L["obj"]))
+            if L.get("line"):
+                line = dict(type=POLYLINE, closed=0, filled=0, fill=PATHLINE, stroke=PATHLINE, width=2.0, grad=None, cap=0,
+                            nodes=[(STRAIGHT, x, y, x, y, x, y) for x, y in L["line"]])
+                objs.append(obj_blob(new(), pid, lid, line))
     return b"SUITEDOC" + struct.pack("<II", 6, len(objs)) + b"".join(objs) + struct.pack("<I", len(tree)) + b"".join(tree)
 def props_blob(P): return struct.pack("<I", len(P)) + b"".join(s16(k) + s16(str(v)) for k, v in P.items())
 def obj_blob(oid, pid, lid, o):
@@ -355,10 +361,24 @@ def badge_hex(name, cx, cy, w, h, fill=rgb("#141A22"), edge=GOLD):
                             (cx - w / 2 + a * 0.6, cy + a), (cx - w / 2, cy)), fill, edge, 1.5,
                  grad=grad_v(rgb("#2A3442"), rgb("#0E1218"), cy - a, cy + a))
 
-def blade_frame(unit="player", elite=False):
+HP_PROPS = {"bar.heal": "1", "bar.absorb": "1", "bar.bg": "1"}
+CAST_PROPS = {"bar.lag": "1", "bar.spark": "1", "bar.bg": "1"}
+XP_PROPS = {"bar.rested": "1", "bar.bg": "1"}
+POWER_PROPS = {"bar.bg": "1"}
+RES_TXT = rgb("#CFE0FF"); XP_TXT = rgb("#E9DBFF")
+def cast_icon(name, nodes, unit, props=None):
+    """The icon of the spell being cast (role=casticon), clipped to the region; hidden when the unit isn't casting."""
+    P = {"role": "casticon", "casticon.unit": unit}; P.update(props or {})
+    return shape(name, nodes, rgb("#3A3020"), INK, 1.5, props=P, grad=None)
+def power_texts(unit): return tok(unit, "power.current") + " / " + tok(unit, "power.max"), tok(unit, "power.percent")
+def xp_text(): return "XP " + tok("player", "xp") + "  (" + tok("player", "xp.percent") + ")   Rested " + tok("player", "xp.rested")
+
+def blade_frame(unit="player", elite=False, full=False, xp=False):
     """Player Frame - Blade: a circle-square portrait, a health blade that steps up halfway and ends in a chevron,
     a parallel resource blade, a hexagon level badge on the tip, all on a backdrop that hugs the portrait and sweeps
-    back under the bars in one long curve."""
+    back under the bars in one long curve. full=True adds the cast row (a chevron plate with the spell icon, a
+    Quartz-style cast bar with lag and spark, spell name and time) and the resource %; xp=True adds the XP blade."""
+    if full: return blade_full(unit, elite, xp)
     L = []
     # backdrop: flat top with a lit edge, a chamfered right shoulder, a long curved underside, round around the portrait
     bd = Path().pt(58, 0).pt(458, 0).pt(498, 40).pt(498, 80)
@@ -423,6 +443,228 @@ def arc_frame(unit="player", elite=False):
     L.append(text("Health Percent", 150, 54, 230, 76, pct_t, 14, "CENTER"))
     L.append(text("Resource Text", 150, 90, 360, 106, tok(unit, "power.full"), 11, "LEFT", rgb("#CFE0FF")))
     if elite: L.append(elite_crest("Elite Icon", cx - 52, cy - 52, 15, unit))
+    return L
+
+def find(layers, name): return next(L for L in layers if L["name"] == name)
+
+def blade_full(unit="player", elite=False, xp=False):
+    L = blade_frame(unit, elite)
+    find(L, "Health Bar")["props"].update(HP_PROPS)
+    find(L, "Resource Bar")["props"].update(POWER_PROPS)
+    rt, rp = power_texts(unit)
+    T = find(L, "Resource Text"); T["props"]["text.value"] = rt; T["props"]["text.source"] = "uf.%s.power.current" % unit
+    T["obj"]["nodes"] = rect(244, 92, 400, 110)
+    L.append(text("Resource Percent", 124, 95, 204, 108, rp, 10, "CENTER", RES_TXT))
+    # cast row: a chevron-ended plate tucked under the backdrop, the spell icon in a steel frame, the cast blade
+    y0 = 132
+    cp = Path().pt(58, y0).pt(452, y0).pt(472, y0 + 18).pt(452, y0 + 36).pt(58, y0 + 36).pt(38, y0 + 18)
+    L.append(shape("Cast Plate", cp.nodes(), PANEL_BOT, PANEL_EDGE, 1.5, grad=panel_grad(y0, y0 + 36)))
+    L.append(stroke("Cast Plate Edge", Path().pt(38, y0 + 18).pt(58, y0).pt(300, y0).nodes(closed=False), ACCENT, 1.5, cap=1))
+    L.append(param("Cast Icon Frame", "square", 60, y0 + 2, 92, y0 + 34, STEEL_B, INK, 1.2, grad=grad_v(STEEL_A, STEEL_B, y0 + 2, y0 + 34)))
+    L.append(cast_icon("Cast Icon", rect(63, y0 + 5, 89, y0 + 31), unit))
+    cb = poly((98, y0 + 6), (440, y0 + 6), (452, y0 + 18), (440, y0 + 30), (98, y0 + 30))
+    L.append(bar("Cast Bar", cb, (98, y0 + 18), (452, y0 + 18), "uf.%s.cast" % unit, CAST, props=CAST_PROPS))
+    L.append(text("Cast Name Text", 106, y0 + 7, 360, y0 + 29, tok(unit, "cast"), 12, "LEFT"))
+    L.append(text("Cast Time Text", 360, y0 + 7, 434, y0 + 29, tok(unit, "cast.time"), 12, "RIGHT"))
+    if xp:
+        y1 = y0 + 42
+        L.append(shape("XP Plate", poly((44, y1), (478, y1), (466, y1 + 20), (32, y1 + 20)), PANEL_BOT, PANEL_EDGE, 1.2, grad=panel_grad(y1, y1 + 20)))
+        xb = poly((50, y1 + 3), (470, y1 + 3), (461, y1 + 17), (41, y1 + 17))
+        L.append(bar("XP Bar", xb, (45.5, y1 + 10), (465.5, y1 + 10), "uf.player.xp", XP, props=XP_PROPS))
+        L.append(text("XP Text", 50, y1 + 2, 462, y1 + 18, xp_text(), 10, "CENTER", XP_TXT))
+    return L
+
+def arc_full(unit="player", elite=False, xp=False):
+    """Arc with everything: the comet backdrop grows a second sweep underneath that carries a bent cast bar
+    (concentric with the health swoosh), the spell icon in a round socket, resource numbers and, for the player,
+    a thin XP ring wrapped round the outside of the resource ring."""
+    L = arc_frame(unit, elite)
+    cx, cy = 70, 70
+    # a bigger backdrop: the same comet, with a fuller belly for the cast sweep
+    bd = Path().arc(cx, cy, 78, 78, 80, 270)
+    bd.curve((210, -8), (440, 14), (572, 62))
+    b0 = arc_point(cx, cy, 78, 80)
+    bd.curve((520, 150), (230, 176), b0)
+    B = find(L, "Backdrop"); B["obj"]["nodes"] = bd.nodes(); B["obj"]["grad"] = panel_grad(-8, 160)
+    find(L, "Health Bar")["props"].update(HP_PROPS)
+    find(L, "Resource Ring")["props"].update(POWER_PROPS)
+    # cast sweep: concentric with the health swoosh, flat start, pointed end
+    C = (330, 960); r0, r1 = 852, 872
+    def ang(x): return 270 + math.degrees(math.asin((x - C[0]) / ((r0 + r1) / 2)))
+    n, s, e = arc_band(C[0], C[1], r0, r1, ang(178), ang(486), "flat", "point", tip=20)
+    i = [k for k, X in enumerate(L) if X["name"] == "Health Bar"][0] + 1
+    sock = arc_point(C[0], C[1], (r0 + r1) / 2, ang(158))
+    extra = [param("Cast Icon Socket", "circle", sock[0] - 17, sock[1] - 17, sock[0] + 17, sock[1] + 17, STEEL_B, INK, 1.2,
+                   grad=grad_v(STEEL_A, STEEL_B, sock[1] - 17, sock[1] + 17)),
+             param("Cast Icon", "circle", sock[0] - 13, sock[1] - 13, sock[0] + 13, sock[1] + 13, rgb("#3A3020"), INK, 1.2,
+                   props={"role": "casticon", "casticon.unit": unit}),
+             bar("Cast Bar", n, s, e, "uf.%s.cast" % unit, CAST, grad=radial_rev(CAST, C[0], C[1], r0, r1), props=CAST_PROPS)]
+    L[i:i] = extra
+    rt, rp = power_texts(unit)
+    T = find(L, "Resource Text"); T["props"]["text.value"] = rt; T["props"]["text.source"] = "uf.%s.power.current" % unit
+    T["obj"]["nodes"] = rect(196, 122, 272, 138); T["props"]["text.size"] = "11"
+    L.append(text("Resource Percent", 274, 122, 330, 138, rp, 11, "LEFT", RES_TXT))
+    L.append(text("Cast Name Text", 200, 93, 380, 113, tok(unit, "cast"), 12, "LEFT"))
+    L.append(text("Cast Time Text", 372, 91, 440, 111, tok(unit, "cast.time"), 12, "RIGHT"))
+    if xp:
+        n, s, e = arc_band(cx, cy, 69, 75, 100, 330, "round", "round")
+        j = [k for k, X in enumerate(L) if X["name"] == "Resource Ring"][0]
+        L.insert(j, bar("XP Ring", n, s, e, "uf.player.xp", XP, grad=radial(XP, cx, cy, 69, 75), props=XP_PROPS))
+        L.append(text("XP Text", 196, 138, 470, 152, "XP " + tok("player", "xp.percent") + "   Rested " + tok("player", "xp.rested"), 10, "LEFT", XP_TXT))
+    return L
+
+# ---------------------------------------------------------------- Skewed: slanted plates, layered like a classic frame
+SK = 0.32
+def skewed_frame(unit="player", elite=False, mode="full", xp=False):
+    """Player Frame - Skewed: a modern take on the classic frame. Everything leans forward on one slant: a slanted
+    portrait window, a name tab with a gold level tag, a heavy health blade, a resource blade, a cast row with its
+    spell icon and an XP strip, stacked on layered plates (a dark back plate, a lighter mid plate under the bars,
+    a gold fin and lit edges). mode: full (player/target), medium (focus: no guild, no XP), small (ToT, pet, party)."""
+    small = mode == "small"; cast = mode != "small"
+    Y0 = 164 if xp else 136 if cast else 70
+    def S(x, y): return (x + (Y0 - y) * SK, y)
+    def sp(*pts): return poly(*[S(*p) for p in pts])
+    def sr(x0, y0, x1, y1): return sp((x0, y0), (x1, y0), (x1, y1), (x0, y1))
+    def st(name, x0, y0, x1, y1, value, size, align="LEFT", color=WHITE, outline="OUTLINE"):
+        d = (Y0 - (y0 + y1) / 2) * SK; return text(name, x0 + d, y0, x1 + d, y1, value, size, align, color, outline=outline)
+    def sline(*pts): return Path().pts(*[S(*p) for p in pts]).nodes(closed=False)
+    def sbar(name, x0, y0, x1, y1, source, color, props):
+        ym = (y0 + y1) / 2
+        return bar(name, sr(x0, y0, x1, y1), S(x0, ym), S(x1, ym), source, color, props=props)
+    GOLDC = rgb("#E2B04A")
+    L = []
+    bot = Y0 + 6
+    right = 300 if small else 500
+    L.append(shape("Back Plate", sp((-14, -8), (right - 30, -8), (right, 22), (right, bot), (6, bot), (-14, bot - 20)), PANEL_BOT, PANEL_EDGE, 1.5,
+                   grad=panel_grad(-8, bot)))
+    L.append(stroke("Back Plate Edge", sline((60, -8), (right - 30, -8), (right, 22)), GOLDC, 2.0, cap=1))
+    L.append(shape("Gold Fin", sr(-30, 6, -20, 96 if not small else 70), GOLDC, GOLD_D, 1.2, grad=grad_v(lighter(GOLDC, 0.3), GOLD_D, 6, 96)))
+    ph = 70 if small else 100
+    L.append(shape("Portrait Frame", sr(-4, -2, 100 if not small else 74, ph + 2), STEEL_B, INK, 1.5, grad=grad_v(STEEL_A, STEEL_B, -2, ph + 2)))
+    pw = 96 if not small else 70
+    L.append(shape("Portrait", sr(2, 4, pw, ph - 4), rgb("#2A2438"), INK, 1.2, props={"role": "portrait", "portrait.unit": unit}))
+    bx = (pw + 12)
+    if small:
+        L.append(shape("Name Tab", sr(bx, 0, right - 20, 20), rgb("#1B2531"), PANEL_EDGE, 1.0, grad=grad_v(rgb("#2C3A4A"), rgb("#141B24"), 0, 20)))
+        L.append(st("Name Text", bx + 8, 1, right - 70, 19, tok(unit, "name"), 12))
+        L.append(sbar("Health Bar", bx, 24, right - 6, 50, "uf.%s.health" % unit, HEALTH, HP_PROPS))
+        L.append(st("Health Percent", bx + 8, 26, right - 16, 48, tok(unit, "health.percent"), 13, "RIGHT"))
+        L.append(sbar("Resource Bar", bx, 54, right - 24, 66, "uf.%s.power" % unit, MANA, POWER_PROPS))
+        L.append(shape("Level Tag", sr(right - 64, 0, right - 24, 20), GOLDC, GOLD_D, 1.2, grad=grad_v(lighter(GOLDC, 0.25), darker(GOLDC, 0.3), 0, 20)))
+        L.append(st("Level Text", right - 64, 1, right - 24, 19, tok(unit, "level"), 11, "CENTER", rgb("#1A1206"), "NONE"))
+        if elite: L.append(elite_crest("Elite Icon", S(4, 4)[0], 2, 12, unit))
+        return L
+    # mid plate under the bars (layered), lit along its lower edge
+    L.append(shape("Mid Plate", sr(bx - 4, 34, 492, 102), rgb("#1A222D"), PANEL_EDGE, 1.0, grad=grad_v(rgb("#232D3A"), rgb("#111720"), 34, 102)))
+    L.append(stroke("Mid Plate Light", sline((bx + 40, 102), (480, 102)), ACCENT, 1.5, cap=1))
+    # name tab with the level tag at its end
+    L.append(shape("Name Tab", sr(bx, 0, 420, 30), rgb("#1B2531"), PANEL_EDGE, 1.0, grad=grad_v(rgb("#2E3D4F"), rgb("#141B24"), 0, 30)))
+    L.append(shape("Level Tag", sr(426, 0, 476, 30), GOLDC, GOLD_D, 1.2, grad=grad_v(lighter(GOLDC, 0.3), darker(GOLDC, 0.35), 0, 30)))
+    L.append(st("Name Text", bx + 10, 0, 320, 20, tok(unit, "name"), 15))
+    if mode == "full": L.append(st("Guild Text", bx + 10, 17, 320, 30, tok(unit, "guild"), 10, "LEFT", SUB))
+    L.append(st("Level Text", 426, 3, 476, 27, tok(unit, "level"), 15, "CENTER", rgb("#1A1206"), "NONE"))
+    L.append(sbar("Health Bar", bx + 2, 40, 486, 72, "uf.%s.health" % unit, HEALTH, HP_PROPS))
+    L.append(sbar("Resource Bar", bx + 2, 76, 462, 96, "uf.%s.power" % unit, MANA, POWER_PROPS))
+    ht, hp = health_texts(unit); rt, rp = power_texts(unit)
+    L.append(st("Health Percent", bx + 10, 42, bx + 80, 70, hp, 15, "LEFT"))
+    L.append(st("Health Text", bx + 80, 42, 474, 70, ht, 13, "RIGHT"))
+    L.append(st("Resource Percent", bx + 10, 77, bx + 70, 95, rp, 11, "LEFT", RES_TXT))
+    L.append(st("Resource Text", bx + 70, 77, 452, 95, rt, 11, "RIGHT", RES_TXT))
+    # cast row under the portrait: icon, cast blade, name, time
+    L.append(shape("Cast Icon Frame", sr(-4, 106, 30, 136), STEEL_B, INK, 1.2, grad=grad_v(STEEL_A, STEEL_B, 106, 136)))
+    L.append(cast_icon("Cast Icon", sr(0, 109, 26, 133), unit))
+    L.append(sbar("Cast Bar", 36, 109, 470, 133, "uf.%s.cast" % unit, CAST, CAST_PROPS))
+    L.append(st("Cast Name Text", 46, 110, 360, 132, tok(unit, "cast"), 12))
+    L.append(st("Cast Time Text", 360, 110, 458, 132, tok(unit, "cast.time"), 12, "RIGHT"))
+    if xp:
+        L.append(sbar("XP Bar", -4, 142, 470, 158, "uf.player.xp", XP, XP_PROPS))
+        L.append(st("XP Text", 6, 142, 460, 158, xp_text(), 10, "CENTER", XP_TXT))
+    if elite: L.append(elite_crest("Elite Icon", S(2, 0)[0], 2, 15, unit))
+    return L
+
+# ---------------------------------------------------------------- Circled: bars wrapped round the portrait
+def wrap_band(cx, cy, r_in, r_out, a0, x_end, slant=0.5, step=10.0):
+    """A bar that starts with a round cap at angle a0, wraps clockwise round the circle (cx, cy) to its top and then
+    runs straight out to the right as far as x_end, ending in a slanted cut. One closed region.
+    Returns (nodes, pathing line): the line runs along the middle from the start cap (0 %) to the cut (100 %)."""
+    rm = (r_in + r_out) / 2; hw = (r_out - r_in) / 2
+    p = Path().arc(cx, cy, r_out, r_out, a0, 270)
+    p.pt(x_end, cy - r_out).pt(x_end - (r_out - r_in) * slant, cy - r_in).pt(cx, cy - r_in)
+    p.arc(cx, cy, r_in, r_in, 270, a0)
+    c = arc_point(cx, cy, rm, a0); p.arc(c[0], c[1], hw, hw, a0 + 180, a0 + 360)
+    line = [arc_point(cx, cy, rm, a0 - math.degrees(hw / rm))]
+    a = a0
+    while a < 270 - 1e-6:
+        line.append(arc_point(cx, cy, rm, a)); a += step
+    line.append((cx, cy - rm)); line.append((x_end - hw * slant, cy - rm))
+    return p.nodes(), line
+
+def wrap_grad(color, cx, cy, r_in, r_out):
+    """Light along the inner edge of the ring, the plain colour outside it (so the straight run stays even)."""
+    a = r_in / r_out
+    return (2, (cx, cy), (cx + r_out, cy + r_out), [(0.0, lighter(color, 0.3), 1.0), (a, lighter(color, 0.3), 1.0), (1.0, color, 1.0)])
+
+def circled_frame(unit="player", elite=False, mode="full", xp=False):
+    """Player Frame - Circled: a round portrait with the health bar wrapped round the outside and the resource bar
+    round the inside. Both sweep from below the portrait, round its back and over the top, then run straight out
+    to the right, where their numbers are written. The name, the cast row (round spell icon and a pill-shaped cast
+    bar) and the XP pill sit in the open space under the runs; a keyhole-shaped plate holds it all.
+    mode: full (player/target), medium (focus: no guild, no XP), small (ToT, pet, party)."""
+    small = mode == "small"; cast = mode != "small"
+    cx, cy = 100, 100
+    RP, R1, R2, R3, R4 = 42, 48, 62, 66, 88        # portrait radius, resource ring r1-r2, health ring r3-r4
+    xe = 430 if small else 488
+    L = []
+    bottom = 104 if small else 150 + (16 if xp else 0)
+    bd = Path().arc(cx, cy, 95, 95, 90, 270).pt(xe + 14, cy - 95).pt(xe + 14 - 18, bottom - 4)
+    bd.curve((xe - 4, bottom), (xe - 10, bottom), (xe - 14, bottom)).pt(cx + 70, bottom)
+    j = arc_point(cx, cy, 95, 70 if not small else 40)
+    bd.curve((cx + 60, bottom), (j[0] + 14, j[1] - 8), j).arc(cx, cy, 95, 95, 70 if not small else 40, 90)
+    L.append(shape("Backdrop", bd.nodes(), PANEL_BOT, PANEL_EDGE, 1.5, grad=panel_grad(5, 195)))
+    L.append(stroke("Backdrop Edge", Path().arc(cx, cy, 95, 95, 160, 270).pt(xe + 14, cy - 95).nodes(closed=False), ACCENT, 2.0, cap=1))
+    # the rings sit in a dark channel so the empty part reads as a groove
+    L.append(param("Ring Channel", "circle", cx - R4 - 3, cy - R4 - 3, cx + R4 + 3, cy + R4 + 3, rgb("#0A0E13"), rgb("#1C2530"), 1.0))
+    n, line = wrap_band(cx, cy, R3, R4, 112, xe)
+    hb = bar("Health Bar", n, line[0], line[-1], "uf.%s.health" % unit, HEALTH, grad=wrap_grad(HEALTH, cx, cy, R3, R4), props=HP_PROPS)
+    hb["line"] = line; L.append(hb)
+    n, line = wrap_band(cx, cy, R1, R2, 118, xe - 34)
+    rb = bar("Resource Bar", n, line[0], line[-1], "uf.%s.power" % unit, MANA, grad=wrap_grad(MANA, cx, cy, R1, R2), props=POWER_PROPS)
+    rb["line"] = line; L.append(rb)
+    L.append(stroke("Inner Accent", Path().arc(cx, cy, 55, 55, 300, 445).nodes(closed=False), ACCENT, 2.5, cap=0))
+    L += portrait("Portrait", "circle", cx - RP, cy - RP, cx + RP, cy + RP, unit, ring_w=3)
+    ht, hp = health_texts(unit); rt, rp = power_texts(unit)
+    ty0, ty1 = cy - R4, cy - R3; ry0, ry1 = cy - R2, cy - R1
+    if small:
+        L.append(text("Health Percent", cx + 40, ty0 - 1, xe - 16, ty1 + 1, tok(unit, "health.percent"), 18, "RIGHT"))
+        L.append(text("Name Text", cx + 56, cy - 46, xe - 10, cy - 18, tok(unit, "name"), 22, "LEFT"))
+        L.append(text("Level Text", cx + 56, cy - 18, xe - 10, cy + 4, tok(unit, "level") + " " + tok(unit, "class"), 17, "LEFT", LEVEL))
+        if elite: L.append(elite_crest("Elite Icon", cx - 66, cy - 66, 13, unit))
+        return L
+    L.append(text("Health Percent", cx + 6, ty0 + 1, cx + 80, ty1 - 1, hp, 14, "LEFT"))
+    L.append(text("Health Text", cx + 80, ty0 + 1, xe - 14, ty1 - 1, ht, 13, "RIGHT"))
+    L.append(text("Resource Percent", cx + 6, ry0, cx + 70, ry1, rp, 10, "LEFT", RES_TXT))
+    L.append(text("Resource Text", cx + 70, ry0, xe - 44, ry1, rt, 10, "RIGHT", RES_TXT))
+    nx = cx + 58
+    L.append(text("Name Text", nx, cy - 44, xe - 60, cy - 22, tok(unit, "name"), 16, "LEFT"))
+    if mode == "full": L.append(text("Guild Text", nx, cy - 23, xe - 60, cy - 9, tok(unit, "guild"), 11, "LEFT", SUB))
+    L.append(param("Level Badge", "circle", xe - 52, cy - 46, xe - 18, cy - 12, rgb("#141A22"), GOLD, 1.5, grad=grad_v(rgb("#2A3442"), rgb("#0E1218"), cy - 46, cy - 12)))
+    L.append(text("Level Text", xe - 52, cy - 41, xe - 18, cy - 17, tok(unit, "level"), 13, "CENTER", LEVEL))
+    # cast row: a round spell icon in a steel socket, then a pill-shaped cast bar
+    ccy = cy + 13
+    L.append(param("Cast Icon Socket", "circle", nx - 4, ccy - 17, nx + 30, ccy + 17, STEEL_B, INK, 1.2, grad=grad_v(STEEL_A, STEEL_B, ccy - 17, ccy + 17)))
+    L.append(param("Cast Icon", "circle", nx, ccy - 13, nx + 26, ccy + 13, rgb("#3A3020"), INK, 1.2, props={"role": "casticon", "casticon.unit": unit}))
+    cb = make_shape("recle", nx + 36, ccy - 12, xe - 18, ccy + 12)
+    L.append(bar("Cast Bar", cb, (nx + 36, ccy), (xe - 18, ccy), "uf.%s.cast" % unit, CAST, props=CAST_PROPS))
+    L[-1]["props"]["shape.kind"] = "recle"
+    L.append(text("Cast Name Text", nx + 48, ccy - 11, xe - 90, ccy + 11, tok(unit, "cast"), 12, "LEFT"))
+    L.append(text("Cast Time Text", xe - 90, ccy - 11, xe - 30, ccy + 11, tok(unit, "cast.time"), 12, "RIGHT"))
+    if xp:
+        xy = cy + 34
+        xb = make_shape("recle", nx - 4, xy, xe - 18, xy + 16)
+        L.append(bar("XP Bar", xb, (nx - 4, xy + 8), (xe - 18, xy + 8), "uf.player.xp", XP, props=XP_PROPS))
+        L[-1]["props"]["shape.kind"] = "recle"
+        L.append(text("XP Text", nx + 6, xy, xe - 28, xy + 16, xp_text(), 10, "CENTER", XP_TXT))
+    if elite: L.append(elite_crest("Elite Icon", cx - 70, cy - 70, 16, unit))
     return L
 
 def drop(layers, *names): return [L for L in layers if L["name"] not in names]
@@ -782,6 +1024,14 @@ def at(layers, x, y):
 def target_of(layers, unit="target"):
     l, t, r, b = bounds(layers); return retarget(mirrored(layers, (l + r) / 2), "player", unit)
 
+# the four ready-made player/target families: make(unit, elite, xp) -> layers (target frames are these mirrored)
+PLAYER_TARGET = [
+    ("Blade", lambda u, e, x: blade_frame(u, e, full=True, xp=x)),
+    ("Arc", lambda u, e, x: arc_full(u, e, xp=x)),
+    ("Skewed", lambda u, e, x: skewed_frame(u, e, "full", xp=x)),
+    ("Circled", lambda u, e, x: circled_frame(u, e, "full", xp=x)),
+]
+
 def catalogue():
     C = []   # (path, parent name, frame type, parent props, layers)
     def add(path, name, ftype, layers, insert="parent", **props):
@@ -789,14 +1039,14 @@ def catalogue():
 
     # ---- 1 Frames
     F = "1 Frames/1 Unit Frames/"
-    add(F + "1 Player Frame - Blade", "Player Frame", "Player Frame", at(blade_frame("player"), 400, 700))
-    add(F + "2 Player Frame - Arc", "Player Frame", "Player Frame", at(arc_frame("player"), 380, 690))
-    add(F + "3 Target Frame - Blade", "Target Frame", "Target Frame", at(target_of(blade_frame("player", elite=True)), 1020, 700))
-    add(F + "4 Target Frame - Arc", "Target Frame", "Target Frame", at(target_of(arc_frame("player", elite=True)), 974, 690))
-    add(F + "5 Target of Target", "Target of Target", "Target of Target Frame", at(target_of(shard_frame("player", elite=False), "targettarget"), 1280, 856))
-    add(F + "6 Focus Frame", "Focus Frame", "Focus Frame", at(scaled(blade_frame("focus", elite=True), 0.78), 300, 440))
-    add(F + "7 Focus Target", "Focus Target", "Focus Target Frame", at(shard_frame("focustarget", elite=True), 330, 560))
-    add(F + "8 Pet Frame", "Pet Frame", "Pet Frame", at(pet_frame("pet"), 430, 852))
+    for k, (style, make) in enumerate(PLAYER_TARGET):
+        pl = make("player", False, True); tg = make("player", True, False)
+        add(F + "%02d Player Frame - %s" % (2 * k + 1, style), "Player Frame", "Player Frame", at(pl, 930 - (bounds(pl)[2] - bounds(pl)[0]), 680))
+        add(F + "%02d Target Frame - %s" % (2 * k + 2, style), "Target Frame", "Target Frame", at(target_of(tg), 990, 680))
+    add(F + "09 Target of Target", "Target of Target", "Target of Target Frame", at(target_of(shard_frame("player", elite=False), "targettarget"), 1280, 880))
+    add(F + "10 Focus Frame", "Focus Frame", "Focus Frame", at(scaled(blade_frame("focus", elite=True), 0.78), 300, 440))
+    add(F + "11 Focus Target", "Focus Target", "Focus Target Frame", at(shard_frame("focustarget", elite=True), 330, 560))
+    add(F + "12 Pet Frame", "Pet Frame", "Pet Frame", at(pet_frame("pet"), 430, 900))
     G = "1 Frames/2 Group Frames/"
     add(G + "1 Party Frames (5 cells)", "Party Frames", "Party Frames", at(party_frames(), 20, 300), group_count="4")
     add(G + "2 Raid Frames (5 x 5)", "Raid Frames", "Raid Frames", at(raid_frames(5, 5), 20, 520), group_count="25")

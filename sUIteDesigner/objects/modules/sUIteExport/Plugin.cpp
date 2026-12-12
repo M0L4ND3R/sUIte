@@ -1,7 +1,7 @@
 // sUIte Export module: entry point and the "suite.export" command.
 //
 // The host calls suite.export with:
-//   args[0]  the path of a fresh snapshot of the whole open design (.suiDoc format 6),
+//   args[0]  the path of a fresh snapshot of the whole open design (.suiDoc format 4 to 7),
 //            written by the host just before the call (objects/cache/export_snapshot.suiDoc)
 //   args[1]  the design's own saved path, or empty
 // and optionally, for automated tests (no window at all, messages go to the host log):
@@ -13,8 +13,9 @@
 //   2. Turn it into a design: frames, layers, roles, bindings (Build.cpp).
 //   3. Ask for the WoW Forever folder and the design's name, show what will be
 //      exported (Dialog.cpp).
-//   4. Find Interface\AddOns\sUIte in that folder (WowFind.cpp) and write the design
-//      into its Designs folder (Writer.cpp, Svg.cpp, Geometry.cpp).
+//   4. Find Interface\AddOns\sUIte in that folder (WowFind.cpp). Install the addon
+//      there if it is missing, or update it if the designer's copy is newer (Install.cpp).
+//   5. Write the design into its Designs folder (Writer.cpp, Svg.cpp, Geometry.cpp).
 
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -159,7 +160,12 @@ void RunExport(const wchar_t* const* args, uint32_t argCount) {
         // sUIteExport.diag next to the module: write what was read to the log
         Log(1, L"[diag] " + job.docSource + L": .suiDoc v" + std::to_wstring(job.doc.version) + L", " +
                    std::to_wstring(job.doc.objects.size()) + L" objects, " + std::to_wstring(job.doc.tree.size()) +
-                   L" tree items");
+                   L" tree items, page " + std::to_wstring(job.doc.pageW) + L" x " + std::to_wstring(job.doc.pageH));
+        if (!job.doc.docProps.empty()) {
+            std::wstring line = L"[diag] document";
+            for (const auto& kv : job.doc.docProps) line += L" " + kv.first + L"=" + kv.second;
+            Log(1, line);
+        }
         for (const TreeItem& t : job.doc.tree) {
             std::wstring line = L"[diag] item " + std::to_wstring(t.id) + L" parent " + std::to_wstring(t.parent) +
                                 L" kind " + std::to_wstring(t.kind) + (t.visible ? L"" : L" hidden") + L" '" + t.name +
@@ -191,11 +197,13 @@ void RunExport(const wchar_t* const* args, uint32_t argCount) {
             Log(2, t);
             return;
         }
-        std::wstring note;
-        if (!FindSuiteAddon(job.wowFolder, job.addonPath, note)) {
-            Log(2, L"Export stopped: " + note);
+        job.plan = PlanAddon(job.wowFolder);
+        if (job.plan.action == AddonPlan::Fail) {
+            Log(2, L"Export stopped: " + PlanStatus(job.plan));
             return;
         }
+        Log(1, PlanStatus(job.plan));
+        job.addonPath = job.plan.addonPath;
     } else if (!RunExportDialog(HostWindow(), job, preview)) {
         Log(1, L"Export cancelled.");
         return;
@@ -210,13 +218,29 @@ void RunExport(const wchar_t* const* args, uint32_t argCount) {
     }
     for (const std::wstring& l : design.summary) Log(1, l);
 
-    mem.wowFolder = job.wowFolder;
-    mem.lastName = job.designName;
-    if (!job.documentPath.empty()) mem.namesByDocument[job.documentPath] = job.designName;
-    SaveSettings(mem);
+    if (!job.silent) {   // automated tests don't change what the person last chose
+        mem.wowFolder = job.wowFolder;
+        mem.lastName = job.designName;
+        if (!job.documentPath.empty()) mem.namesByDocument[job.documentPath] = job.designName;
+        SaveSettings(mem);
+    }
+
+    // Install the addon, or update it, before the design goes into it.
+    std::wstring addonMessage;
+    if (!ApplyAddonPlan(job.plan, addonMessage)) {
+        ShowMessage(job, addonMessage + L"\n\nNothing was exported.", L"Export problem", MB_ICONWARNING);
+        return;
+    }
+    job.addonPath = job.plan.addonPath;
+    const bool freshAddon = job.plan.action == AddonPlan::Install || job.plan.action == AddonPlan::Update;
 
     std::wstring report;
     bool ok = WriteDesign(design, job.addonPath, report);
+    std::wstring head = addonMessage;
+    if (!head.empty() && head.back() != L'.') head += L".";
+    if (job.plan.action == AddonPlan::Install) head += L" It was copied to " + job.addonPath + L".";
+    if (freshAddon) head += L" Restart the game fully so it loads the new addon files.";
+    report = head + L"\n\n" + report;
     if (!design.warnings.empty()) {
         report += L"\n\nPlease check:";
         for (const std::wstring& w : design.warnings) report += L"\n  - " + w;
@@ -263,7 +287,7 @@ SuitePlugin_Entry(uint32_t requestedAbi, const SuiteHostApiV1*) {
     d.abi_version = SUITE_PLUGIN_ABI_VERSION;
     d.id = L"suite.export";
     d.name = L"sUIte Export";
-    d.version = L"2.0.0";
+    d.version = L"2.1.0";
     d.initialize = &sx::Initialize;
     d.shutdown = &sx::Shutdown;
     d.on_command = &sx::OnCommand;

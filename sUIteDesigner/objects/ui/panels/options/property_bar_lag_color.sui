@@ -1,0 +1,10 @@
+kind=color
+area=right.properties
+label=Lag colour
+id=bar_lag_color
+prop=bar.lag.color
+default=#B03A2E
+row=lag
+scope=action
+when=cast=1
+order=19

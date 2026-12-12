@@ -1,0 +1,7 @@
+kind=checkbox
+area=right.properties
+label=Spark at the fill edge
+id=bar_spark
+prop=bar.spark
+scope=action
+order=20

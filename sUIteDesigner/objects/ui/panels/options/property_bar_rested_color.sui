@@ -1,0 +1,10 @@
+kind=color
+area=right.properties
+label=Rested colour
+id=bar_rested_color
+prop=bar.rested.color
+default=#4C8DFF
+row=rested
+scope=action
+when=xp=1
+order=22

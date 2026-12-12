@@ -151,13 +151,38 @@ local function Absorbs(u)
     return nil
 end
 
-local function CastInfo(u)
-    local name, _, _, startMS, endMS
-    if UnitCastingInfo then name, _, _, startMS, endMS = UnitCastingInfo(u) end
-    if name then return name, startMS, endMS, false end
-    if UnitChannelInfo then name, _, _, startMS, endMS = UnitChannelInfo(u) end
-    if name then return name, startMS, endMS, true end
+-- Classic-style clients may only have CastingInfo() / ChannelInfo() for the player.
+local function Casting(u)
+    if UnitCastingInfo then return UnitCastingInfo(u) end
+    if CastingInfo and u == "player" then return CastingInfo() end
     return nil
+end
+local function Channeling(u)
+    if UnitChannelInfo then return UnitChannelInfo(u) end
+    if ChannelInfo and u == "player" then return ChannelInfo() end
+    return nil
+end
+
+-- name, startMS, endMS, isChannel, icon of what the unit is casting, or nil.
+-- (type() is used instead of a truth test, so a secret name still counts as casting.)
+local function CastInfo(u)
+    local name, _, icon, startMS, endMS = Casting(u)
+    if type(name) ~= "nil" then return name, startMS, endMS, false, icon end
+    name, _, icon, startMS, endMS = Channeling(u)
+    if type(name) ~= "nil" then return name, startMS, endMS, true, icon end
+    return nil
+end
+B.CastInfo = CastInfo
+
+-- The part of a cast that latency eats (the Lag Bar), as a share of the cast, 0..1.
+local function LagFraction(durationMS)
+    if not durationMS or durationMS <= 0 or not GetNetStats then return 0 end
+    local _, _, home, world = GetNetStats()
+    local ms = Num(world)
+    if not ms or ms <= 0 then ms = Num(home) or 0 end
+    local f = ms / durationMS
+    if f < 0 then f = 0 elseif f > 1 then f = 1 end
+    return f
 end
 
 local function Threat(u)
@@ -195,6 +220,8 @@ local UNIT_EVENTS_PRED = { "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_HEAL_PREDICTIO
 local UNIT_EVENTS_CAST = { "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_FAILED",
     "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_DELAYED", "UNIT_SPELLCAST_CHANNEL_START",
     "UNIT_SPELLCAST_CHANNEL_STOP", "UNIT_SPELLCAST_CHANNEL_UPDATE" }
+B.CAST_EVENTS = {}
+for _, e in ipairs(UNIT_EVENTS_CAST) do B.CAST_EVENTS[e] = true end
 local UNIT_EVENTS_THREAT = { "UNIT_THREAT_LIST_UPDATE", "UNIT_THREAT_SITUATION_UPDATE" }
 
 local function PercentPiece(pct)
@@ -306,13 +333,13 @@ local UNIT_TOKENS = {
 
     cast = { events = UNIT_EVENTS_CAST, fn = function(u)
         local name = CastInfo(u)
-        if not IsSecret(name) and name == nil then return "" end
+        if type(name) == "nil" then return "" end
         return "%s", name
     end },
     ["cast.time"] = { events = UNIT_EVENTS_CAST, poll = "fast", fn = function(u)
         local name, _, endMS = CastInfo(u)
         endMS = Num(endMS)
-        if not name or not endMS then return "" end
+        if type(name) == "nil" or not endMS then return "" end
         local left = endMS / 1000 - GetTime()
         if left < 0 then left = 0 end
         return "%.1f", left
@@ -538,8 +565,11 @@ function B.ParseId(id)
 end
 
 ---------------------------------------------------------------------------
--- Bar sources: return cur, max, heal, absorb, pctFn (cur/max may be secret)
+-- Bar sources: return cur, max, heal, absorb, pctFn, extra (cur/max may be secret).
+-- extra (optional, reused between calls): cast bars { casting, channel, duration },
+-- XP bars { rested }. A source with cast = true is a cast bar (hidden while idle).
 ---------------------------------------------------------------------------
+local castExtra, xpExtra = {}, {}
 local BAR_UNIT = {
     health = { events = UNIT_EVENTS_PRED, fn = function(u)
         return UnitHealth(u), UnitHealthMax(u), IncomingHeal(u), Absorbs(u), HealthPctFn(u)
@@ -547,21 +577,26 @@ local BAR_UNIT = {
     power = { events = UNIT_EVENTS_POWER, fn = function(u)
         return UnitPower(u), UnitPowerMax(u), nil, nil, PowerPctFn(u)
     end },
-    cast = { events = UNIT_EVENTS_CAST, poll = "frame", fn = function(u)
+    cast = { events = UNIT_EVENTS_CAST, poll = "frame", cast = true, fn = function(u)
         local name, startMS, endMS, channel = CastInfo(u)
+        castExtra.casting = type(name) ~= "nil"
+        castExtra.channel = channel == true
+        castExtra.duration = nil
         startMS, endMS = Num(startMS), Num(endMS)
-        if not name or not startMS or not endMS or endMS <= startMS then return 0, 1 end
+        if not castExtra.casting or not startMS or not endMS or endMS <= startMS then return 0, 1, nil, nil, nil, castExtra end
+        castExtra.duration = endMS - startMS
         local f = (GetTime() * 1000 - startMS) / (endMS - startMS)
         if f < 0 then f = 0 elseif f > 1 then f = 1 end
         if channel then f = 1 - f end
-        return f, 1
+        return f, 1, nil, nil, nil, castExtra
     end },
     threat = { events = UNIT_EVENTS_THREAT, poll = "slow", fn = function(u)
         local t = Num(Threat(u))
         return t or 0, 100
     end },
-    xp = { events = { "PLAYER_XP_UPDATE", "PLAYER_LEVEL_UP" }, fn = function()
-        return UnitXP("player"), UnitXPMax("player")
+    xp = { events = { "PLAYER_XP_UPDATE", "PLAYER_LEVEL_UP", "UPDATE_EXHAUSTION" }, fn = function()
+        xpExtra.rested = GetXPExhaustion and Num(GetXPExhaustion()) or nil
+        return UnitXP("player"), UnitXPMax("player"), nil, nil, nil, xpExtra
     end },
     ["xp.rested"] = { events = { "PLAYER_XP_UPDATE", "UPDATE_EXHAUSTION", "PLAYER_LEVEL_UP" }, fn = function()
         local cur, max, r = Num(UnitXP("player")), Num(UnitXPMax("player")), GetXPExhaustion and Num(GetXPExhaustion()) or 0
@@ -780,8 +815,11 @@ end
 ---------------------------------------------------------------------------
 -- Bar widgets
 --   w.single = { bar = StatusBar, clip = Frame, smooth = bool }   one bar filling in one direction
---   w.fill / w.heal / w.absorb = list of slices { bar = StatusBar, f0, f1 }
+--   w.singleHeal / singleAbsorb / singleRested / singleLag         its overlays (same shape)
+--   w.fill / w.heal / w.absorb / w.rested / w.lag = list of slices { bar = StatusBar, f0, f1, x, y, w, h, dir }
 --   w.fallback = single bar used when values are secret and curves are missing
+--   w.spark = { holder, glow, core }, w.sparkBox = { x, y, w, h, dir } (single bars)
+--   w.castFrame = what to hide while a cast bar's unit isn't casting (the layer, or a cast bar parent)
 ---------------------------------------------------------------------------
 local function SetSingle(s, cur, max)
     local bar = s.bar
@@ -822,20 +860,118 @@ function B.SetSlices(set, frac)
     end
 end
 
+-- The Lag Bar: `frac` of the bar at its end (a cast), or at its start (a channel,
+-- which empties towards the start). The overlay fills backwards for a cast.
+function B.SetLag(w, frac, channel)
+    frac = tonumber(frac) or 0
+    if w.singleLag then
+        local s = w.singleLag
+        local rev = (not channel) ~= (s.bar.sUIteRev == true)
+        if s.rev ~= rev then
+            s.rev = rev
+            pcall(s.bar.SetReverseFill, s.bar, rev)
+        end
+        SetSingle(s, frac, 1)
+    end
+    if w.lag then
+        local from = 1 - frac
+        for _, s in ipairs(w.lag) do
+            local v
+            if channel then v = (frac - s.f0) / (s.f1 - s.f0) else v = (s.f1 - from) / (s.f1 - s.f0) end
+            if v < 0 then v = 0 elseif v > 1 then v = 1 end
+            local rev = (not channel) ~= (s.bar.sUIteRev == true)
+            if s.rev ~= rev then
+                s.rev = rev
+                pcall(s.bar.SetReverseFill, s.bar, rev)
+                s.v = nil
+            end
+            if s.v ~= v then
+                s.v = v
+                s.bar:SetValue(v)
+            end
+        end
+    end
+end
+
+-- The spark: a bright line across the bar at its fill edge (frac 0..1, nil hides it).
+local SPARK_GLOW, SPARK_CORE = 7, 2
+function B.PlaceSpark(w, frac)
+    local sp = w.spark
+    if not sp then return end
+    if type(frac) ~= "number" or frac <= 0.001 or frac >= 0.999 then
+        sp.holder:Hide()
+        return
+    end
+    local box, t
+    if w.fill and #w.fill > 0 then
+        for _, s in ipairs(w.fill) do
+            if frac >= s.f0 and frac <= s.f1 then box = s break end
+        end
+        if not box or not box.w then sp.holder:Hide() return end
+        t = (frac - box.f0) / math.max(0.0001, box.f1 - box.f0)
+    else
+        box, t = w.sparkBox, frac
+        if not box then sp.holder:Hide() return end
+    end
+    local x, y, bw, bh, dir = box.x or 0, box.y or 0, box.w or 1, box.h or 1, tostring(box.dir or "RIGHT"):upper()
+    local cx, cy, across, vertical
+    if dir == "UP" or dir == "DOWN" then
+        cx, cy = x + bw / 2, (dir == "DOWN") and (y + t * bh) or (y + (1 - t) * bh)
+        across, vertical = bw, true
+    else
+        cx, cy = (dir == "LEFT") and (x + (1 - t) * bw) or (x + t * bw), y + bh / 2
+        across, vertical = bh, false
+    end
+    for _, part in ipairs({ { sp.glow, SPARK_GLOW }, { sp.core, SPARK_CORE } }) do
+        local tex, along = part[1], part[2]
+        tex:ClearAllPoints()
+        tex:SetPoint("CENTER", w.frame, "TOPLEFT", cx, -cy)
+        if vertical then tex:SetSize(across, along) else tex:SetSize(along, across) end
+    end
+    sp.holder:Show()
+end
+
+-- Cast bars are hidden while the unit isn't casting (and shown while frames are unlocked).
+function B.ShowCast(w, on)
+    local target = w.castFrame
+    if not target then return end
+    if on or S.unlocked then
+        if target.sUIteDef and not target.sUIteOn then return end   -- a parent that is turned off
+        if not target:IsShown() then
+            if InCombatLockdown() and target.IsProtected and target:IsProtected() then return end
+            target:Show()
+        end
+    elseif target:IsShown() then
+        if InCombatLockdown() and target.IsProtected and target:IsProtected() then return end
+        target:Hide()
+    end
+end
+
 local function ShowSets(w, on)
-    for _, set in ipairs({ w.fill, w.heal, w.absorb }) do
-        for _, s in ipairs(set) do s.bar:SetShown(on) end
+    for _, set in pairs({ w.fill or false, w.heal or false, w.absorb or false, w.rested or false, w.lag or false }) do
+        if set then
+            for _, s in ipairs(set) do s.bar:SetShown(on) end
+        end
     end
     if w.fallback then w.fallback.bar:SetShown(not on) end
 end
 
 local function UpdateBar(w)
-    local cur, max, heal, absorb, pctFn = w.def.fn(w.unit)
+    local cur, max, heal, absorb, pctFn, extra = w.def.fn(w.unit)
+    if w.def.cast then
+        local casting = type(extra) == "table" and extra.casting == true
+        B.ShowCast(w, casting)
+        if w.lagOn then
+            B.SetLag(w, casting and LagFraction(extra.duration) or 0, casting and extra.channel)
+        end
+    end
+    local rested = type(extra) == "table" and Num(extra.rested) or 0
     if w.single then
         SetSingle(w.single, cur, max)
+        local c, m = Num(cur), Num(max)
+        local known = c ~= nil and m ~= nil and m > 0
         if w.singleHeal or w.singleAbsorb then
-            local c, m = Num(cur), Num(max)
-            if c and m and m > 0 then
+            if known then
                 local h = c + (Num(heal) or 0)
                 if w.singleHeal then SetSingle(w.singleHeal, math.min(h, m), m) end
                 if w.singleAbsorb then SetSingle(w.singleAbsorb, math.min(h + (Num(absorb) or 0), m), m) end
@@ -845,6 +981,10 @@ local function UpdateBar(w)
                 if w.singleAbsorb then SetSingle(w.singleAbsorb, 0, 1) end
             end
         end
+        if w.singleRested then
+            if known then SetSingle(w.singleRested, math.min(c + rested, m), m) else SetSingle(w.singleRested, 0, 1) end
+        end
+        if w.spark then B.PlaceSpark(w, known and c / m or nil) end
         return
     end
     if not IsSecret(cur) and not IsSecret(max) then
@@ -857,8 +997,12 @@ local function UpdateBar(w)
         local a = Num(absorb) or 0
         if w.heal then B.SetSlices(w.heal, max > 0 and math.min(1, (cur + h) / max) or 0) end
         if w.absorb then B.SetSlices(w.absorb, max > 0 and math.min(1, (cur + h + a) / max) or 0) end
+        if w.rested then B.SetSlices(w.rested, max > 0 and math.min(1, (cur + rested) / max) or 0) end
+        if w.spark then B.PlaceSpark(w, f) end
         return
     end
+    if w.spark then w.spark.holder:Hide() end
+    B.SetSlices(w.rested, 0)
     -- Secret values: no math. Each slice asks the game how full it is.
     if pctFn and curvesOk then
         if w.showingFallback then ShowSets(w, true); w.showingFallback = false end
@@ -891,11 +1035,17 @@ function B.AttachBar(w, source)
     if unit then w.units[unit] = true end
     for _, e in ipairs(def.events or {}) do w.events[e] = true end
     w.poll = def.poll
+    w.lagOn = (w.lag ~= nil or w.singleLag ~= nil) and def.cast == true
+    if not def.cast then w.castFrame = nil end
     w.clear = function(self)
         if self.single then SetSingle(self.single, 0, 0) end
         if self.singleHeal then SetSingle(self.singleHeal, 0, 0) end
         if self.singleAbsorb then SetSingle(self.singleAbsorb, 0, 0) end
-        B.SetSlices(self.fill, 0); B.SetSlices(self.heal, 0); B.SetSlices(self.absorb, 0)
+        if self.singleRested then SetSingle(self.singleRested, 0, 0) end
+        B.SetSlices(self.fill, 0); B.SetSlices(self.heal, 0); B.SetSlices(self.absorb, 0); B.SetSlices(self.rested, 0)
+        if self.lagOn then B.SetLag(self, 0, false) end
+        if self.spark then self.spark.holder:Hide() end
+        if self.def and self.def.cast then B.ShowCast(self, false) end
     end
     B.Register(w)
     B.Update(w)

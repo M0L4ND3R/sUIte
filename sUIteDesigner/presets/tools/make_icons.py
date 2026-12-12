@@ -195,6 +195,11 @@ ICONS = {
                  "C17.2,16.1 16.3,17.2 16.3,19.6 V20.5", fill="none", stroke=W, width=3.6)
     + circle(16.3, 26.3, 2.3),
     "options": gear(),
+    # Frames / Layers tree: show / hide a parent or layer (drawn small, next to the name)
+    "eye": path("M2.5,16 C6.5,8.5 11,6 16,6 C21,6 25.5,8.5 29.5,16 C25.5,23.5 21,26 16,26 C11,26 6.5,23.5 2.5,16 Z", fill="none", stroke=W, width=2.4)
+    + circle(16, 16, 5.2),
+    "eye_off": path("M2.5,16 C6.5,8.5 11,6 16,6 C21,6 25.5,8.5 29.5,16 C25.5,23.5 21,26 16,26 C11,26 6.5,23.5 2.5,16 Z", fill="none", stroke=G, width=2.0)
+    + line(5, 27, 27, 5, G, 2.4),
 }
 
 

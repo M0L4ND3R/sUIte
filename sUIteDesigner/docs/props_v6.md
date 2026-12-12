@@ -134,3 +134,72 @@ Folders can nest up to three levels: `presets/elements/<Category>/<Sub-category>
   A button whose icon file is missing shows its label instead.
 - The bubble appears when the pointer rests on a button for about half a second. It appears straight away when you move from one button to the next.
 - **Help** turns the bubbles on and off. The choice is kept in `objects/cache/ui_state.txt`, which is not in git.
+
+## Format 7: document properties (2026-12-12)
+
+Format 7 is format 6 plus one block at the very end of the file, after the last tree item:
+
+| Type | Field |
+|---|---|
+| `uint32` | `docPropCount` |
+| `docPropCount` times | `uint32 keyLength`, the key in UTF-16, `uint32 valueLength`, the value in UTF-16 (same as tree item properties) |
+
+Readers accept 4–7. A file without the block (format 6 or older) means 1920 x 1080, 16:9.
+
+| Key | Values | Meaning |
+|---|---|---|
+| `screen.res` | `480`, `720`, `1080`, `1440`, `2160`, `4320`, `8640` | The resolution picked above the canvas (480p, 720p, 1080p, 2K, 4K, 8K, 16K). It is the screen height in pixels. |
+| `screen.aspect` | `W:H`, for example `16:9`, `21:9`, `32:9`, `4:3`, `9:16` | The aspect ratio picked above the canvas. |
+| `screen.width`, `screen.height` | pixels | The in-game screen bounds on the canvas (height = `screen.res`, width = height x aspect, rounded to even). **Readers use these two.** The exporter writes the page at this size and the addon scales the page to the real screen. |
+
+Changing the resolution scales the whole design with it, so it looks the same. Changing the aspect ratio only changes the width of the bounds.
+
+## Opacity (any parent or layer)
+
+| Key | Values | Meaning |
+|---|---|---|
+| `opacity` | 0–100 | Default 100. On a parent, it scales every layer in it. |
+| `opacity.break` | `1`/`0` | **Limit Break**, layers only. Off: the layer shows at `layer x parent / 100`, so it can never be more visible than its parent. On: the layer ignores the parent's opacity and uses its own. The checkbox is only shown while the parent is below 100. |
+
+Effective alpha of a layer = `opacity.break == 1 ? layer : layer * parent / 100` (as 0–1: divide by 100).
+
+## Cast bars, XP bars (Action Layers)
+
+| Key | Values | Meaning |
+|---|---|---|
+| `bar.lag` | `1`/`0` | **Lag Bar** (like Quartz): the part at the end of a cast that your latency eats, drawn over the end of the bar. Default `1` when `bar.source` ends in `.cast`. |
+| `bar.lag.color` | `#RRGGBB` | Default `#B03A2E`. |
+| `bar.spark` | `1`/`0` | A bright line at the fill edge. Default `1` for cast bars, `0` otherwise. |
+| `bar.rested` | `1`/`0` | XP bars: show rested XP after the fill. Default `1` when `bar.source` is `uf.player.xp`. |
+| `bar.rested.color` | `#RRGGBB` | Default `#4C8DFF`. |
+
+### New layer role
+
+| Key | Meaning |
+|---|---|
+| `role=casticon`, `casticon.unit=<unit>` | The icon of the spell the unit is casting, clipped to the region. Hidden when it isn't casting. |
+
+## Hidden until opened
+
+A parent whose shapes all lie **outside** the screen bounds is not on screen at the start. Settings windows and other panels that should not always be visible are drawn there. In game, the addon hides such a parent at login and shows it centred on the screen when it is opened (a Settings Window opens with `/suite settings` and from its links; other parents open from a Settings Window that links them).
+
+## Complete UIs (Presets)
+
+Complete, ready-to-export UIs are packages in `presets/store/<Name>/` (`design.suiDoc`, `thumbnail.png`, `info.txt`). **Presets** opens them as a project. They are built by `presets/tools/make_full_uis.py`.
+
+## Designer: Frames / Layers tree and the Canvas title row (2026-12-12)
+
+- **Eye** (right end of every row): shows or hides a parent or layer. Hiding a parent hides all its layers. Hidden items are not exported. One undo step.
+- **Fold** (the arrow before a parent's name): folds the parent's layers away. A folded parent shows how many layers it holds. Folding is not saved in the file.
+- **Scrolling**: the mouse wheel over the tree scrolls it; a scroll bar appears when the rows don't fit. Selecting something on the canvas scrolls its row into view.
+- **Move a layer**: drag a layer row onto a parent row (it becomes that parent's first layer) or between two layers (upper or lower half of a row). Its shapes go with it and their drawing order follows the tree. A name that is already used in the new parent gets a number. Esc cancels. One undo step.
+- **Code / Preview** (Canvas title row): texts show their tokens (`[Player Name]`) or the sample values (`Aileena Falanaar`). Thumbnails always use Preview.
+- **Resolution** and **Aspect** (Canvas title row): set `screen.res`, `screen.aspect`, `screen.width` and `screen.height` (format 7, see above). The list holds 480p, 720p, 1080p, 2K (1440p), 4K, 8K and 16K, and the ratios 4:3, 5:4, 3:2, 1:1, 16:10, 16:9, 17:9, 21:9 (64:27 and 43:18), 24:10, 32:10, 32:9, 48:9, 48:10 and portrait 9:16, 10:16, 3:4.
+- **Options > Hide other layers while editing**: while a layer is selected, the other layers of its parent are not drawn. The choice is kept in `objects/cache/ui_state.txt` (`solo_layers`), as is Code / Preview (`text_code`).
+- **Properties**:
+  - Opacity (parents and layers).
+  - Limit Break (layers, only while the parent is below 100 %).
+  - Lag Bar and its colour (cast bars).
+  - Spark (bars).
+  - Rested XP and its colour (XP bars).
+  - "Cast icon of" (`role=casticon`).

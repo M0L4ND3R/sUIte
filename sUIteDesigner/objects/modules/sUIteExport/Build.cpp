@@ -3,7 +3,8 @@
 //
 // Everything comes from the snapshot: parent names and types, layer kinds
 // (Visual / Action), and the format 6 properties (role, text.value, bar.source,
-// portrait.unit, code, settings.links, ...; see docs/props_v6.md). Files saved by
+// portrait.unit, code, settings.links, opacity, bar.lag, ...; see docs/props_v6.md).
+// Format 7 adds the page size (screen.width / screen.height). Files saved by
 // older designers (format 4 and 5) have no properties; for those, a layer's name
 // still gives a hint ("Health Bar", "Name Text", ...), as before.
 
@@ -240,6 +241,7 @@ Role RoleFrom(const std::wstring& r) {
     if (s == L"meter") return Role::Meter;
     if (s == L"custom") return Role::Custom;
     if (s == L"bar") return Role::Bar;
+    if (s == L"casticon") return Role::CastIcon;
     return Role::Picture;
 }
 
@@ -254,6 +256,7 @@ const wchar_t* RoleLabel(Role r) {
         case Role::Aura: return L"auras";
         case Role::Meter: return L"meter";
         case Role::Custom: return L"custom code";
+        case Role::CastIcon: return L"cast icon";
         default: return L"picture";
     }
 }
@@ -288,6 +291,20 @@ std::wstring SourceLabel(const std::wstring& id) {
 
 bool IsPathLine(const Shape& s, const TreeItem& layer) {
     return layer.kind == 4 && s.type == 2 && !s.closed;
+}
+
+bool EndsWith(const std::wstring& s, const std::wstring& tail) {
+    return s.size() >= tail.size() && s.compare(s.size() - tail.size(), tail.size(), tail) == 0;
+}
+
+// "opacity" (0-100, default 100) as 0..1.
+double Opacity(const TreeItem& it) {
+    double v = ToNumber(Trim(it.Prop(L"opacity")), 100);
+    return std::max(0.0, std::min(100.0, v)) / 100.0;
+}
+
+std::wstring Percent(double alpha) {
+    return std::to_wstring(static_cast<int>(std::lround(alpha * 100))) + L"%";
 }
 
 }  // namespace
@@ -426,6 +443,8 @@ Design BuildDesign(const Doc& doc, const std::wstring& name) {
     Design d;
     d.name = Trim(name).empty() ? L"My Design" : Trim(name);
     d.safe = SafeName(d.name);
+    d.pageW = doc.pageW;
+    d.pageH = doc.pageH;
     const Catalogue& cat = Sources();
 
     std::map<uint64_t, const TreeItem*> items;
@@ -478,6 +497,7 @@ Design BuildDesign(const Doc& doc, const std::wstring& name) {
         }
         p.actionbarCount = std::max(1, std::min(8, static_cast<int>(ToNumber(pt.Prop(L"actionbar.count"), 1))));
         p.actionbarButtons = std::max(1, std::min(12, static_cast<int>(ToNumber(pt.Prop(L"actionbar.buttons"), 12))));
+        const double parentAlpha = Opacity(pt);
 
         // Layers in drawing order (the order their shapes appear in the document).
         std::vector<const TreeItem*> layerItems;
@@ -507,6 +527,8 @@ Design BuildDesign(const Doc& doc, const std::wstring& name) {
             l.item = &li;
             l.name = lname;
             l.id = Unique(IdFrom(lname, L"layer"), layerIds);
+            // Effective opacity: layer x parent, unless the layer has Limit Break (opacity.break = 1).
+            l.alpha = li.Prop(L"opacity.break") == L"1" ? Opacity(li) : Opacity(li) * parentAlpha;
             const bool action = li.kind == 4 || li.type == L"Action Layer" || li.type == L"Active Layer" ||
                                 li.type == L"Progress Bar";
             for (const Shape* s : byLayer[li.id]) {
@@ -563,6 +585,23 @@ Design BuildDesign(const Doc& doc, const std::wstring& name) {
                     std::wstring hc = li.Prop(L"bar.heal.color"), ac = li.Prop(L"bar.absorb.color");
                     if (IsColor(hc)) l.healColor = hc;
                     if (IsColor(ac)) l.absorbColor = ac;
+                    // Cast bars: Lag Bar (latency zone) and spark. XP bars: rested XP after the fill.
+                    const bool cast = EndsWith(l.source, L".cast");
+                    const bool xp = l.source == L"uf.player.xp";
+                    l.lag = li.Prop(L"bar.lag", cast ? L"1" : L"0") == L"1";
+                    l.spark = li.Prop(L"bar.spark", cast ? L"1" : L"0") == L"1";
+                    l.rested = li.Prop(L"bar.rested", xp ? L"1" : L"0") == L"1";
+                    std::wstring lc = li.Prop(L"bar.lag.color"), rc = li.Prop(L"bar.rested.color");
+                    if (IsColor(lc)) l.lagColor = lc;
+                    if (IsColor(rc)) l.restedColor = rc;
+                    if (l.lag && !cast) {
+                        d.warnings.push_back(label + L" has a Lag Bar, but only cast bars have one; it was left out.");
+                        l.lag = false;
+                    }
+                    if (l.rested && !xp) {
+                        d.warnings.push_back(label + L" shows rested XP, but only the player's XP bar can; it was left out.");
+                        l.rested = false;
+                    }
                     double sample = 0.7;
                     auto bs = cat.bars.find(l.source);
                     if (bs != cat.bars.end()) sample = ToNumber(bs->second.sample, 0.7);
@@ -607,6 +646,9 @@ Design BuildDesign(const Doc& doc, const std::wstring& name) {
                     }
                     if (l.heal) line += L" + heals";
                     if (l.absorb) line += L" + shields";
+                    if (l.rested) line += L" + rested XP";
+                    if (l.lag) line += L" + lag";
+                    if (l.spark) line += L" + spark";
                     break;
                 }
                 case Role::Text: {
@@ -649,6 +691,13 @@ Design BuildDesign(const Doc& doc, const std::wstring& name) {
                     l.mapShape = (l.mapShape == L"circle" || l.mapShape == L"oval") ? L"circle" : L"square";
                     line += L" of " + l.unit + L" (" + l.mapShape + L")";
                     break;
+                case Role::CastIcon:
+                    l.unit = Lower(Trim(li.Prop(L"casticon.unit")));
+                    if (l.unit.empty() || !KnownUnit(l.unit)) l.unit = partUnit;
+                    l.mapShape = Lower(li.Prop(L"shape.kind"));
+                    l.mapShape = (l.mapShape == L"circle" || l.mapShape == L"oval") ? L"circle" : L"square";
+                    line += L" of " + l.unit + L" (" + l.mapShape + L", only while casting)";
+                    break;
                 case Role::Elite:
                     l.unit = Lower(Trim(li.Prop(L"elite.unit")));
                     if (l.unit.empty() || !KnownUnit(l.unit)) l.unit = p.unit.empty() ? L"target" : p.unit;
@@ -689,6 +738,7 @@ Design BuildDesign(const Doc& doc, const std::wstring& name) {
                 default:
                     break;
             }
+            if (l.alpha < 1) line += L", opacity " + Percent(l.alpha) + (l.alpha <= 0 ? L" (invisible)" : L"");
             lines.push_back(line);
             p.layers.push_back(std::move(l));
         }
@@ -718,6 +768,18 @@ Design BuildDesign(const Doc& doc, const std::wstring& name) {
                 l.x0 = p.x0; l.y0 = p.y0; l.x1 = p.x1; l.y1 = p.y1;
             }
         }
+        // Hidden until opened: every shape lies outside the page (docs/props_v6.md).
+        bool anyShape = false, onPage = false;
+        for (const OutLayer& l : p.layers) {
+            for (const Shape* s : l.shapes) {
+                double pad = s->strokeWidth / 2;
+                anyShape = true;
+                if (s->box.x1 + pad > 0 && s->box.x0 - pad < d.pageW && s->box.y1 + pad > 0 && s->box.y0 - pad < d.pageH) {
+                    onPage = true;
+                }
+            }
+        }
+        p.offscreen = anyShape && !onPage;
 
         // What this parent provides; two active designs that provide the same thing conflict in game.
         std::set<std::wstring> slots;
@@ -734,6 +796,7 @@ Design BuildDesign(const Doc& doc, const std::wstring& name) {
         std::wstring head = L"Frame '" + pname + L"' (" + p.type;
         if (!p.unit.empty() && p.group.empty()) head += L", follows " + p.unit;
         if (!p.group.empty()) head += L", " + std::to_wstring(p.groupCount) + L" " + p.group + L" cells";
+        if (p.offscreen) head += L", outside the page: hidden until opened, then centred";
         head += L")";
         d.summary.push_back(head);
         d.summary.insert(d.summary.end(), lines.begin(), lines.end());
@@ -764,6 +827,19 @@ Design BuildDesign(const Doc& doc, const std::wstring& name) {
             else d.warnings.push_back(L"Settings Window '" + p.name + L"' links to '" + link + L"', which is not exported.");
         }
         p.links = mapped;
+    }
+    // A parent outside the page only appears when something opens it.
+    for (const OutParent& p : d.parents) {
+        if (!p.offscreen || p.settingsWindow) continue;
+        bool linked = false;
+        for (const OutParent& o : d.parents) {
+            if (o.settingsWindow && std::find(o.links.begin(), o.links.end(), p.id) != o.links.end()) linked = true;
+        }
+        if (!linked) {
+            d.warnings.push_back(L"Frame '" + p.name + L"' lies outside the page, so it is hidden until opened, but no "
+                                 L"Settings Window in this design links it. Link it in a Settings Window (settings.links) "
+                                 L"or move it onto the page.");
+        }
     }
     if (d.parents.empty()) d.errors.push_back(L"There is nothing to export: no visible frame has a visible shape.");
     return d;

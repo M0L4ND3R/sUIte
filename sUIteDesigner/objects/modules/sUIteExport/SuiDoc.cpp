@@ -1,4 +1,4 @@
-// sUIte Export module: reads a .suiDoc file (format 4, 5 or 6).
+// sUIte Export module: reads a .suiDoc file (format 4, 5, 6 or 7).
 //
 // Layout (little endian, see build/src/Document.cpp and docs/props_v6.md):
 //   "SUITEDOC" uint32 version uint32 objectCount
@@ -12,6 +12,9 @@
 //   per item: uint64 id, uint64 parent, uint32 kind, uint8 visible, uint8 locked,
 //     uint32 len + UTF-16 name, uint32 len + UTF-16 componentType,
 //     [v6+] uint32 propCount, propCount x (uint32 len + UTF-16 key, uint32 len + UTF-16 value)
+//   [v7+] uint32 docPropCount, docPropCount x (uint32 len + UTF-16 key, uint32 len + UTF-16 value)
+//     document properties: screen.res, screen.aspect, screen.width, screen.height (the page size;
+//     a file without them means 1920 x 1080)
 
 #include "Model.h"
 
@@ -71,6 +74,20 @@ private:
 
 bool Finite(double v) { return std::isfinite(v) != 0 && std::fabs(v) < 1e9; }
 
+// A page size in pixels ("2560", "1080.0"); fallback when it is missing or not a sensible size.
+int PageSize(const std::wstring& s, int fallback) {
+    double v = 0;
+    bool any = false;
+    for (wchar_t c : s) {
+        if (c == L' ') continue;
+        if (c < L'0' || c > L'9') break;
+        v = v * 10 + (c - L'0');
+        any = true;
+    }
+    if (!any || v < 16 || v > 65536) return fallback;
+    return static_cast<int>(v);
+}
+
 // Rectangles and ellipses store two corner points; they become ordinary closed paths.
 void CornersToPath(Shape& s, const std::vector<Pt>& pts) {
     if (pts.size() < 2) return;
@@ -126,9 +143,10 @@ bool ReadSuiDoc(const std::wstring& path, Doc& doc, std::wstring& error) {
         error = L"The design file is too short.";
         return false;
     }
-    if (version < 4 || version > 6) {
+    if (version < 4 || version > 7) {
         error = L"The design file uses format " + std::to_wstring(version) +
-                L". This exporter reads formats 4 to 6. Save the design again with this sUIte Designer.";
+                L". This exporter reads formats 4 to 7. Update the sUIte Export module, or save the design again "
+                L"with this sUIte Designer.";
         return false;
     }
     if (count > 1000000) {
@@ -224,6 +242,19 @@ bool ReadSuiDoc(const std::wstring& path, Doc& doc, std::wstring& error) {
         it.visible = visible != 0;
         it.locked = locked != 0;
         doc.tree.push_back(std::move(it));
+    }
+    if (version >= 7 && !r.AtEnd()) {
+        uint32_t docCount = 0;
+        if (!r.Get(docCount) || docCount > 10000) return broken(L"document properties");
+        for (uint32_t k = 0; k < docCount; ++k) {
+            std::wstring key, value;
+            if (!r.Text(key) || !r.Text(value)) return broken(L"document property");
+            doc.docProps.push_back({key, value});
+        }
+    }
+    for (const auto& kv : doc.docProps) {
+        if (kv.first == L"screen.width") doc.pageW = PageSize(kv.second, doc.pageW);
+        else if (kv.first == L"screen.height") doc.pageH = PageSize(kv.second, doc.pageH);
     }
     if (!r.AtEnd()) {
         Log(1, L"The design file has " + std::to_wstring(bytes.size() - r.Offset()) +

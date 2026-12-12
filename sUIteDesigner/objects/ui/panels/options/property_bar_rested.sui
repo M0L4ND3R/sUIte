@@ -1,0 +1,9 @@
+kind=checkbox
+area=right.properties
+label=Rested XP
+id=bar_rested
+prop=bar.rested
+row=rested
+scope=action
+when=xp=1
+order=21

@@ -15,9 +15,11 @@ local ADDON_NAME = ...
 sUIte = sUIte or {}
 local S = sUIte
 
-S.VERSION = "0.2.0"
+S.VERSION = "0.3.0"
 S.FORMAT = 2                      -- newest export format this addon understands
-S.DESIGN_W, S.DESIGN_H = 1920, 1080
+S.DESIGN_W, S.DESIGN_H = 1920, 1080   -- the page size when a layout doesn't give one (design = { width, height })
+S.roots = {}                      -- one "design screen" per page size ("2560x1080" -> frame), see S.RootFor
+S.opened = {}                     -- parents outside the page that were opened this session (key -> true)
 S.layouts = {}                    -- every registered layout and design, in load order
 S.parents = {}                    -- parent frames on screen (for unlock / reset)
 S.conflicts = {}                  -- conflicts between active designs (see ComputeConflicts)
@@ -298,6 +300,8 @@ end
 -- Per-frame settings (Settings window): hidden and scale
 ---------------------------------------------------------------------------
 function S.FrameHidden(f)
+    -- A parent drawn outside the page is hidden until something opens it (S.SetOpened).
+    if f.sUIteDef and f.sUIteDef.offscreen and not f.sUIteSettings and not S.opened[f.sUIteKey] then return true end
     if sUIteDB.parentHidden[f.sUIteKey] then return true end
     for _, sec in ipairs(f.sUIteSections or {}) do
         if sUIteDB.sectionHidden[sec] then return true end
@@ -314,21 +318,68 @@ function S.FrameScale(f)
     return s
 end
 
----------------------------------------------------------------------------
--- Root frame: a 1920x1080 "design screen" scaled to fit the game window.
----------------------------------------------------------------------------
-function S.UpdateRootScale()
-    local root = S.root
-    if not root then return end
+-- Opens or closes a parent that lies outside the page ("hidden until opened"). It
+-- opens centred on the screen and closes again at the next login.
+function S.SetOpened(key, on)
     if InCombatLockdown() then
-        -- The root holds secure unit buttons, so it can't be rescaled in combat.
+        S.Print("You can't open or close frames in combat.")
+        return false
+    end
+    S.opened[key] = on and true or nil
+    if on then sUIteDB.parentHidden[key] = nil end
+    return S.ApplyActive(true)
+end
+
+function S.IsOpened(key)
+    return S.opened[key] == true
+end
+
+---------------------------------------------------------------------------
+-- Root frames: the design's page (design.width x design.height, 1920x1080 when
+-- a layout doesn't say) as a "design screen", scaled to fit the game window
+-- with its proportions kept. Designs with different page sizes get one root each.
+---------------------------------------------------------------------------
+function S.PageSize(layout)
+    local d = type(layout) == "table" and type(layout.design) == "table" and layout.design or {}
+    local w, h = tonumber(d.width), tonumber(d.height)
+    if not w or w < 16 then w = S.DESIGN_W end
+    if not h or h < 16 then h = S.DESIGN_H end
+    return w, h
+end
+
+local function ScaleRoot(root, w, h, extra)
+    root:SetScale(math.min(w / root.sUIteW, h / root.sUIteH) * extra)
+end
+
+function S.UpdateRootScale()
+    if not S.root then return end
+    if InCombatLockdown() then
+        -- The roots hold secure unit buttons, so they can't be rescaled in combat.
         S.pendingScale = true
         return
     end
     local w, h = UIParent:GetWidth(), UIParent:GetHeight()
     if not w or w <= 0 or not h or h <= 0 then return end
     local extra = tonumber(sUIteDB and sUIteDB.globalScale) or 1
-    root:SetScale(math.min(w / S.DESIGN_W, h / S.DESIGN_H) * extra)
+    for _, root in pairs(S.roots) do ScaleRoot(root, w, h, extra) end
+end
+
+-- The root frame for a layout's page size (made the first time it is needed).
+function S.RootFor(layout)
+    local pw, ph = S.PageSize(layout)
+    local key = pw .. "x" .. ph
+    local root = S.roots[key]
+    if root then return root end
+    root = CreateFrame("Frame", nil, UIParent)
+    root:SetSize(pw, ph)
+    root:SetPoint("CENTER")
+    root.sUIteW, root.sUIteH = pw, ph
+    S.roots[key] = root
+    local w, h = UIParent:GetWidth(), UIParent:GetHeight()
+    if w and w > 0 and h and h > 0 and not InCombatLockdown() then
+        ScaleRoot(root, w, h, tonumber(sUIteDB and sUIteDB.globalScale) or 1)
+    end
+    return root
 end
 
 function S.BuildLayout(layout)
@@ -388,6 +439,8 @@ function S.TryBuild()
         S.root = CreateFrame("Frame", "sUIteRoot", UIParent)
         S.root:SetSize(S.DESIGN_W, S.DESIGN_H)
         S.root:SetPoint("CENTER")
+        S.root.sUIteW, S.root.sUIteH = S.DESIGN_W, S.DESIGN_H
+        S.roots[S.DESIGN_W .. "x" .. S.DESIGN_H] = S.root
     end
     S.UpdateRootScale()
     S.built = true

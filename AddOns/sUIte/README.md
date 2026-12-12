@@ -1,12 +1,13 @@
-# sUIte (addon) — v0.2.0, not yet tested in game
+# sUIte (addon) — v0.3.0, not yet tested in game
 
 The in-game half of sUIte Designer. It loads the designs you export from the designer and builds their frames: pictures, bars that fill along any line, live texts, portraits, the minimap, action bars, group frames, a settings window and small pieces of custom code.
 
 ## Install
 
-1. Copy **`sUIte`** into `World of Warcraft/<your WoW Forever folder>/Interface/AddOns/`.
-2. In sUIte Designer, click **Export**, pick your WoW Forever folder and a design name. The designer finds `Interface\AddOns\sUIte` by itself and writes the design into `sUIte\Designs\<Name>\`.
-3. Start the game. After a **new** design, restart the game fully (a `/reload` doesn't find new files). After exporting a design again, `/reload` is enough.
+1. In sUIte Designer, click **Export**, pick your WoW Forever folder and a design name. The designer finds `Interface\AddOns` by itself. If sUIte isn't installed there, it copies this addon in; if an older sUIte is installed (a lower `## Version:` in `sUIte.toc`), it updates it. Your exported designs in `sUIte\Designs\` are never touched by an update. Then it writes the design into `sUIte\Designs\<Name>\`.
+2. Start the game. After a **new** design or a new/updated addon, restart the game fully (a `/reload` doesn't find new files). After exporting a design again, `/reload` is enough.
+
+You can still copy **`sUIte`** into `World of Warcraft/<your WoW Forever folder>/Interface/AddOns/` by hand.
 
 Older layout folders (`sUIte_Presets`, `sUIte_Layout_<Name>`) still work. Keep them next to `sUIte` and they show up in the same lists.
 
@@ -37,6 +38,10 @@ None of this can be changed in combat, because unit frames and action buttons ar
 
 - **Pictures**: every shape becomes an SVG drawn with `CreateVectorGraphics`.
 - **Bars** for health, power, cast, threat, XP, rested XP, reputation, breath and fatigue. A bar with a **Pathing line** fills along that line, around corners and curves. Health bars also show incoming heals and shields.
+- **Cast bars** like Quartz: hidden while the unit isn't casting (a frame that is only a cast bar hides as a whole), a **Lag Bar** (your latency, drawn over the end of a cast or the start of a channel) and a **spark** at the fill edge. A **cast icon** layer shows the spell's icon while casting. **XP bars** show rested XP after the fill.
+- **Opacity** per frame and layer, as set in the designer.
+- **Any page size**: the designer's screen bounds (2K, 21:9, ...) are scaled to fit your screen.
+- **Hidden until opened**: frames drawn outside the page (settings windows, panels) are hidden at login and open centred on the screen: `/suite settings`, or the **Open** box of a settings window that links them.
 - **Texts** with live values, for example `{uf.target.name} {uf.target.health.percent}`. See `EXPORT_FORMAT.md` for every id. Unknown ids just show nothing.
 - **Portrait** (round if the client supports masks, otherwise square), **elite marker** (only on elite, rare and boss units), **minimap** (the game's minimap moved into your box, round or square), **action bars** (1–8 rows of real action buttons; the first row uses your normal action bar keys), **buffs** (a simple row of icons) and **meter** placeholders.
 - **Group frames**: party, raid, boss and arena frames are built once per member.
@@ -45,9 +50,9 @@ None of this can be changed in combat, because unit frames and action buttons ar
 
 ## Files
 
-- `Core.lua`: `sUIte.RegisterDesign` / `sUIte.RegisterLayout`, which designs are active, conflicts, start-up, scaling, saved settings and slash commands.
-- `Bindings.lua`: live values for texts and bars. It is safe with WoW Forever's *secret values*.
-- `Render.lua`: builds parents and layers (pictures, bars and slices, texts, portrait, elite, minimap, action bars, auras, group cells), previews, unlock/move.
+- `Core.lua`: `sUIte.RegisterDesign` / `sUIte.RegisterLayout`, which designs are active, conflicts, start-up, page roots and scaling, frames that are hidden until opened, saved settings and slash commands.
+- `Bindings.lua`: live values for texts and bars, cast bars (lag, spark, hiding while idle) and rested XP. It is safe with WoW Forever's *secret values*.
+- `Render.lua`: builds parents and layers (pictures, bars and slices, texts, portrait, elite, cast icon, minimap, action bars, auras, group cells), previews, unlock/move.
 - `Sandbox.lua`: runs custom code.
 - `Settings.lua`: the settings window.
 - `Designs.lua`: the `/suite designs` and conflict windows.
@@ -70,7 +75,11 @@ A bar is a normal `StatusBar` with an invisible fill texture. A clipping frame i
 5. Are the portrait round, the minimap moved and round, and the action buttons clickable with your keys?
 6. Tick two designs that both have a player frame: does the conflict window show both, and does the choice stick after `/reload`?
 7. `/suite settings`: do show/hide and size work and stay after `/reload`?
+8. Cast a spell: does the cast bar appear, fill, show the red lag zone at its end and the spark, and hide when the cast ends? A channel: is the lag zone at the start? Does the cast icon show? Does it work for the target (`UnitCastingInfo` for other units may be missing on this client)?
+9. A design with a 21:9 or 2K page: is it scaled to the screen and centred?
+10. A settings window drawn outside the page: hidden at login, centred when opened with `/suite settings`; does **Open** on a linked panel open it centred?
+11. Layers with opacity: do they look as in the designer (an SVG with its own transparency on top of a layer alpha)?
 
 ## Not verified yet (client functions that may be missing)
 
-Every one of these is guarded, so a missing function only switches the feature off: `C_CurveUtil` and `UnitHealthPercent`/`UnitPowerPercent` with a curve, `UnitGetIncomingHeals`, `UnitGetTotalAbsorbs`, `UnitHealthMissing`, `CreateMaskTexture`/`AddMaskTexture` (round portrait), `Minimap:SetMaskTexture`, `SetOverrideBindingClick`, `ActionButtonTemplate`, `C_UnitAuras`, `C_Map.GetPlayerMapPosition`, `C_QuestLog`, `C_Container`, `C_Reputation`.
+Every one of these is guarded, so a missing function only switches the feature off: `UnitCastingInfo` / `UnitChannelInfo` (otherwise `CastingInfo` / `ChannelInfo`, player only), `GetNetStats` (no Lag Bar without it), `SetBlendMode` (spark), `C_CurveUtil` and `UnitHealthPercent`/`UnitPowerPercent` with a curve, `UnitGetIncomingHeals`, `UnitGetTotalAbsorbs`, `UnitHealthMissing`, `CreateMaskTexture`/`AddMaskTexture` (round portrait), `Minimap:SetMaskTexture`, `SetOverrideBindingClick`, `ActionButtonTemplate`, `C_UnitAuras`, `C_Map.GetPlayerMapPosition`, `C_QuestLog`, `C_Container`, `C_Reputation`.

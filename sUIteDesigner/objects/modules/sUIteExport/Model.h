@@ -1,9 +1,10 @@
 #pragma once
 // sUIte Export module: shared data types.
 //
-// The module reads a snapshot of the open design (.suiDoc format 4, 5 or 6), turns it
-// into a "design" (parents, layers, roles, bindings) and writes it into the sUIte addon:
-//     <WoW>\Interface\AddOns\sUIte\Designs\<Name>.svg          the whole design (1920x1080)
+// The module reads a snapshot of the open design (.suiDoc format 4 to 7), turns it
+// into a "design" (parents, layers, roles, bindings) and writes it into the sUIte addon
+// (installing or updating the addon first when it is missing or older, Install.cpp):
+//     <WoW>\Interface\AddOns\sUIte\Designs\<Name>.svg          the whole design (the page, 1920x1080 by default)
 //     <WoW>\Interface\AddOns\sUIte\Designs\<Name>\layout.lua   what the addon runs
 //     <WoW>\Interface\AddOns\sUIte\Designs\<Name>\parts\*.svg  one picture per layer / bar slice
 //     <WoW>\Interface\AddOns\sUIte\Designs\Designs.xml         loads every design's layout.lua
@@ -88,11 +89,13 @@ struct Doc {
     uint32_t version = 0;
     std::vector<Shape> objects;
     std::vector<TreeItem> tree;
+    std::vector<std::pair<std::wstring, std::wstring>> docProps;   // format 7: screen.res, screen.aspect, ...
+    int pageW = 1920, pageH = 1080;                                 // format 7: screen.width / screen.height
 };
 
 // ---------------------------------------------------------------- the design to write
 
-enum class Role { Picture, Bar, Text, Portrait, Elite, Map, ActionBar, Aura, Meter, Custom };
+enum class Role { Picture, Bar, Text, Portrait, Elite, Map, ActionBar, Aura, Meter, Custom, CastIcon };
 
 struct Slice {
     std::vector<std::pair<size_t, Poly>> pieces;   // region shape index -> polygon piece
@@ -109,11 +112,14 @@ struct OutLayer {
     const Shape* pathLine = nullptr;    // bars: the Pathing line
     int x0 = 0, y0 = 0, x1 = 0, y1 = 0; // absolute design pixels (box incl. stroke)
     size_t order = 0;
+    double alpha = 1;                   // effective opacity 0..1 (layer x parent, or the layer's own with Limit Break)
 
     // Bars
     std::wstring source;                // bar_sources.txt id
     bool heal = false, absorb = false, bg = true;
     std::wstring healColor = L"#2E7D32", absorbColor = L"#5AB4F0";
+    bool lag = false, spark = false, rested = false;   // cast bars: latency zone and spark; XP bars: rested XP
+    std::wstring lagColor = L"#B03A2E", restedColor = L"#4C8DFF";
     double preview = 0.7;
     std::wstring direction = L"RIGHT";  // fallback fill without a path
     std::vector<Slice> slices;
@@ -124,15 +130,15 @@ struct OutLayer {
     std::wstring text, preview_text, justify = L"CENTER", color = L"#FFFFFF", outline = L"OUTLINE";
     double size = 14;
 
-    // Portrait / elite / map / aura
+    // Portrait / elite / map / aura / cast icon
     std::wstring unit, mapShape;
 
     // Custom code
     std::wstring code;
 
     // Files (relative to the design folder)
-    std::wstring healSvg, absorbSvg;   // overlays of a bar without slices
-    std::wstring svg, bgSvg, lineSvg, slicePattern, healPattern, absorbPattern;
+    std::wstring healSvg, absorbSvg, lagSvg, restedSvg;   // overlays of a bar without slices
+    std::wstring svg, bgSvg, lineSvg, slicePattern, healPattern, absorbPattern, lagPattern, restedPattern;
 };
 
 struct OutParent {
@@ -147,15 +153,30 @@ struct OutParent {
     std::vector<OutLayer> layers;
     int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
     bool any = false;
+    bool offscreen = false;             // every shape lies outside the page: hidden until opened, then centred
 };
 
 struct Design {
     std::wstring name;        // as typed
     std::wstring safe;        // folder / file name
+    int pageW = 1920, pageH = 1080;   // the page (format 7 screen bounds)
     std::vector<OutParent> parents;
     std::vector<std::wstring> warnings;
     std::vector<std::wstring> errors;   // the export is refused when there is one
     std::vector<std::wstring> summary;  // one line per layer for the confirmation window
+};
+
+// ---------------------------------------------------------------- the addon itself (Install.cpp)
+
+// What Export does with the sUIte addon in the chosen WoW folder before it writes the design.
+struct AddonPlan {
+    enum Action { Fail, Install, Update, UpToDate, Newer, Keep };
+    Action action = Fail;
+    std::wstring addonPath;          // ...\Interface\AddOns\sUIte (where it is or will be)
+    std::wstring addonsFolder;       // ...\Interface\AddOns
+    std::wstring bundledPath;        // <designer root>\..\AddOns\sUIte (empty if not found)
+    std::wstring bundledVersion, installedVersion;
+    std::wstring note;               // why it failed, or extra information
 };
 
 // ---------------------------------------------------------------- the export job
@@ -167,6 +188,7 @@ struct ExportJob {
     std::wstring addonPath;      // ...\Interface\AddOns\sUIte, found inside wowFolder
     std::wstring designName;
     bool silent = false;
+    AddonPlan plan;
     Doc doc;
     std::wstring docSource;      // where the document came from (for messages)
 };
@@ -223,7 +245,17 @@ std::wstring DesignSvg(const Design& d);
 
 // ---------------------------------------------------------------- WowFind.cpp
 // Finds <folder>\...\Interface\AddOns\sUIte (case-insensitive, breadth first, limited depth).
-bool FindSuiteAddon(const std::wstring& folder, std::wstring& addonPath, std::wstring& note);
+// addonsFolder (optional) gets the Interface\AddOns folder found on the way, even when sUIte is not in it.
+bool FindSuiteAddon(const std::wstring& folder, std::wstring& addonPath, std::wstring& note,
+                    std::wstring* addonsFolder = nullptr);
+
+// ---------------------------------------------------------------- Install.cpp
+std::wstring BundledAddonFolder();                       // <designer root>\..\AddOns\sUIte, or empty
+std::wstring TocVersion(const std::wstring& addonPath);  // "## Version:" of its sUIte.toc, or empty
+AddonPlan PlanAddon(const std::wstring& wowFolder);      // looks only; changes nothing
+std::wstring PlanStatus(const AddonPlan& plan);          // one line for the Export window
+// Installs or updates the addon as planned. message: "Installed sUIte 0.3.0", "Updated sUIte 0.2.0 -> 0.3.0", ...
+bool ApplyAddonPlan(const AddonPlan& plan, std::wstring& message);
 
 // ---------------------------------------------------------------- Writer.cpp
 bool WriteDesign(const Design& d, const std::wstring& addonPath, std::wstring& report);

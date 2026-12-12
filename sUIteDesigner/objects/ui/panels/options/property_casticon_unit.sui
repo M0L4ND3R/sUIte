@@ -1,0 +1,10 @@
+kind=dropdown
+area=right.properties
+label=Cast icon of
+id=casticon_unit
+prop=casticon.unit
+options=Player=player;Target=target;Target of Target=targettarget;Focus=focus;Focus Target=focustarget;Pet=pet;Party 1=party1;Party 2=party2;Party 3=party3;Party 4=party4;Boss 1=boss1;Arena 1=arena1
+default=player
+scope=visual
+when=role=casticon
+order=10

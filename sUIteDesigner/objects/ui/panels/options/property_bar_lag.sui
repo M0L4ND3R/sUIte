@@ -1,0 +1,9 @@
+kind=checkbox
+area=right.properties
+label=Lag Bar
+id=bar_lag
+prop=bar.lag
+row=lag
+scope=action
+when=cast=1
+order=18

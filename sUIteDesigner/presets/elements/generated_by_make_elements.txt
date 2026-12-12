@@ -1,11 +1,15 @@
-1 Frames/1 Unit Frames/1 Player Frame - Blade.suiDoc
-1 Frames/1 Unit Frames/2 Player Frame - Arc.suiDoc
-1 Frames/1 Unit Frames/3 Target Frame - Blade.suiDoc
-1 Frames/1 Unit Frames/4 Target Frame - Arc.suiDoc
-1 Frames/1 Unit Frames/5 Target of Target.suiDoc
-1 Frames/1 Unit Frames/6 Focus Frame.suiDoc
-1 Frames/1 Unit Frames/7 Focus Target.suiDoc
-1 Frames/1 Unit Frames/8 Pet Frame.suiDoc
+1 Frames/1 Unit Frames/01 Player Frame - Blade.suiDoc
+1 Frames/1 Unit Frames/02 Target Frame - Blade.suiDoc
+1 Frames/1 Unit Frames/03 Player Frame - Arc.suiDoc
+1 Frames/1 Unit Frames/04 Target Frame - Arc.suiDoc
+1 Frames/1 Unit Frames/05 Player Frame - Skewed.suiDoc
+1 Frames/1 Unit Frames/06 Target Frame - Skewed.suiDoc
+1 Frames/1 Unit Frames/07 Player Frame - Circled.suiDoc
+1 Frames/1 Unit Frames/08 Target Frame - Circled.suiDoc
+1 Frames/1 Unit Frames/09 Target of Target.suiDoc
+1 Frames/1 Unit Frames/10 Focus Frame.suiDoc
+1 Frames/1 Unit Frames/11 Focus Target.suiDoc
+1 Frames/1 Unit Frames/12 Pet Frame.suiDoc
 1 Frames/2 Group Frames/1 Party Frames (5 cells).suiDoc
 1 Frames/2 Group Frames/2 Raid Frames (5 x 5).suiDoc
 1 Frames/2 Group Frames/3 Boss Frames (4).suiDoc

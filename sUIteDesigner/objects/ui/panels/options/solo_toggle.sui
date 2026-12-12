@@ -1,0 +1,8 @@
+kind=button
+area=right.options
+label=Hide other layers while editing
+id=solo_toggle
+action=canvas.solo
+group=While a layer is selected, the other layers of its parent are hidden.
+order=9
+scope=options

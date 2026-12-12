@@ -1,4 +1,6 @@
-# Reads a .suiDoc project file (format version 4, 5 or 6) into Python dicts. See docs/props_v6.md and build/src/Document.cpp.
+# Reads a .suiDoc project file (format version 4, 5, 6 or 7) into Python dicts. See docs/props_v6.md and build/src/Document.cpp.
+# Format 7 adds document properties at the end (screen.res, screen.aspect, screen.width, screen.height): returned as "docprops"
+# (empty for older files). page_size(doc) gives the page size, 1920 x 1080 when the file has none.
 # Tree kinds: 1 Parent, 3 Visual Layer, 4 Action Layer (2 = old layer kind, read as a Visual Layer).
 # Object types: 1 Freehand, 2 Polyline (an open one in an Action Layer is its Pathing line), 3 Rectangle, 4 Ellipse, 5 Line, 6 Bezier path.
 import struct
@@ -7,7 +9,7 @@ def rstr(b,o):
     n=u("<I",b,o)[0]; return b[o+4:o+4+2*n].decode("utf-16-le"), o+4+2*n
 def parse(b):
     assert b[:8]==b"SUITEDOC"; ver,n=u("<II",b,8); o=16; objs=[]
-    assert 4<=ver<=6, "format %d not handled" % ver
+    assert 4<=ver<=7, "format %d not handled" % ver
     for _ in range(n):
         oid,typ,stroke,fill=u("<QIII",b,o); filled,vis,locked=b[o+20],b[o+21],b[o+22]
         width=u("<d",b,o+23)[0]; layer=u("<i",b,o+31)[0]; par,node,pc=u("<QQI",b,o+35)
@@ -33,4 +35,17 @@ def parse(b):
             for i in range(pc):
                 k,o=rstr(b,o); v,o=rstr(b,o); props[k]=v
         tree.append(dict(id=nid,parent=par,kind=kind,flag=flag,name=name,type=typ,props=props))
-    return dict(ver=ver,objs=objs,tree=tree,end=o,size=len(b))
+    docprops={}
+    if ver>=7 and o+4<=len(b):
+        dc=u("<I",b,o)[0]; o+=4
+        for i in range(dc):
+            k,o=rstr(b,o); v,o=rstr(b,o); docprops[k]=v
+    return dict(ver=ver,objs=objs,tree=tree,docprops=docprops,end=o,size=len(b))
+def page_size(doc):
+    # The in-game screen bounds (format 7 screen.width / screen.height); 1920 x 1080 without them.
+    def num(k,d):
+        try:
+            v=int(round(float(doc.get("docprops",{}).get(k,""))))
+            return v if v>0 else d
+        except ValueError: return d
+    return num("screen.width",1920), num("screen.height",1080)

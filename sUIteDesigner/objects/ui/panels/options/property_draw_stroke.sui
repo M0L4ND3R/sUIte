@@ -1,8 +1,0 @@
-kind=button
-area=right.properties
-label=Stroke Color
-id=property_stroke_color
-action=appearance.stroke-color
-group=layer
-scope=visual,action
-order=11

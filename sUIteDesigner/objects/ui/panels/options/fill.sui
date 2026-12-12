@@ -1,8 +1,0 @@
-kind=button
-area=right.properties
-label=Fill Color
-id=property_fill_color
-action=appearance.fill-color
-group=
-order=10
-scope=visual,action

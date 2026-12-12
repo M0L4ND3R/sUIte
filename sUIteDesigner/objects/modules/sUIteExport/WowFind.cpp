@@ -3,7 +3,9 @@
 // The person picks the folder WoW Forever is installed in (or any folder above
 // or inside it). The search looks for Interface\AddOns\sUIte, breadth first so
 // the shallowest match wins, case-insensitively (Windows paths are), at most 7
-// folders deep, and skips folders that are big and can't hold addons.
+// folders deep, and skips folders that are big and can't hold addons. It also
+// reports the Interface\AddOns folder it saw on the way, so Export can install
+// the addon there when it is missing (Install.cpp).
 
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -63,9 +65,11 @@ std::wstring RealCase(const std::wstring& path) {
 
 }  // namespace
 
-bool FindSuiteAddon(const std::wstring& folderIn, std::wstring& addonPath, std::wstring& note) {
+bool FindSuiteAddon(const std::wstring& folderIn, std::wstring& addonPath, std::wstring& note,
+                    std::wstring* addonsFolder) {
     addonPath.clear();
     note.clear();
+    if (addonsFolder) addonsFolder->clear();
     std::wstring folder = folderIn;
     for (wchar_t& c : folder) {
         if (c == L'/') c = L'\\';
@@ -79,15 +83,27 @@ bool FindSuiteAddon(const std::wstring& folderIn, std::wstring& addonPath, std::
     std::wstring last = Lower(LastPart(folder));
     if (last == L"suite" && Lower(LastPart(ParentOf(folder))) == L"addons") {
         addonPath = folder;
+        if (addonsFolder) *addonsFolder = ParentOf(folder);
         return true;
     }
-    if (last == L"addons" && FolderExists(folder + L"\\sUIte")) {
-        addonPath = RealCase(folder + L"\\sUIte");
-        return true;
+    if (last == L"addons") {
+        if (addonsFolder) *addonsFolder = folder;
+        if (FolderExists(folder + L"\\sUIte")) {
+            addonPath = RealCase(folder + L"\\sUIte");
+            return true;
+        }
+        note = L"The sUIte addon is not installed in " + folder + L".";
+        return false;
     }
-    if (last == L"interface" && FolderExists(folder + L"\\AddOns\\sUIte")) {
-        addonPath = RealCase(RealCase(folder + L"\\AddOns") + L"\\sUIte");
-        return true;
+    if (last == L"interface" && FolderExists(folder + L"\\AddOns")) {
+        std::wstring addons = RealCase(folder + L"\\AddOns");
+        if (addonsFolder) *addonsFolder = addons;
+        if (FolderExists(addons + L"\\sUIte")) {
+            addonPath = RealCase(addons + L"\\sUIte");
+            return true;
+        }
+        note = L"The sUIte addon is not installed in " + addons + L".";
+        return false;
     }
 
     const int maxDepth = 7;
@@ -109,10 +125,11 @@ bool FindSuiteAddon(const std::wstring& folderIn, std::wstring& addonPath, std::
             std::wstring iface = RealCase(dir + L"\\Interface");
             std::wstring addons = RealCase(iface + L"\\AddOns");
             addonPath = RealCase(addons + L"\\sUIte");
+            if (addonsFolder) *addonsFolder = addons;
             return true;
         }
         if (addonsWithoutSuite.empty() && FolderExists(dir + L"\\Interface\\AddOns")) {
-            addonsWithoutSuite = dir + L"\\Interface\\AddOns";
+            addonsWithoutSuite = RealCase(RealCase(dir + L"\\Interface") + L"\\AddOns");
         }
         if (depth >= maxDepth) continue;
         WIN32_FIND_DATAW fd;
@@ -131,13 +148,11 @@ bool FindSuiteAddon(const std::wstring& folderIn, std::wstring& addonPath, std::
         FindClose(h);
     }
     if (!addonsWithoutSuite.empty()) {
-        note = L"Found " + addonsWithoutSuite +
-               L", but the sUIte addon is not installed there. Copy the AddOns\\sUIte folder from the sUIte project "
-               L"into it first, then export again.";
+        if (addonsFolder) *addonsFolder = addonsWithoutSuite;
+        note = L"Found " + addonsWithoutSuite + L", but the sUIte addon is not installed there.";
     } else if (note.empty()) {
-        note = L"Could not find Interface\\AddOns\\sUIte inside \"" + folder +
-               L"\". Choose the folder WoW Forever is installed in (the one that holds the Interface folder), "
-               L"and make sure the sUIte addon is installed.";
+        note = L"Could not find Interface\\AddOns inside \"" + folder +
+               L"\". Choose the folder WoW Forever is installed in (the one that holds the Interface folder).";
     }
     return false;
 }

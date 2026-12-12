@@ -1,0 +1,13 @@
+kind=slider
+area=right.properties
+label=Opacity
+id=opacity
+prop=opacity
+min=0
+max=100
+step=1
+scale=1
+unit= %
+default=100
+scope=parent,visual,action
+order=36
