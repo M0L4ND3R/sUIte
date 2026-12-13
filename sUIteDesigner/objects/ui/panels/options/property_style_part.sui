@@ -1,0 +1,8 @@
+kind=dropdown
+area=right.properties
+label=Style part
+id=style_part
+prop=style.part
+options=Not a style part=;Window/Panel (window background)=panel;Window/Inset (content area)=inset;Window/Title bar=titlebar;Window/Close button=close;Window/Tooltip=tooltip;Button/Button=button;Button/Button (hover)=button.hover;Checkbox/Box=checkbox;Checkbox/Tick=checkbox.tick;Slider/Track=slider.track;Slider/Fill=slider.fill;Slider/Knob=slider.knob;Dropdown/Box=dropdown;Dropdown/Arrow=dropdown.arrow;Dropdown/Menu=menu;Dropdown/Menu highlight=menu.highlight;Tab/Tab=tab;Tab/Selected tab=tab.selected;Scrollbar/Track=scrollbar.track;Scrollbar/Thumb=scrollbar.thumb;Edit box=editbox;Slot/Slot (buttons and bag slots)=slot;Slot/Slot border=slot.border;Row/Row=row;Row/Alternate row=row.alt
+scope=visual,action
+order=31

@@ -6,6 +6,8 @@ This is the contract between **sUIte Designer's Export** and the **sUIte** addon
 
 **sUIte 0.4.0** (Export module 2.2.0) added more, again without changing the number: `hideOthers`, `disabled`, `skin` and `when` on parents; `bar` and `rows` on action bars (one layer = one Blizzard bar); `filter` and `count` on auras; real meters (`mode`, `rows`); and the layer kinds `chat`, `chatinput`, `questlist`, `button`, `micromenu` and `bags`. sUIte 0.3.0 ignores them. Exports from before 0.4.0 still work: see [Older exports in sUIte 0.4.0](#older-exports-in-suite-040).
 
+**sUIte 0.5.0** (Export module 2.3.0) adds, again without changing the number: the top-level [`style` kit](#style-kit) (the design's own look for every control the addon draws or reskins, with nine-slice pictures), [designed controls](#designed-controls) (`control` on any layer: toggles, sliders, dropdowns, tabs, pages, scroll areas, lists and value texts that work in game, bound to the [settings registry](#setting-keys)), `stack`, `showWhen` and `stretch` on parents ([Stacking, showing and stretching](#stacking-showing-and-stretching)), `nine` on the shape layers of a parent that stretches, `segments` on bars, `style` on auras, `bars` on quest lists, `nameFormat` on texts, [template bars](#template-bars) (`quest.progress`, `aura.time`, `meter.row`), the eight [meter](#meters) modes, the button actions `reset`, `ok`, `cancel` and `profile:<name>`, and the [bag window](#bag-window) kinds `bagitems`, `bagsearch`, `bagmoney`, `bagcurrency`, `bagbar` and `bagtools`. A Bag Window parent is no longer a window skin. sUIte 0.4.0 ignores all of it.
+
 The exporter installs or updates the addon in the chosen WoW folder before it writes a design, so the two stay in step (see `sUIteDesigner/objects/modules/sUIteExport/README.md`, "The addon itself").
 
 ## Why Lua files and not one `.svg`
@@ -87,6 +89,9 @@ The addon scales the whole page to fit the game window and keeps its proportions
 | `disabled` | bool | 0.4.0. The parent's eye was closed in the designer and the player answered **Yes** to the export question. The parent is built but turned off: it shows nothing, hides no Blizzard frame and takes no slot. The settings window lists it with **Show** unticked; ticking it turns it on (saved per character). Layers can have `disabled` too (see [Layer](#layer)). |
 | `skin` | table | 0.4.0. Window skin: `{ frames = { "<Blizzard frame>", ... }, strip = true }`. See [Window skins](#window-skins). |
 | `when` | string | 0.4.0, Raid Frames parents (`group = "raid"`): `"raid"` (default) or `"always"`. See [Party and raid frames](#party-and-raid-frames). |
+| `stack` | number | 0.5.0. Draw order (`stack.level`): `1` is on top of everything, `2` under it, ...; parents without `stack` stay below every stacked one, in their order. Across designs too. Written only when set. See [Stacking, showing and stretching](#stacking-showing-and-stretching). |
+| `showWhen` | string | 0.5.0. `"target"`, `"combat"` or `"group"` (`show.when`; not written for `always`). Plain parents only. |
+| `stretch` | string | 0.5.0. `"fit"` or `"scroll"` (`stretch`; not written for `none`). Window parents (Settings Window, Bag Window, window skins, Custom / Legacy Window, Map) default to `"fit"`. |
 | `slots` | list | What this parent provides, so two designs that provide the same thing can be spotted. See [Slots](#slots-and-conflicts). |
 | `settings` | table | Only for a Settings Window: `{ links = { "<parent id>", ... }, sections = { "<section id>", ... } }`. See [Settings window](#settings-window). |
 | `click` | bool | `false` turns off clicking for a unit parent. A parent that is only a cast bar is never clickable (see [Cast bars](#cast-bars)). |
@@ -98,6 +103,8 @@ The addon scales the whole page to fit the game window and keeps its proportions
 ### Layer
 
 All layers have `id`, `name`, `kind`, `x, y, w, h`. A layer may have `disabled = true` (0.4.0): it is built but hidden, and an action bar layer that is disabled takes no keys. Most have `svg`: a path inside the design folder, for example `"parts/player_background.svg"`. Any layer may have `alpha` (0–1, written only below 1): its effective opacity, the layer's `opacity` × its parent's `opacity` / 100, or only the layer's own when it has Limit Break (`opacity.break`). `alpha = 0` is valid: the layer is built and works, but can't be seen.
+
+0.5.0: any layer may have `control = { ... }` (a [designed control](#designed-controls)), and the `shape` layers of a parent with `stretch = "fit"` have `nine = { file = "parts/<parent>_<layer>_9-%d.svg", l = L, t = T, r = R, b = B }` (the layer's picture cut in nine, see [Nine-slice pictures](#nine-slice-pictures)).
 
 | `kind` | Made from | Extra fields |
 |---|---|---|
@@ -117,6 +124,7 @@ All layers have `id`, `name`, `kind`, `x, y, w, h`. A layer may have `disabled =
 | `button` | role *button* | `action`, `svg` (the button's picture). See [Buttons](#buttons) |
 | `micromenu` | role *micromenu* | `svg`. The real micro buttons go in this box. See [Micro menu and bags](#micro-menu-and-bags) |
 | `bags` | role *bags* | `svg`. The real bag buttons go in this box |
+| `bagitems`, `bagsearch`, `bagmoney`, `bagcurrency`, `bagbar`, `bagtools` | the bag window roles (0.5.0) | `svg`; `bagsearch` / `bagmoney` / `bagcurrency` also `size`, `color` when the layer has `text.size` / `text.color`. See [Bag window](#bag-window) |
 | `custom` | role *custom* | `code`, optional `svg`. See [Custom code](#custom-code) |
 
 ### Action bars
@@ -159,6 +167,7 @@ Bar 1 changes page like Blizzard's: vehicle, override and possess bars, temporar
 | `filter` | `"HELPFUL"` (buffs) or `"HARMFUL"` (debuffs), designer property `aura.filter`. |
 | `count` | Most icons shown (`aura.count`). Never more than fit in the box. |
 | `unit` | `aura.unit`. Empty or missing: the parent's unit, else `player`. |
+| `style` | 0.5.0. `"bars"` (default) or `"icons"` (`aura.style`). Bars: one row per aura from top to bottom: the icon on the left (square, row height), then the cloned [`aura.time` template bar](#template-bars) of the same parent (or the kit's `row` with an accent fill) with the name on the left and the time on the right, on the bar. `count` is the most rows. The setting `buffs.style` overrides it. |
 
 The icons are as tall as the box, in a row from the left with a small gap. Each shows the icon, a cooldown swipe, the time left (`45m`, `12s`...), the stack count, and a tooltip on hover. Debuffs get a border in the colour of their type (magic blue, curse purple, disease brown, poison green). Right-click on one of your own buffs cancels it (a secure `cancelaura` button; the game decides whether that buff can be cancelled). With secret values the count is shown through the client's display function or left empty, and the border stays dark.
 
@@ -182,6 +191,7 @@ Duskwood
 |---|---|
 | `size` | Font size (`text.size`, default 12). A line is `size × 1.3` high. |
 | `color` | Objective colour, `#RRGGBB` (`text.color`, default `#E6EDF3`). Finished objectives are dimmed. |
+| `bars` | 0.5.0. `true` (default) / `false` (`quest.bars`). An objective with numbers ("3/10 Ghoul Fang") gets a progress bar: the cloned [`quest.progress` template bar](#template-bars) of the same parent (or the kit's `row` with an accent fill). The objective's name is drawn above the bar, `3/10` and `30%` on it. The setting `quest.bars` overrides it. |
 
 Mouse wheel scrolls three lines; a thin scrollbar shows when there are more lines than fit. Click a zone to fold it. Click a quest to open it in the quest log; Shift-click tracks or untracks it. Works with `C_QuestLog` and with the older `GetQuestLogTitle` / `GetQuestLogLeaderBoard`.
 
@@ -202,6 +212,10 @@ The layer's picture is the button. It brightens on hover, darkens while pressed,
 | `macros`, `keybinds` | the macro window; the key bindings settings |
 | `close` | closes the parent the button is in: a [hidden-until-opened](#hidden-until-opened) parent closes, a [window skin](#window-skins) closes its Blizzard window, anything else hides |
 | `open:<parent id>` | opens / closes that hidden-until-opened parent of the same design (the exported parent `id`) |
+| `reset` | 0.5.0. Resets the settings of the page / parent the button is in to their defaults |
+| `ok` | 0.5.0. Closes the parent (the changes stay) |
+| `cancel` | 0.5.0. Undoes the setting changes made since the window opened, then closes it |
+| `profile:<name>` | 0.5.0. Loads that settings profile (designer: **Load a profile** + **Profile name**, `button.action = profile` + `button.profile`, or typed `profile:<name>`) |
 
 Game windows open through a secure `/click <MicroButton>` when the client has that micro button (so nothing is tainted), otherwise through the game's own `Toggle...` function.
 
@@ -217,7 +231,7 @@ Game windows open through a secure `/click <MicroButton>` when the client has th
 
 | Field | Meaning |
 |---|---|
-| `mode` | `damage`, `healing`, `dps`, `hps`, `taken` or `threat` (`meter.mode`; the exporter's default depends on the parent type: Healing Meter → `healing`, Threat Meter → `threat`, else `damage`). |
+| `mode` | `damage`, `healing`, `dps`, `hps`, `taken` or `threat` (`meter.mode`; the exporter's default depends on the parent type: Healing Meter → `healing`, Threat Meter → `threat`, else `damage`). 0.5.0: one meter for everything; `mode` is the **default of the setting `meter.mode`**, one of `damage`, `dps`, `taken`, `healing`, `hps`, `mitigation`, `utility`, `impaired` (`threat` is still written for older files that chose it). The title text (`{meter.title}`) is clickable: left-click picks the mode, right-click current/overall, Shift + right-click resets. Rows clone the parent's [`meter.row` template bar](#template-bars). |
 | `rows` | Rows shown (`meter.rows`, default 8). |
 
 Each row is a bar in the player's class colour, with `1. Name` on the left and the value on the right: totals, per second for `dps` / `hps`, and threat % against your target for `threat` (you, your party or raid, and pets). The data comes from the client's `C_DamageMeter` if it has one, otherwise from sUIte's own combat log counter (group members only, pets and guardians count for their owner, overkill and overheal left out, a fight runs from entering to leaving combat, plus an overall total). Threat uses `UnitDetailedThreatSituation`. A meter that has nothing to read says "No data on this client". Mouse wheel scrolls the rows; right-click switches between the current fight and overall; Shift + right-click resets.
@@ -248,13 +262,14 @@ The text ids `meter.dps` (your dps this fight), `meter.top` (name and value of t
 
 | Field | Meaning |
 |---|---|
-| `source` | What it tracks, an id from the designer's `objects/data/bar_sources.txt`: `uf.<unit>.health`, `.power`, `.cast`, `.threat`, `uf.player.xp`, `uf.player.xp.rested`, `uf.player.reputation`, `threat.percent`, `mirror.breath`, `mirror.fatigue`, `meter.row`. |
+| `source` | What it tracks, an id from the designer's `objects/data/bar_sources.txt`: `uf.<unit>.health`, `.power`, `.cast`, `.threat`, `uf.player.xp`, `uf.player.xp.rested`, `uf.player.reputation`, `threat.percent`, `mirror.breath`, `mirror.fatigue`, `meter.row`, and (0.5.0) the template sources `quest.progress` and `aura.time` (see [Template bars](#template-bars)). |
 | `direction` | Used when there are no slices: `RIGHT`, `LEFT`, `UP` or `DOWN`, the way the bar grows. Worked out from the Pathing line's start and end. |
 | `preview` | 0–1, how full the bar is drawn in previews (conflict window). |
 | `heal`, `absorb` | Present when the bar shows incoming heals / shields (on by default for health bars; designer properties `bar.heal`, `bar.absorb`, `bar.heal.color`, `bar.absorb.color`). A bar without slices also gets `svg` here: the bar shape in that colour. |
 | `rested` | XP bars (`uf.player.xp`, designer properties `bar.rested`, `bar.rested.color`): rested XP, drawn behind the fill from the start to *XP + rested XP*. Same form as `heal` (`color`, and `svg` without slices; `slices.rested` with slices). |
 | `lag` | Cast bars (source ending in `.cast`, `bar.lag`, `bar.lag.color`): the **Lag Bar**. The part of the cast that your latency eats, drawn over the fill: at the end of the bar for a cast, at the start for a channel (a channel empties towards the start). Its length is the world latency from `GetNetStats()` (home latency if there is none) divided by the cast time. Same form as `heal`; `slices.lag` with slices. |
 | `spark` | `true`: a bright line across the bar at the fill edge (`bar.spark`; on by default for cast bars). Hidden while the value is secret. |
+| `segments` | 0.5.0. 1–20 (`bar.segments`; not written for 0): tick lines that divide the bar into that many equal parts, 1 px in the kit accent, over the fill (along the slices: at fraction k/n). For `uf.player.xp` the setting `xp.segments` (when above 0) overrides it. |
 | `slices` | Present when the bar has a **Pathing line** (an open line in an Action Layer). The bar shape is cut into pieces along the line. Each slice has a box, a `dir` (the way it fills, from the line's direction at that point) and `f0`–`f1` (the part of the bar it covers, 0–1). Slice *i* uses `string.format(file, i)`. `heal`, `absorb`, `rested` and `lag` name the patterns of the overlay slices. |
 
 **How the addon fills a bar along its line.** Each slice is a StatusBar from `f0` to `f1` that fills in its own `dir`. When the bar is at value *v* (0–1), slices with `f1 ≤ v` are full, slices with `f0 ≥ v` are empty and the one in between is partly full. That way the fill follows the line around corners and curves. Slices overlap by less than a pixel so no seams show.
@@ -292,6 +307,7 @@ Texts with `{uf.<unit>.cast}` and `{uf.<unit>.cast.time}` are empty while the un
 | `color` | `#RRGGBB` (`text.color`). |
 | `outline` | `OUTLINE`, `THICKOUTLINE` or `NONE` (`text.outline`). |
 | `font` | Optional; `Fonts\\FRIZQT__.TTF` by default. |
+| `nameFormat` | 0.5.0. `"full"`, `"first"` or `"last"` (`text.name`; not written for `setting`): how `{uf.<unit>.name}` is cut ("Corinne Gruppstam" → "Corinne" / "Gruppstam"). Without it the setting `names.format` decides. |
 
 Unit ids are `uf.<unit>.<value>`, where `<unit>` is one of `player`, `target`, `targettarget`, `focus`, `focustarget`, `pet`, `party1`–`4`, `raid` (each raid cell), `boss1`–`5`, `arena1`–`5`:
 
@@ -308,6 +324,8 @@ Unit ids are `uf.<unit>.<value>`, where `<unit>` is one of `player`, `target`, `
 
 Other ids: `map.zone`, `map.subzone`, `map.coords`, `minimap.zone`, `clock.time`, `clock.date`, `system.fps`, `system.latency`, `bags.free`, `quest.title`, `quest.objective`, `quest.count`, `chat.tab`, `chat.channel`, `chat.last`, `threat.percent`, `threat.tank`, `meter.dps`, `meter.top`, `meter.title` (see [Meters](#meters)).
 
+0.5.0: `{setting:<key>}` shows a setting of the [registry](#setting-keys) (the label of a choice, "On" / "Off", or the number) and works in every text; `{value}` shows the value of the slider the text belongs to, `{row.label}` the entry name in a list row, `bags.money` the money in the bag window.
+
 Secret values (health in combat, for example) can't be used in calculations, but they can still be shown. The addon builds one format string per text and passes the values to `FontString:SetFormattedText`, which accepts secret values. Values that need math (`health.deficit` without `UnitHealthMissing`, `heal.percent`, `absorb.percent`, `xp.percent`) stay empty while they are secret.
 
 ### Slots and conflicts
@@ -323,6 +341,7 @@ Several designs can be in use at once (`/suite designs`). A *slot* is something 
 | `actionbar.1`–`actionbar.8`, `actionbar.pet`, `actionbar.stance` | 0.4.0. The addon splits `actionbar` per Blizzard bar from the parent's action bar layers, so two designs that both show bar 1 conflict, but bar 1 in one design and bar 2 in another don't. An exporter may also write these slots itself. |
 | `chat`, `micromenu`, `bags` | 0.4.0. A parent with a `chat`, `micromenu` or `bags` layer |
 | `skin.<frame>` | 0.4.0. A window skin on that Blizzard window (the first name of `skin.frames`) |
+| `onebag` | 0.5.0. A parent with a `bagitems` layer (only one bag window at a time). Template bars (`quest.progress`, `aura.time`, `meter.row`) give no slot. |
 
 A parent that is turned off (`disabled`, not turned on in the settings window) takes no slot. When one of the two parents has `hideOthers = true` and the other doesn't, it wins without asking. Otherwise, when two designs in use share a slot, the addon opens a window that shows both parents next to each other (drawn from their real pictures, scaled down), with a **Use this one** button under each. The choice is saved per slot, and the other parent is hidden. Until the player chooses, the design that was turned on first wins. `/suite conflicts` opens the window again. For format 1 layouts, the slots are worked out from `unit` and the bar bindings.
 
@@ -368,6 +387,115 @@ A parent with `skin = { frames = { "CharacterFrame" }, strip = true }` (designer
 - A layer named "close" gets no extra close button: the window's own stays. A `button` layer with `action = "close"` closes the window.
 - Two skin parents on one window (Spellbook and Talents both use `PlayerSpellsFrame`): the first one in use is drawn, the other stays out until the first is turned off.
 - Skins are listed in the settings windows as "(skin)" and can be turned off there.
+
+### Style kit
+
+0.5.0. The design's own look for **every** control the addon draws or reskins (its own controls, Blizzard windows, menus, tooltips, action and bag slots), so nothing looks like Blizzard. Written at the top level of the design table, after `design`, when the design has at least one part:
+
+```lua
+style = {
+    accent = "#36A6AA", text = "#F0F6FC", muted = "#9DA7B3",
+    -- font = "...",   (not written yet: the designer has no font setting; the addon uses its default)
+    parts = {
+        ["panel"] = { svg = "parts/style_panel.svg", w = 604, h = 504,
+            nine = { file = "parts/style_panel_%d.svg", l = 16, t = 16, r = 16, b = 16 } },
+        ["checkbox"] = { svg = "parts/style_checkbox.svg", w = 20, h = 20 },
+        ...
+    },
+},
+```
+
+| Part | Is | Part | Is |
+|---|---|---|---|
+| `panel` | window background (the whole plate) | `inset` | content area background |
+| `titlebar` | title strip | `close` | close button picture |
+| `button`, `button.hover` | a push button (background only), its hover look | `checkbox`, `checkbox.tick` | the empty box; the tick drawn when on |
+| `slider.track`, `slider.fill`, `slider.knob` | slider groove, its filled part, the knob | `dropdown`, `dropdown.arrow` | a closed dropdown box; its arrow |
+| `menu`, `menu.highlight` | an open dropdown / context menu; its row highlight | `tab`, `tab.selected` | an unselected / the selected tab |
+| `scrollbar.track`, `scrollbar.thumb` | scrollbar | `editbox` | text input background |
+| `slot`, `slot.border` | action / item / bag / micro button background; outline over it | `tooltip` | tooltip background |
+| `row`, `row.alt` | list row background (meter rows, buff bars, bag sections); alternate row | | |
+
+- A part is drawn from the layer whose designer property `style.part` names it (the Settings Window's layers first, then the other parents in order; the first layer wins, the exporter warns about the others). `svg` is the layer's whole picture, `w` × `h` its box.
+- `nine`: only for the stretchable parts `panel`, `inset`, `titlebar`, `button`, `button.hover`, `dropdown`, `menu`, `tab`, `tab.selected`, `editbox`, `row`, `row.alt`, `tooltip`, `slider.track`, `slider.fill`, `scrollbar.track`. See [Nine-slice pictures](#nine-slice-pictures). The others are one picture, stretched.
+- When **no layer of the design has `style.part`**, the exporter works the parts out from the Settings Window's [controls](#designed-controls): the box of the first toggle → `checkbox`, its `on` part → `checkbox.tick`; the first slider's `track`, `fill`, `knob`; the first dropdown's box → `dropdown`, its `arrow`; the first tab's box → `tab`, its `selected` part → `tab.selected`; the window's first picture as big as the window (90 %) → `panel`; a layer named "Title Bar" → `titlebar`; "Content Panel" / "Content Inset" → `inset`; the first button with `action = "close"` → `close`; the first other button → `button`.
+- `accent`: the stroke colour of the `checkbox.tick` (else its fill), else the fill of the `titlebar`, else `#4C8DFF`. `text` and `muted`: the first two different text colours of the Settings Window (else of the design); defaults `#E6EDF3` and `#8B949E`.
+- The addon reads it with `S.Style.Get(designKey)` / `S.Style.Active()` and draws parts with `S.Style.Apply(frame, part, kit)`. Without a kit it uses a neutral flat look.
+
+### Nine-slice pictures
+
+`nine = { file = "<pattern with %d>", l = L, t = T, r = R, b = B }` (style parts and `shape` layers of a `stretch = "fit"` parent): the picture is also written as nine SVGs, `string.format(file, i)` for i = 1..9, row-major: 1 top left, 2 top, 3 top right, 4 left, 5 centre, 6 right, 7 bottom left, 8 bottom, 9 bottom right. Each is the **whole drawing** with a `viewBox` that shows only its piece (`viewBox="x y w h"`, `preserveAspectRatio="none"`): piece 2 is `viewBox="L 0 (W-L-R) T"`, piece 5 `viewBox="L T (W-L-R) (H-T-B)"`, and so on, where W × H is the picture's box. `l, t, r, b` are the corner sizes in design pixels: `min(24, 30 % of the side)` by default, or the layer's designer property `style.margin` (`"L,T,R,B"`, or one number for all four). Every piece is at least 1 px. Corners never stretch, edges stretch one way, the centre both ways. Pictures smaller than 3 × 3 px get no `nine`.
+
+### Designed controls
+
+0.5.0. Any layer, in any parent, may be part of a control that works in game:
+
+```lua
+{ id = "portraits_box", name = "Portraits box", kind = "shape", x = 50, y = 60, w = 20, h = 20, svg = "...",
+  control = { kind = "toggle", bind = "unitframes.portraits", part = "box", page = "General" } }
+```
+
+| Field | Designer property | Meaning |
+|---|---|---|
+| `kind` | `control.kind` | `toggle`, `slider`, `dropdown`, `tab`, `page`, `scroll`, `list` or `value` |
+| `bind` | `control.bind` | toggle / slider / dropdown / value: a [setting key](#setting-keys) (unknown keys are kept as plain values). tab / page: a page name. list: `"frames"` or `"profiles"`. |
+| `part` | `control.part` | `box` (default, the click area), `on`, `off`, `track`, `fill`, `knob`, `text`, `selected`, `arrow`, `row`. Written whenever `kind` is. |
+| `options` | `control.options` (`value=Label\|value=Label`) | dropdowns only, optional: `{ { value = "full", label = "Full name" }, ... }`; without it the key's own choices |
+| `page` | `control.page` | the layer is only shown while that page is selected. Any layer may have it, also without a `kind` (`control = { page = "General" }`). |
+
+Empty fields are left out. The layers with the same `kind` and `bind` form one control: toggle `box` (click area) + `on` / `off` (shown when true / false) + `text`; slider `track` + `fill` + `knob` + `text` (texts with `{value}` or `{setting:<key>}` show the value); dropdown `box` + `arrow` + `text` (opens a menu drawn with the kit's `menu` / `menu.highlight`); tab `box` + `selected` + `text` (`bind` = the page it selects; the first tab, lowest then leftmost, is selected at start); `page` (the page's own background); `scroll` (its box becomes a scroll area for the layers of its page that reach below it); `list` (layers with `part = "row"` inside the list box are one row template, cloned per entry; toggles bound to `row.show` / `row.scale` act on the entry); `value` (a text that shows `{setting:<key>}`).
+
+### Setting keys
+
+0.5.0. The settings registry (`S.Config`, per character) that controls bind to and `{setting:<key>}` shows. The designer's list is `objects/data/setting_keys.txt` (written by `presets/tools/make_sources.py`), one line per key: `Section/Label|key|spec`, where spec is `bool;<default>`, `number;<default>;<min>;<max>;<step>`, `choice;<default>;<value>=<Label>,...` or `string;<default>`.
+
+| Keys | |
+|---|---|
+| `general.scale` (0.5–1.5), `general.opacity` (0.2–1) | numbers |
+| `actionbars.activation` (`down`, `up`, `both`), `actionbars.showgrid`, `actionbars.hotkeys`, `actionbars.macronames` | |
+| `micromenu.shop`; `chat.fade`, `chat.fontsize` (10–18) | |
+| `names.format` (`full`, `first`, `last`) | |
+| `unitframes.incomingheal`, `.shield`, `.emptybehind`, `.classcolors`, `.portraits`, `.elite`, `.guild` | on / off |
+| `castbar.lag`, `castbar.spark`, `castbar.icon`; `xp.rested`, `xp.text`, `xp.segments` (0–20) | |
+| `threat.show` (`always`, `target`); `raid.when` (`raid`, `always`) | |
+| `meter.mode` (the 8 modes), `meter.segment` (`current`, `overall`), `meter.rows` (3–20) | |
+| `quest.bars`, `quest.zones`; `buffs.style` (`bars`, `icons`), `buffs.sort` (`time`, `name`, `added`) | |
+| `bags.onebag`, `bags.separate`, `bags.sort`, `bags.sections`, `bags.sectionorder`, `bags.virtualstack`, `bags.autofill`, `bags.slotcolors`, `bags.newglow`, `bags.junkbutton`, `bags.itemlevel`, `bags.quality`, `bags.columns` (6–24), `bags.slotsize` (28–48), `bags.character`, `bags.location` | see [Bag window](#bag-window) |
+| `row.show`, `row.scale` | inside a list row: the entry's own Show and scale |
+
+### Stacking, showing and stretching
+
+0.5.0 parent fields:
+
+- `stack = n`: `1` is drawn on top of everything, `2` under it, and so on; parents without `stack` stay below every stacked one, in tree order (frame levels; children stay above their parent). The complete UIs use Settings Window 1, Bag Window 2, other windows 3.
+- `showWhen`: `"target"` = only while the player has a target it can attack (`UnitCanAttack("player", "target")`), `"combat"` = only in combat, `"group"` = only in a party or raid. Plain (non-secure) parents only. For the Threat parent the setting `threat.show` overrides it.
+- `stretch = "fit"`: a window skin or Settings Window follows the Blizzard window's (or its content's) size, and its `shape` layers stretch with their `nine` pictures so the corners keep their shape. `"scroll"`: fixed size, the content area scrolls. The exporter writes `nine` for every `shape` layer of a `"fit"` parent.
+
+### Template bars
+
+0.5.0. A `bar` layer whose `source` is `quest.progress` (quest objective rows), `aura.time` (buff / debuff bars, fills with the time left) or `meter.row` (meter rows) is **not drawn itself**: the `questlist`, `aura` or `meter` layer of the same parent clones it for every row (its `svg`, `bg`, `line` and `slices`, scaled to the row size). The exporter warns when the parent has no such layer.
+
+### Bag window
+
+0.5.0. A parent of type "Bag Window" is sUIte's own one-bag window (no longer a skin of a Blizzard bag frame): hidden until opened (the B key, the bag buttons and `OpenAllBags` open it), no `replaces` (the addon hides the Blizzard bag frames itself while it is on). Its layer kinds:
+
+| `kind` | Is |
+|---|---|
+| `bagitems` | the item area: sections stacked top to bottom, each a heading row (kit `row`) and a grid of slots (kit `slot`); scrolls |
+| `bagsearch` | the search box (kit `editbox`) |
+| `bagmoney` | the money text (or a text with `{bags.money}`) |
+| `bagcurrency` | the tracked currencies, icons and counts |
+| `bagbar` | the bag slots row inside the window |
+| `bagtools` | where the addon puts the sort dropdown, character switcher, location (bags / bank / reagent bank / keys) and settings dropdown, unless the design places its own controls |
+
+`bagsearch`, `bagmoney` and `bagcurrency` carry `size` and `color` when the layer has `text.size` / `text.color`. Designed controls may bind to the `bags.*` keys.
+
+- **Host parent**: any `bag*` layer above makes its parent the one-bag window. That parent should be [hidden until opened](#hidden-until-opened) (`offscreen`) and must not be a [window skin](#window-skins).
+- **Missing layers**: without `bagtools` a tools row goes at the top of the item area (with a search box when there is no `bagsearch`); without money / currency layers a footer goes at the bottom; without `bagitems` the item area is the parent's box minus 36 px at the top and 12 px at the bottom.
+- The `bags` kind (0.4.0) is now sUIte's own bag bar (slot buttons drawn with the kit's `slot`); the exporter still writes `replaces = { "BagsBar" }` for it.
+- `{bags.money}` shows the money in any text. Commands: `/suite bags` (open / close), `/suite bags on|off` (the one-bag on or off).
+- `bags.sectionorder`: a comma list of flag keys in the order wanted; a leading `-` turns a flag off. Flag keys: `new`, `junk`, `equipment`, `sets`, `food`, `potions`, `bandages`, `scrolls`, `buffs`, `quest`, `cloth`, `leather`, `metal`, `herbs`, `enchanting`, `gems`, `engineering`, `cooking`, `elemental`, `reagents`, `recipes`, `ammo`, `classreagents`, `keys`, `hearth`, `mounts`, `containers`, `currency`, `misc`.
+- The bags, bank, reagent bank and money of every character are remembered in the account-wide saved variable `sUIteBagsDB`. `sUIteBagsDB.colors[reagent|ammo|soul|profession|keys] = "#RRGGBB"` overrides the special-slot ring colours.
 
 ### Party and raid frames
 

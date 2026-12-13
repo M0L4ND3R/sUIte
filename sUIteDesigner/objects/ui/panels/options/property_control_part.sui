@@ -1,0 +1,10 @@
+kind=dropdown
+area=right.properties
+label=Part
+id=control_part
+prop=control.part
+options=Box (the click area)=box;Shown when on=on;Shown when off=off;Slider track=track;Slider fill=fill;Slider knob=knob;Text=text;Selected tab=selected;Dropdown arrow=arrow;List row=row
+default=box
+scope=visual,action
+when=control.kind!=
+order=37

@@ -1,6 +1,6 @@
-# sUIte (addon) — v0.4.0, not yet tested in game
+# sUIte (addon) — v0.5.0, not yet tested in game
 
-The in-game half of sUIte Designer. It loads the designs you export from the designer and builds their frames: pictures, bars that fill along any line, live texts, portraits, the minimap, action bars, buffs and debuffs, the real chat, a quest list, buttons, the micro menu and bags, damage / healing / threat meters, skins for Blizzard windows, party and raid frames, a settings window and small pieces of custom code.
+The in-game half of sUIte Designer. It loads the designs you export from the designer and builds their frames: pictures, bars that fill along any line, live texts, portraits, the minimap, action bars, buffs and debuffs, the real chat, a quest list, buttons, the micro menu and bags, one meter with 8 modes, a threat display, a one-bag inventory, skins for Blizzard windows, party and raid frames, a settings window whose designed controls work, and small pieces of custom code. From 0.5.0 everything the addon draws or reskins (windows, Edit Mode, menus, tooltips, chat, action / micro / bag buttons) uses the design's own style kit instead of Blizzard art.
 
 ## Install
 
@@ -30,6 +30,7 @@ If two designs in use both provide the same thing (the player frame, the target'
 | `/suite unlock` / `/suite lock` | Drag frames around / stop |
 | `/suite reset` | Put everything back where it was designed |
 | `/suite blizzard` | Hide or show the Blizzard frames your designs replace |
+| `/suite bags` / `/suite bags on\|off` | Open the one-bag / fall back to Blizzard's bags |
 | `/suite debug` | Extra chat messages (also says which text ids aren't supported) |
 
 None of this can be changed in combat, because unit frames and action buttons are protected frames. Changes made in combat happen when combat ends.
@@ -60,13 +61,17 @@ None of this can be changed in combat, because unit frames and action buttons ar
 
 ## Files
 
+- `Style.lua`: the style kit (`S.Style`): nine-slice art, stripping Blizzard art, skinning buttons, checkboxes, sliders, tabs, dropdowns, edit boxes and scrollbars.
+- `Config.lua`: the settings registry (`S.Config`) and profiles.
+- `Controls.lua`: designed controls that work (toggles, sliders, dropdowns, tabs, pages, scroll areas, lists).
+- `Bags.lua`, `BagsData.lua`, `BagsFlags.lua`: the one-bag (sections, sorting, virtual stacks, auto-fill, other characters).
 - `Core.lua`: `sUIte.RegisterDesign` / `sUIte.RegisterLayout`, which designs are active, conflicts, start-up, page roots and scaling, frames that are hidden until opened, saved settings and slash commands.
 - `Bindings.lua`: live values for texts and bars, cast bars (lag, spark, hiding while idle) and rested XP. It is safe with WoW Forever's *secret values*.
 - `Render.lua`: builds parents and layers (pictures, bars and slices, texts, portrait, elite, cast icon, minimap, group cells and their party/raid switching), hides and watches the Blizzard frames a design replaces, previews, unlock/move.
 - `ActionBars.lua`: action bar layers (bars 1–8, pet, stance), paging and key bindings.
 - `Widgets.lua`: auras, the quest list, chat and chat input, buttons, micro menu and bags.
 - `Meter.lua`: meters, the combat log counter and the `meter.*` text ids.
-- `Skins.lua`: window skins behind Blizzard windows.
+- `Skins.lua`: window skins behind Blizzard windows, and the generic reskin of every Blizzard window, Edit Mode, menus and tooltips.
 - `Sandbox.lua`: runs custom code.
 - `Settings.lua`: the settings window.
 - `Designs.lua`: the `/suite designs` and conflict windows.
@@ -74,13 +79,22 @@ None of this can be changed in combat, because unit frames and action buttons ar
 - `Designs/Designs.xml`: loads the exported designs (rewritten by the designer on every export).
 - `EXPORT_FORMAT.md`: the file format the designer exports.
 
-Saved per character in `sUIteDB`: which designs are active, the conflict choices, moved positions, and hidden / turned-on frames and sizes from the settings window.
+Account wide in `sUIteBagsDB`: every character's bags, bank and money (for the one-bag). Saved per character in `sUIteDB`: settings (`config`, with profiles), which designs are active, the conflict choices, moved positions, and hidden / turned-on frames and sizes from the settings window.
 
 ## How shaped bars work
 
 A bar is a normal `StatusBar` with an invisible fill texture. A clipping frame is anchored to that texture, and the SVG bar shape sits inside the clipping frame. As the game fills the StatusBar, the clip window grows and reveals more of the shape. A bar along a Pathing line is cut into many small slices, each one such a StatusBar covering its own part of the bar. While health is secret (in combat or PvP), the addon doesn't do any math on it: each slice gets its own curve and the game works out how full that slice is.
 
-## First things to test in game
+## First things to test in game (0.5.0)
+
+1. Keys and clicks cast (Settings → Action Bars → Activate on down-press / release / both). Clicking a unit frame targets it; right-click opens the menu.
+2. The settings window: every tab, checkbox, slider, dropdown, scroll area and the Frames list work; OK / Cancel / Reset.
+3. No Blizzard art: Edit Mode (also with Advanced Options open), character / spellbook / talents / social / settings windows, right-click menus, tooltips, chat tabs and edit box, action / micro / bag buttons.
+4. The meter: click the title for the 8 modes; Threat shows only with an attackable target.
+5. Buff bars, quest bars, XP segments, name format.
+6. The one-bag: B opens it; sections, sort, virtual stacks, special bags filled first, bank, other characters, sell junk.
+
+### From 0.4.0
 
 1. Does `SetSVG` load the exported SVGs (gradients, strokes, opacity, pointed line ends)?
 2. Does a bar with a curved or zig-zag Pathing line fill smoothly, without gaps between slices, at 0 %, 50 % and 100 %?

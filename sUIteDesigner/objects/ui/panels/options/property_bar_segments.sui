@@ -1,0 +1,11 @@
+kind=slider
+area=right.properties
+label=Segments (0 = none)
+id=bar_segments
+prop=bar.segments
+min=0
+max=20
+step=1
+default=0
+scope=action
+order=23

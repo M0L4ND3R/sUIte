@@ -2,7 +2,20 @@
 
 Exports your design into the WoW Forever **sUIte** addon. In the game, you choose designs with `/suite designs`.
 
-**Status:** version 2.2.0 (for sUIte 0.4.0), compiled to **`sUIteExport.suiplugin.dll`** in this folder. Restart the designer to load a new build. 2.2.0 was tested on 2026-12-13 with the stand-in host (silent mode, a format 7 test design with every new property, the four complete UIs from `presets/store`, older v4 and v6 files, the hidden-elements answer both ways); every `layout.lua` passed a Lua syntax check. It has not yet been run inside the real designer or checked in game.
+**Status:** version 2.3.0 (for sUIte 0.5.0), compiled to **`sUIteExport.suiplugin.dll`** in this folder. Restart the designer to load a new build. 2.3.0 was tested on 2026-12-13 with the stand-in host (silent mode): a format 7 test design using every new property (style parts, controls of every kind, stretch fit/scroll, stack levels, show.when, segments, aura/quest/name options, the eight meter modes, template bars, the bag window kinds, profile/reset/ok/cancel buttons, and wrong values for the warnings), the same design without `style.part` (style worked out from the controls), the four complete UIs from `presets/store`, older v4 and v6 files and the 0.4.0 test design, and the hidden-elements answer both ways. Every `layout.lua` passed a Luau syntax check, and the nine-slice pieces were put back together in a browser at other sizes. It has not yet been run inside the real designer or checked in game.
+
+## New in 2.3.0
+
+Everything is added to format 2 (see `AddOns/sUIte/EXPORT_FORMAT.md`, "sUIte 0.5.0", and `docs/props_v6.md`, "sUIte 0.5.0 / Export 2.3.0").
+
+- **Style kit**: a top-level `style = { accent, text, muted, parts = { [part] = { svg, w, h, nine } } }`. Parts come from layers with `style.part` (the Settings Window's first, the first layer of each part wins); without any, they are worked out from the Settings Window's controls (first toggle box / on, slider track / fill / knob, dropdown box / arrow, tab box / selected, the window-sized picture, "Title Bar", "Content Panel" / "Content Inset", the close button, the first other button). Files: `parts/style_<part>.svg`, and for stretchable parts nine pieces `parts/style_<part>_1.svg` ... `_9.svg`.
+- **Nine-slice** (`NinePieceSvg`, `NineMargins` in `Svg.cpp`): each piece is the whole drawing with a `viewBox` sub-rectangle and `preserveAspectRatio="none"`; corners `min(24, 30 % of the side)` or `style.margin`; every piece at least 1 px; nothing for pictures under 3 x 3 px.
+- **Designed controls**: `control = { kind, bind, part, options, page }` on any layer (`control.*`), checked against `objects/data/setting_keys.txt`.
+- **Parents**: `stack` (`stack.level`), `showWhen` (`show.when`), `stretch` (`stretch`, windows default to `fit`; then every shape layer gets `nine` with files `parts/<parent>_<layer>_9-1.svg` ... `_9-9.svg`).
+- **Layers**: `segments` on bars, `style` on auras (`bars` / `icons`), `bars` on quest lists, `nameFormat` on texts, meter modes `damage dps taken healing hps mitigation utility impaired` (`threat` still read), button actions `reset`, `ok`, `cancel`, `profile:<name>` (`button.action=profile` + `button.profile`), and the bag window kinds `bagitems`, `bagsearch`, `bagmoney`, `bagcurrency`, `bagbar`, `bagtools` (`size` / `color` when set).
+- **Template bars** (`quest.progress`, `aura.time`, `meter.row`) take no slot; a warning when the parent has nothing to clone them. A `bagitems` layer gives the slot `onebag`.
+- **Bag Window** is no longer a window skin (no default `skin.frame`); it is not warned about as an unopened hidden-until-opened parent (the bag keys open it).
+- `{setting:<key>}` texts are never warned about. A parent named "Style" gets the id `style_2`, so its files can't meet the style kit's.
 
 ## New in 2.2.0
 
@@ -88,9 +101,9 @@ Nothing is deleted. Inside the installed `Designs\` folder nothing is overwritte
 | `Plugin.cpp` | Entry point and the `suite.export` command: arguments, silent mode, the flow |
 | `SuiDoc.cpp` | Reads `.suiDoc` v4–v7 (shapes, the Frames/Layers tree with properties, the document properties / page size) |
 | `Collect.cpp` | Fallback: shapes from the plugin API when there is no snapshot |
-| `Build.cpp` | Turns the document into a design: parents, roles, units, bars, texts, slots, checks |
+| `Build.cpp` | Turns the document into a design: parents, roles, units, bars, texts, controls, slots, the style kit, checks |
 | `Geometry.cpp` | Curves to lines, clipping, cutting bars into slices along the Pathing line |
-| `Svg.cpp` | All SVG writing (gradients, line ends, overview page) |
+| `Svg.cpp` | All SVG writing (gradients, line ends, overview page, nine-slice pieces) |
 | `WowFind.cpp` | Finds `Interface\AddOns\sUIte` (and the `Interface\AddOns` folder) inside the chosen WoW folder |
 | `Install.cpp` | Installs the bundled addon, or updates an older one, before the design is written |
 | `Writer.cpp` | Writes `layout.lua`, the parts (including Lag Bar and rested XP overlays), `Designs.xml`, and patches `sUIte.toc` |

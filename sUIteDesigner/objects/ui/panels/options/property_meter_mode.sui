@@ -1,9 +1,9 @@
 kind=dropdown
 area=right.properties
-label=Meter shows
+label=Meter starts with
 id=meter_mode
 prop=meter.mode
-options=From the frame type (damage, healing or threat)=;Damage=damage;Healing=healing;Damage per second=dps;Healing per second=hps;Damage taken=taken;Threat=threat
+options=From the setting (Current Damage)=;Current Damage=damage;Current DPS=dps;Current Damage Taken=taken;Current Healing=healing;Current HPS=hps;Current Mitigation=mitigation;Current Utility=utility;Time Spent Movement Impaired=impaired
 scope=visual
 when=role=meter
 order=10

@@ -1,0 +1,9 @@
+kind=dropdown
+area=right.properties
+label=Shown
+id=parent_show_when
+prop=show.when
+options=Always=always;Only with an enemy target=target;Only in combat=combat;Only in a party or raid=group
+default=always
+scope=parent
+order=9

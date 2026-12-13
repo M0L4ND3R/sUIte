@@ -1,0 +1,7 @@
+kind=heading
+area=right.properties
+label=Window size
+id=parent_stretch_heading
+scope=parent
+when=type=Settings Window|Bag Window|Game Menu|Character Window|Spellbook|Talents|Legacy Window|Quest Log|Social Window|Guild Window|Group Finder|PvP Window|Collections|Achievements|Calendar|Bank|Mail|Merchant|Auction House|Trade|Gossip|Quest Dialog|Loot Window|Professions|Macros|Game Settings|Dungeon Journal|Dressing Room|Inspect|Help|Stable|Trainer|Map|Custom Window
+order=28

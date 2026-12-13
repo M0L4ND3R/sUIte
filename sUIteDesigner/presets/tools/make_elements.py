@@ -1115,7 +1115,7 @@ WINDOW_SKINS = [
     ("Talents", "Talents", 384, 512), ("Legacy Window", "Legacy", 400, 300), ("Quest Log", "Quest Log", 384, 512),
     ("Social Window", "Social", 338, 424), ("Guild Window", "Guild & Communities", 814, 426), ("Group Finder", "Group Finder", 563, 428),
     ("PvP Window", "Player vs. Player", 563, 428), ("Collections", "Collections", 703, 606), ("Achievements", "Achievements", 768, 500),
-    ("Calendar", "Calendar", 680, 520), ("Bag Window", "Bags", 360, 400), ("Bank", "Bank", 386, 434), ("Mail", "Mail", 338, 424),
+    ("Calendar", "Calendar", 680, 520), ("Bank", "Bank", 386, 434), ("Mail", "Mail", 338, 424),
     ("Merchant", "Merchant", 338, 424), ("Auction House", "Auction House", 800, 538), ("Trade", "Trade", 338, 424),
     ("Gossip", "Gossip", 338, 424), ("Quest Dialog", "Quest", 338, 424), ("Loot Window", "Loot", 200, 250),
     ("Professions", "Professions", 384, 512), ("Macros", "Macros", 338, 424), ("Game Settings", "Options", 1000, 700),
@@ -1170,6 +1170,7 @@ PLAYER_TARGET = [
 ]
 
 def catalogue():
+    import make_full_uis as U    # the complete UIs' family pieces (imported here: make_full_uis imports this file)
     C = []   # (path, parent name, frame type, parent props, layers)
     def add(path, name, ftype, layers, insert="parent", **props):
         P = {"element.insert": insert}; P.update({k.replace("_", "."): v for k, v in props.items()}); C.append((path, name, ftype, P, layers))
@@ -1184,6 +1185,15 @@ def catalogue():
     add(F + "10 Focus Frame", "Focus Frame", "Focus Frame", at(scaled(blade_frame("focus", elite=True), 0.78), 300, 440))
     add(F + "11 Focus Target", "Focus Target", "Focus Target Frame", at(shard_frame("focustarget", elite=True), 330, 560))
     add(F + "12 Pet Frame", "Pet Frame", "Pet Frame", at(pet_frame("pet"), 430, 900))
+    # the frames of the complete UIs (sUIte 0.5): the player with its cast bar, stance buttons and slim XP bar inside,
+    # the target with its cast bar inside; names follow the names.format setting
+    for k, Fm in enumerate(U.FAMILIES):
+        fr = U.frames(Fm)
+        def fam(layers): return U.name_setting(U.recolor(layers, {ACCENT: Fm.accent}) if Fm.accent != ACCENT else layers)
+        add(F + "%02d Player Frame - %s (cast, stance and XP inside)" % (13 + 2 * k, Fm.name), "Player Frame", "Player Frame",
+            fam(at(U.player_uf(Fm, fr["player"]), U.PLAYER_X, U.UF_TOP)), unit="player")
+        add(F + "%02d Target Frame - %s (cast inside)" % (14 + 2 * k, Fm.name), "Target Frame", "Target Frame",
+            fam(U.right_at(fr["target"], U.TARGET_XR, U.UF_TOP)), unit="target")
     G = "1 Frames/2 Group Frames/"
     # A group parent is ONE cell: the addon builds it once per unit (party/boss/arena in a column, raid in columns of 5).
     add(G + "1 Party Frames (one cell, 4 members)", "Party Frames", "Party Frames", at(party_cell("party1", 0, 0), 20, 300), group_count="4")
@@ -1228,6 +1238,13 @@ def catalogue():
                 if unit == "target" and kind not in ("Ring", "Half Ring", "Straight"):   # the target's bars point the other way
                     L = mirrored(L, W / 2)
                 add("2 Bars/%d %s/%02d %s - %s" % (ui + 1, UNIT_LABEL[unit], k, label, kind), UNIT_LABEL[unit], UNIT_TYPE[unit], at(L, 100, 100), insert="layers")
+
+    # template bars: not drawn themselves; the quest list / aura / meter of the same parent clones them per row
+    for k, Fm in enumerate(U.FAMILIES):
+        for j, (what, src, col) in enumerate((("Quest Progress", "quest.progress", Fm.accent), ("Aura Time", "aura.time", mix(Fm.accent, MANA, 0.35)),
+                                              ("Meter Row", "meter.row", Fm.accent))):
+            add("2 Bars/5 Row Templates/%d%d %s Bar - %s" % (j + 1, k + 1, what, Fm.name), "Templates", "Custom",
+                [Fm.tbar(what + " Bar", 100, 100, 300, 114 if j == 0 else 120, src, col, props={"bar.bg": "1"}, curved=(src != "meter.row"))], insert="layers")
 
     # ---- 3 Texts (layers)
     def t(path, name, value, w, h, size, align="LEFT", color=WHITE):
@@ -1290,7 +1307,9 @@ def catalogue():
     add(M + "4 Mini Map - Rounded", "Mini Map", "Mini Map", minimap("rounded"))
     add(M + "5 Detached Mini Map", "Detached Mini Map", "Detached Mini Map", detached_minimap())
     add(M + "6 World Map", "Map", "Map", world_map())
-    add(W + "2 Quest Tracker", "Quest Tracker", "Quest Tracker", quest_tracker())
+    for k, Fm in enumerate(U.FAMILIES):   # quest list with progress bars (quest.bars) and the family's quest.progress template
+        add(W + "2 Quest Tracker/%d Quest Tracker - %s" % (k + 1, Fm.name), "Quest Tracker", "Quest Tracker",
+            U.recolor(U.quest_tracker(Fm, 1600, 280, 1840, 720), {ACCENT: Fm.accent}))
     add(W + "3 Chat", "Chat", "Chat Widget", chat())
     B = W + "4 Bars/"
     # one actionbar layer per Blizzard bar (actionbar.bar), no parent-level actionbar.count
@@ -1305,29 +1324,37 @@ def catalogue():
     add(B + "08 Cast Bar", "Cast Bar", "Cast Bar", cast_bar())
     add(B + "09 XP Bar (with rested XP)", "XP Bar", "XP Bar", xp_bar())
     add(B + "10 Reputation Bar", "Reputation Bar", "Reputation Bar", rep_bar())
-    add(B + "11 Buffs (row of 12)", "Buffs", "Buff Bar", aura_row("Buffs", 1380, 10, 12, 24))
-    add(B + "12 Debuffs (row of 8)", "Debuffs", "Debuff Bar", aura_row("Debuffs", 1456, 56, 8, 28, debuff=True))
+    for k, Fm in enumerate(U.FAMILIES):   # Elkano's Buff Bars style: rows top to bottom, icon beside, aura.time template
+        add(B + "%d Buffs - Bars, %s (12 rows)" % (11 + k, Fm.name), "Buffs", "Buff Bar", U.aura_bars(Fm, "Buffs", 1478, 8, 1712, 12, 20))
+        add(B + "%d Debuffs - Bars, %s (8 rows)" % (15 + k, Fm.name), "Debuffs", "Debuff Bar", U.aura_bars(Fm, "Debuffs", 1234, 8, 1468, 8, 22, debuff=True))
+    icons = aura_row("Buffs", 1380, 10, 12, 24); icons[0]["props"]["aura.style"] = "icons"
+    add(B + "19 Buffs - Icons (row of 12)", "Buffs", "Buff Bar", icons)
+    icons = aura_row("Debuffs", 1456, 56, 8, 28, debuff=True); icons[0]["props"]["aura.style"] = "icons"
+    add(B + "20 Debuffs - Icons (row of 8)", "Debuffs", "Debuff Bar", icons)
     MT = W + "5 Meters/"
-    add(MT + "1 Damage Meter", "Damage Meter", "Damage Meter", damage_meter(1560, 790, 340, "damage"))
-    add(MT + "2 Healing Meter", "Healing Meter", "Healing Meter", damage_meter(1560, 790, 340, "healing"))
-    add(MT + "3 DPS Meter", "DPS Meter", "Damage Meter", damage_meter(1560, 790, 340, "dps"))
-    add(MT + "4 HPS Meter", "HPS Meter", "Healing Meter", damage_meter(1560, 790, 340, "hps"))
-    add(MT + "5 Damage Taken Meter", "Damage Taken", "Damage Meter", damage_meter(1560, 790, 340, "taken"))
-    add(MT + "6 Threat Meter", "Threat Meter", "Threat Meter", damage_meter(1560, 560, 300, "threat", 5))
-    add(MT + "7 Threat Gauge", "Threat Gauge", "Threat Meter", threat_gauge())
+    # ONE meter for everything: click its title in game for damage, DPS, taken, healing, HPS, mitigation, utility,
+    # movement impaired (meter.mode is only the default); rows are cloned from its meter.row template
+    for k, Fm in enumerate(U.FAMILIES):
+        add(MT + "%d Meter - %s" % (k + 1, Fm.name), "Meter", "Damage Meter", U.recolor(U.meter_panel(Fm, "Meter", *U.METER_BOX), {ACCENT: Fm.accent}))
+    for k, Fm in enumerate(U.FAMILIES):   # threat under the target frame, shown with a target (threat.show)
+        add(MT + "%d Threat - %s (under the target)" % (5 + k, Fm.name), "Threat", "Threat Meter",
+            U.recolor(U.threat_widget(Fm, U.TARGET_XR - 300, 868, U.TARGET_XR), {ACCENT: Fm.accent}), show_when="target")
+    add(MT + "9 Threat Gauge", "Threat Gauge", "Threat Meter", threat_gauge(), show_when="target")
     add(W + "6 Clock", "Clock", "Clock", clock())
 
     # ---- 6 Windows
-    add("6 Windows/1 Settings Window", "Settings Window", "Settings Window", window(660, 220, 620, 600, "sUIte Settings", settings=True),
-        settings_sections=";".join(["settings.unit.frames.player.frame", "settings.unit.frames.target.frame", "settings.unit.frames.focus.frame",
-                                    "settings.unit.frames.party.frames", "settings.bars.action.bars", "settings.bars.cast.bar", "settings.maps.mini.map",
-                                    "settings.widgets.chat", "settings.widgets.quest.tracker", "settings.widgets.damage.meter", "settings.widgets.healing.meter",
-                                    "settings.bars.micro.menu", "settings.bars.bag.bar", "settings.windows.skins", "settings.general.scale", "settings.general.profiles"]),
-        settings_links="")
-    add("6 Windows/2 Custom Window", "Custom Window", "Custom Window", window(710, 300, 500, 380, "Window"))
+    # the Settings Window is the master of the look: every style part, a page per section with working controls bound
+    # to every setting; drawn outside the page (hidden until opened), like the one-bag Bag Window
+    for k, Fm in enumerate(U.FAMILIES):
+        add("6 Windows/1 Settings Window/%d Settings Window - %s" % (k + 1, Fm.name), "Settings Window", "Settings Window",
+            U.recolor(U.settings_window(Fm, 2000, 100, U.SETTINGS_W, U.SETTINGS_H), {ACCENT: Fm.accent}),
+            settings_sections=";".join(U.SETTINGS_SECTIONS), settings_links="", stack_level="1", stretch="none")
+        add("6 Windows/2 Bag Window/%d Bag Window - %s (one-bag)" % (k + 1, Fm.name), "Bag Window", "Bag Window",
+            U.recolor(U.bag_window(Fm, 2000, 100, U.BAG_W, U.BAG_H), {ACCENT: Fm.accent}), stack_level="2", stretch="scroll")
+    add("6 Windows/3 Custom Window", "Custom Window", "Custom Window", window(710, 300, 500, 380, "Window"))
     # window skins: drawn outside the page (hidden until the Blizzard window opens; the addon stretches them over it)
     for k, (wtype, title, ww, wh) in enumerate(WINDOW_SKINS):
-        add("6 Windows/3 Window Skins/%02d %s" % (k + 1, wtype), wtype, wtype, window_skin(2000, 100, ww, wh, title))
+        add("6 Windows/4 Window Skins/%02d %s" % (k + 1, wtype), wtype, wtype, window_skin(2000, 100, ww, wh, title), stack_level="3", stretch="fit")
 
     # ---- 7 Shapes (layers)
     SH = "7 Shapes/"
@@ -1373,6 +1400,7 @@ if __name__ == "__main__":
     count = 0; written = []
     for path, name, ftype, props, layers in catalogue():
         assert path.count("/") <= 3
+        assert not any(c in path for c in ':*?"<>|\\'), path + ": a character Windows can't use in a file name"
         b = build_doc(name, ftype, props, layers); d = suidoc.parse(b); assert d["end"] == len(b)
         for L in layers:
             if L["kind"] == ACTION: assert L.get("line") and len(L["line"]) >= 2, path + ": bar without a Pathing line"

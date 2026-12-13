@@ -204,6 +204,41 @@ std::wstring LayerSvg(const OutLayer& l, int mode, const std::wstring&) {
     return SvgDocument(l.x1 - l.x0, l.y1 - l.y0, defs, body);
 }
 
+// ---------------------------------------------------------------- nine-slice (2.3.0)
+
+bool NineMargins(int w, int h, const int margin[4], NineSlice& out) {
+    out.on = false;
+    if (w < 3 || h < 3) return false;   // nothing left to stretch
+    auto def = [](int side) { return std::max(1, std::min(24, static_cast<int>(side * 0.3))); };
+    int l = margin[0] >= 0 ? margin[0] : def(w), t = margin[1] >= 0 ? margin[1] : def(h);
+    int r = margin[2] >= 0 ? margin[2] : def(w), b = margin[3] >= 0 ? margin[3] : def(h);
+    // every piece at least 1 px: corners >= 1, and at least 1 px left in the middle
+    l = std::max(1, l); r = std::max(1, r); t = std::max(1, t); b = std::max(1, b);
+    while (l + r > w - 1) { if (l >= r && l > 1) --l; else if (r > 1) --r; else break; }
+    while (t + b > h - 1) { if (t >= b && t > 1) --t; else if (b > 1) --b; else break; }
+    out.l = l; out.t = t; out.r = r; out.b = b;
+    out.on = true;
+    return true;
+}
+
+// Row-major: 1 TL, 2 T, 3 TR, 4 L, 5 C, 6 R, 7 BL, 8 B, 9 BR. The whole picture is drawn and the viewBox shows only
+// the piece; preserveAspectRatio="none" lets the game stretch edges one way and the centre both ways.
+std::wstring NinePieceSvg(const OutLayer& l, const NineSlice& n, int piece) {
+    const int w = l.x1 - l.x0, h = l.y1 - l.y0;
+    const int col = (piece - 1) % 3, row = (piece - 1) / 3;
+    const int xs[3] = {0, n.l, w - n.r}, ws[3] = {n.l, w - n.l - n.r, n.r};
+    const int ys[3] = {0, n.t, h - n.b}, hs[3] = {n.t, h - n.t - n.b, n.b};
+    const int vx = xs[col], vy = ys[row], vw = std::max(1, ws[col]), vh = std::max(1, hs[row]);
+    std::wstring defs, body;
+    int counter = 0;
+    for (const Shape* s : l.shapes) body += ShapeElements(*s, l.x0, l.y0, defs, counter, 0);
+    std::wstring svg = L"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"" + std::to_wstring(vw) + L"\" height=\"" +
+                       std::to_wstring(vh) + L"\" viewBox=\"" + std::to_wstring(vx) + L" " + std::to_wstring(vy) + L" " +
+                       std::to_wstring(vw) + L" " + std::to_wstring(vh) + L"\" preserveAspectRatio=\"none\">\n";
+    if (!defs.empty()) svg += L"  <defs>" + defs + L"</defs>\n";
+    return svg + body + L"</svg>\n";
+}
+
 namespace {
 
 std::wstring XmlAttr(const std::wstring& s) {
@@ -238,6 +273,12 @@ const wchar_t* RoleName(Role r) {
         case Role::Button: return L"button";
         case Role::MicroMenu: return L"micromenu";
         case Role::Bags: return L"bags";
+        case Role::BagItems: return L"bagitems";
+        case Role::BagSearch: return L"bagsearch";
+        case Role::BagMoney: return L"bagmoney";
+        case Role::BagCurrency: return L"bagcurrency";
+        case Role::BagBar: return L"bagbar";
+        case Role::BagTools: return L"bagtools";
         default: return L"picture";
     }
 }

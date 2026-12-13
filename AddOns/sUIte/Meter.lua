@@ -1,28 +1,60 @@
--- sUIte: meters (kind = "meter") and the meter text ids.
+-- sUIte: the meter (kind = "meter") and the meter text ids.
 --
--- `mode` = damage | healing | dps | hps | taken | threat, `rows` = how many bars fit in the box.
--- Data comes from the client's own damage meter (C_DamageMeter) when it has one, else from a
--- small combat log counter kept here: the group's damage, healing and damage taken, pets added
--- to their owners, for the current fight (from PLAYER_REGEN_DISABLED) and overall. Threat comes
--- from UnitDetailedThreatSituation against the target. Without any of these the meter says so.
+-- ONE meter widget for everything. What it shows is the setting meter.mode:
+--   damage | dps | taken | healing | hps | mitigation | utility | impaired
+-- (the layer's `mode` is used until the player picks one; old exports with mode = "threat" stay
+-- a threat meter). meter.segment = current | overall, meter.rows = rows in the box (the layer's
+-- `rows` until the player picks a number).
 --
--- On a meter: mouse wheel scrolls, right-click switches current / overall, shift-right-click
--- resets. Text ids: {meter.dps} (your dps this fight), {meter.top} (who is first, and how much),
--- {meter.title} (mode and segment of the first meter, e.g. "Damage - Current").
+-- Data: the client's own damage meter (C_DamageMeter) when it has the mode, else a small combat
+-- log counter kept here (group members, pets and guardians added to their owners, the current
+-- fight from PLAYER_REGEN_DISABLED, and overall):
+--   mitigation = damage prevented on a group member: absorbs (SPELL_ABSORBED, or the absorbed
+--                part of damage events / *_MISSED ABSORB), blocks (blocked part, *_MISSED BLOCK)
+--                and parries / dodges / deflects when the log gives an amount
+--   utility    = interrupts (SPELL_INTERRUPT) + dispels (SPELL_DISPEL, SPELL_STOLEN) + crowd
+--                control broken (SPELL_AURA_BROKEN, SPELL_AURA_BROKEN_SPELL), counted per player
+--   impaired   = seconds a group member was movement impaired: rooted / stunned / feared /
+--                incapacitated (C_LossOfControl, for the player), harmful auras with a known
+--                snare / root / stun name, and for the player a run speed below normal while not
+--                mounted. Checked twice a second, no combat log needed.
+-- Threat (old exports) comes from UnitDetailedThreatSituation. Without data: "No data on this client".
+--
+-- Rows clone the parent's `meter.row` template bar when there is one (Render.lua R.CloneBar),
+-- else a kit `row` with a class-coloured fill. The parent's {meter.title} text is clickable:
+-- left-click opens a menu of the 8 modes (kit `menu` / `menu.highlight`), right-click switches
+-- current / overall, Shift + right-click resets. On the meter itself: mouse wheel scrolls,
+-- right-click / Shift + right-click as on the title.
+-- Text ids: {meter.dps} (your dps this fight), {meter.top} (who is first, and how much),
+-- {meter.title} (what the meter in the same parent shows, e.g. "Current Damage").
 
 local S = sUIte
 local M = {}
 S.Meter = M
 
-M.LABELS = { damage = "Damage", healing = "Healing", dps = "DPS", hps = "HPS", taken = "Damage Taken", threat = "Threat" }
-local FIELD = { damage = "damage", dps = "damage", healing = "healing", hps = "healing", taken = "taken" }
+M.MODES = { "damage", "dps", "taken", "healing", "hps", "mitigation", "utility", "impaired" }
+M.LABELS = { damage = "Current Damage", dps = "Current DPS", taken = "Current Damage Taken", healing = "Current Healing",
+    hps = "Current HPS", mitigation = "Current Mitigation", utility = "Current Utility",
+    impaired = "Time Spent Movement Impaired", threat = "Threat" }
+local VALID = {}
+for _, m in ipairs(M.MODES) do VALID[m] = true end
+local FIELD = { damage = "damage", dps = "damage", healing = "healing", hps = "healing", taken = "taken",
+    mitigation = "mitigation", utility = "utility", impaired = "impaired" }
 local PER_SECOND = { dps = true, hps = true }
-local DM_TYPE = { damage = "DamageDone", dps = "Dps", healing = "HealingDone", hps = "Hps", taken = "DamageTaken" }
+local DM_TYPE = { damage = { "DamageDone" }, dps = { "Dps" }, healing = { "HealingDone" }, hps = { "Hps" },
+    taken = { "DamageTaken" }, mitigation = { "Absorbs" }, utility = { "Interrupts", "Dispels" } }
 local FONT = "Fonts\\ARIALN.TTF"
 
 local function IsSecret(v) return S.Bindings and S.Bindings.IsSecret(v) end
+local function R() return S.Render end
+local function Setting(key, default)
+    if S.Render and S.Render.Setting then return S.Render.Setting(key, default) end
+    return default
+end
+local function Chosen(key) return S.Render and S.Render.SettingChosen and S.Render.SettingChosen(key) end
 
-M.meters = {}         -- every meter layer built: { mode, segment, offset, ... }
+M.meters = {}         -- every meter layer built: m = { mode, frame, rows, ... }
+M.byParent = {}       -- parent frame -> its meter
 M.data = { overall = nil, current = nil, pets = {}, names = {} }
 
 local function NewSegment(t)
@@ -52,6 +84,49 @@ function M.Short(v)
     return string.format("%.1f", v)
 end
 
+-- 75 -> "1:15", 12.34 -> "12.3s"
+function M.Seconds(v)
+    if IsSecret(v) then return v end
+    v = tonumber(v) or 0
+    if v >= 60 then return string.format("%d:%02d", math.floor(v / 60), math.floor(v % 60)) end
+    return string.format("%.1fs", v)
+end
+
+local function ValueText(mode, v)
+    if IsSecret(v) then return M.Short(v) end
+    if mode == "impaired" then return M.Seconds(v) end
+    if mode == "utility" then return string.format("%d", math.floor((tonumber(v) or 0) + 0.5)) end
+    return M.Short(v)
+end
+
+-- "Current Damage" / "Overall Damage", "Time Spent Movement Impaired (Overall)"
+function M.Title(mode, segment)
+    local label = M.LABELS[mode] or M.LABELS.damage
+    if mode == "threat" or segment ~= "overall" then return label end
+    if label:find("^Current ") then return (label:gsub("^Current ", "Overall ")) end
+    return label .. " (Overall)"
+end
+
+---------------------------------------------------------------------------
+-- Settings
+---------------------------------------------------------------------------
+if S.Render and S.Render.DefineSetting then
+    local choices = {}
+    for _, m in ipairs(M.MODES) do choices[#choices + 1] = { value = m, label = M.LABELS[m] } end
+    S.Render.DefineSetting("meter.mode", { kind = "choice", default = "damage", label = "Meter shows", section = "meter",
+        choices = choices, combat = true })
+    S.Render.DefineSetting("meter.segment", { kind = "choice", default = "current", label = "Fight", section = "meter",
+        choices = { { value = "current", label = "Current fight" }, { value = "overall", label = "Overall" } }, combat = true })
+    S.Render.DefineSetting("meter.rows", { kind = "number", default = 8, min = 3, max = 20, step = 1, label = "Rows",
+        section = "meter", combat = true })
+end
+
+local segmentFallback = "current"   -- without S.Config
+function M.Segment()
+    local s = Setting("meter.segment", segmentFallback)
+    return s == "overall" and "overall" or "current"
+end
+
 ---------------------------------------------------------------------------
 -- The combat log counter
 ---------------------------------------------------------------------------
@@ -62,6 +137,7 @@ local PETLIKE = 0x00003000   -- pet, guardian
 local MINE = 0x00000001
 
 local function InGroup(flags) return band and type(flags) == "number" and band(flags, GROUP) ~= 0 end
+local function GroupPlayer(flags) return InGroup(flags) and band(flags, PLAYER) ~= 0 end
 
 local function ClassOf(guid)
     if GetPlayerInfoByGUID and type(guid) == "string" then
@@ -103,12 +179,12 @@ function M.ScanRoster()
     end
 end
 
-local function Actor(seg, guid, name, flags)
+local function Actor(seg, guid, name)
     local a = seg.actors[guid]
     if not a then
         local known = M.data.names[guid]
         a = { guid = guid, name = (known and known.name) or name or "?", class = (known and known.class) or ClassOf(guid),
-              damage = 0, healing = 0, taken = 0 }
+              damage = 0, healing = 0, taken = 0, mitigation = 0, utility = 0, impaired = 0 }
         if Ambiguate and type(a.name) == "string" then
             local ok, short = pcall(Ambiguate, a.name, "short")
             if ok and short then a.name = short end
@@ -136,24 +212,39 @@ local function Owner(guid, name, flags)
     return guid, name
 end
 
-local function Add(field, guid, name, flags, amount)
+local function Add(field, guid, name, amount)
     local d = M.data
-    local segs = { d.overall }
-    if d.current and not d.current.stop then segs[2] = d.current end
-    for _, seg in ipairs(segs) do
-        local a = Actor(seg, guid, name, flags)
+    if not d.overall then d.overall = NewSegment() end
+    local a = Actor(d.overall, guid, name)
+    a[field] = a[field] + amount
+    if d.current and not d.current.stop then
+        a = Actor(d.current, guid, name)
         a[field] = a[field] + amount
     end
 end
+M.Add = Add
 
+-- amount index of each damage event (overkill, school, resisted, blocked, absorbed follow it)
 local DAMAGE = { SPELL_DAMAGE = 15, SPELL_PERIODIC_DAMAGE = 15, RANGE_DAMAGE = 15, DAMAGE_SHIELD = 15,
-    DAMAGE_SPLIT = 15, SWING_DAMAGE = 12, SPELL_BUILDING_DAMAGE = 15 }
+    DAMAGE_SPLIT = 15, SWING_DAMAGE = 12, SPELL_BUILDING_DAMAGE = 15, ENVIRONMENTAL_DAMAGE = 13 }
 local HEAL = { SPELL_HEAL = 15, SPELL_PERIODIC_HEAL = 15 }
+-- missType index of each miss event (isOffHand, amountMissed follow it)
+local MISSED = { SWING_MISSED = 12, SPELL_MISSED = 15, RANGE_MISSED = 15, SPELL_PERIODIC_MISSED = 15,
+    SPELL_BUILDING_MISSED = 15, DAMAGE_SHIELD_MISSED = 15 }
+local MITIGATING = { ABSORB = true, BLOCK = true, PARRY = true, DODGE = true, DEFLECT = true }
+local UTILITY = { SPELL_INTERRUPT = true, SPELL_DISPEL = true, SPELL_STOLEN = true, SPELL_AURA_BROKEN = true,
+    SPELL_AURA_BROKEN_SPELL = true }
+
+local function Plain(v) -- a usable, non-secret positive number or nil
+    if IsSecret(v) or type(v) ~= "number" or v <= 0 then return nil end
+    return v
+end
 
 -- One combat log event (the values CombatLogGetCurrentEventInfo returns).
 function M.OnCombatEvent(...)
     local _, sub, _, srcGUID, srcName, srcFlags, _, dstGUID, dstName, dstFlags = ...
     if IsSecret(sub) or type(sub) ~= "string" then return end
+    M.cleuSeen = true
     if not M.data.overall then M.data.overall = NewSegment() end
     if sub == "SPELL_SUMMON" then
         if InGroup(srcFlags) and type(dstGUID) == "string" then
@@ -163,19 +254,49 @@ function M.OnCombatEvent(...)
         return
     end
     local at = DAMAGE[sub]
-    if at or sub == "ENVIRONMENTAL_DAMAGE" then
-        local amount = select(sub == "ENVIRONMENTAL_DAMAGE" and 13 or at, ...)
-        local overkill = select((sub == "ENVIRONMENTAL_DAMAGE" and 13 or at) + 1, ...)
-        if IsSecret(amount) or type(amount) ~= "number" then return end
-        if not IsSecret(overkill) and type(overkill) == "number" and overkill > 0 then amount = amount - overkill end
-        if amount <= 0 then return end
-        if at and InGroup(srcFlags) then
-            local og, oname = Owner(srcGUID, srcName, srcFlags)
-            if og then Add("damage", og, oname, srcFlags, amount) end
+    if at then
+        local amount, overkill, _, _, blocked, absorbed = select(at, ...)
+        local hit = Plain(amount)
+        if hit then
+            local ok = Plain(overkill)
+            if ok then hit = hit - ok end
+            if hit > 0 then
+                if sub ~= "ENVIRONMENTAL_DAMAGE" and InGroup(srcFlags) then
+                    local og, oname = Owner(srcGUID, srcName, srcFlags)
+                    if og then Add("damage", og, oname, hit) end
+                end
+                if GroupPlayer(dstFlags) then Add("taken", dstGUID, dstName, hit) end
+            end
         end
-        if InGroup(dstFlags) and band and band(dstFlags, PLAYER) ~= 0 then
-            Add("taken", dstGUID, dstName, dstFlags, amount)
+        if GroupPlayer(dstFlags) then
+            local saved = (Plain(blocked) or 0) + ((not M.absorbEvents) and Plain(absorbed) or 0)
+            if saved > 0 then Add("mitigation", dstGUID, dstName, saved) end
         end
+        return
+    end
+    at = MISSED[sub]
+    if at then
+        if not GroupPlayer(dstFlags) then return end
+        local missType, _, amount = select(at, ...)
+        if IsSecret(missType) or not MITIGATING[missType or ""] then return end
+        if missType == "ABSORB" and M.absorbEvents then return end   -- counted by SPELL_ABSORBED
+        local v = Plain(amount)
+        if v then Add("mitigation", dstGUID, dstName, v) end
+        return
+    end
+    if sub == "SPELL_ABSORBED" then
+        M.absorbEvents = true
+        if not GroupPlayer(dstFlags) then return end
+        -- after a spell: spellId, name, school, then caster (4), absorb spell (3), amount
+        local amount = select(type((select(12, ...))) == "number" and 22 or 19, ...)
+        local v = Plain(amount)
+        if v then Add("mitigation", dstGUID, dstName, v) end
+        return
+    end
+    if UTILITY[sub] then
+        if not InGroup(srcFlags) then return end
+        local og, oname = Owner(srcGUID, srcName, srcFlags)
+        if og then Add("utility", og, oname, 1) end
         return
     end
     at = HEAL[sub]
@@ -185,7 +306,128 @@ function M.OnCombatEvent(...)
         amount = amount - (tonumber(over) or 0)
         if amount <= 0 then return end
         local og, oname = Owner(srcGUID, srcName, srcFlags)
-        if og then Add("healing", og, oname, srcFlags, amount) end
+        if og then Add("healing", og, oname, amount) end
+    end
+end
+
+---------------------------------------------------------------------------
+-- Movement impaired time (no combat log needed)
+---------------------------------------------------------------------------
+local LOC_TYPES = { ROOT = true, STUN = true, STUN_MECHANIC = true, FEAR = true, FEAR_MECHANIC = true, CONFUSE = true,
+    CHARM = true, POSSESS = true, SLEEP = true, DISORIENT = true, INCAPACITATE = true }
+-- Harmful auras that slow, root, stun, fear or incapacitate (English names; auras carry no mechanic).
+local IMPAIRING = {}
+for name in ([[Frost Nova|Frostbolt|Cone of Cold|Chilled|Frost Armor|Ice Armor|Blizzard|Slow|Freeze|Frost Shock|
+Earthbind|Hamstring|Improved Hamstring|Piercing Howl|Wing Clip|Improved Wing Clip|Concussive Shot|Entrapment|
+Frost Trap Aura|Freezing Trap Effect|Scatter Shot|Intimidation|Crippling Poison|Mind-numbing Poison|Gouge|Sap|Blind|
+Cheap Shot|Kidney Shot|Kick - Silenced|Entangling Roots|Hibernate|Bash|Pounce|Feral Charge Effect|Infected Wounds|Dazed|
+Mind Flay|Psychic Scream|Mind Control|Shackle Undead|Fear|Howl of Terror|Death Coil|Seduction|Curse of Exhaustion|
+Hammer of Justice|Repentance|Charge Stun|Intercept Stun|Concussion Blow|Intimidating Shout|War Stomp|Polymorph|
+Polymorph: Pig|Polymorph: Turtle|Net|Web|Web Spray|Frost Breath|Slowing Poison|Crippling Poison II|Thunderclap|
+Ice Trap|Frozen|Stun|Stunned|Knockdown|Hex|Cyclone|Banish|Root|Rooted|Snare|Ensnare|Entangle|Frostbite|
+Improved Concussive Shot|Blast Wave|Dragon's Breath|Shockwave|Holy Wrath|Turn Undead|Turn Evil|Scare Beast|
+Terrify|Terrifying Screech|Horrify|Sleep|Wyvern Sting|Silencing Shot]]):gmatch("[^|\n]+") do
+    IMPAIRING[name] = true
+end
+M.IMPAIRING = IMPAIRING
+
+local function LossOfControl()
+    local L = C_LossOfControl
+    if type(L) ~= "table" then return false end
+    if L.GetActiveLossOfControlDataCount and L.GetActiveLossOfControlData then
+        local ok, n = pcall(L.GetActiveLossOfControlDataCount)
+        if ok and type(n) == "number" and not IsSecret(n) then
+            for i = 1, n do
+                local ok2, d = pcall(L.GetActiveLossOfControlData, i)
+                if ok2 and type(d) == "table" and not IsSecret(d.locType) and LOC_TYPES[d.locType or ""] then return true end
+            end
+        end
+        return false
+    end
+    if L.GetNumEvents and L.GetEventInfo then
+        local ok, n = pcall(L.GetNumEvents)
+        if ok and type(n) == "number" and not IsSecret(n) then
+            for i = 1, n do
+                local ok2, locType = pcall(L.GetEventInfo, i)
+                if ok2 and not IsSecret(locType) and LOC_TYPES[locType or ""] then return true end
+            end
+        end
+    end
+    return false
+end
+
+local function HarmfulName(unit, i)
+    if C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
+        local ok, d = pcall(C_UnitAuras.GetAuraDataByIndex, unit, i, "HARMFUL")
+        if ok then
+            if type(d) ~= "table" then return nil end
+            return d.name
+        end
+    end
+    if UnitAura then return (UnitAura(unit, i, "HARMFUL")) end
+    if UnitDebuff then return (UnitDebuff(unit, i)) end
+    return nil
+end
+
+local function ImpairingAura(unit)
+    for i = 1, 40 do
+        local name = HarmfulName(unit, i)
+        if type(name) == "nil" then return false end
+        if not IsSecret(name) and IMPAIRING[name] then return true end
+    end
+    return false
+end
+
+local function PlayerSlowed()
+    if not GetUnitSpeed then return false end
+    if (IsMounted and IsMounted()) or (UnitOnTaxi and UnitOnTaxi("player")) or (UnitInVehicle and UnitInVehicle("player"))
+        or (UnitIsDeadOrGhost and UnitIsDeadOrGhost("player")) then
+        return false
+    end
+    local ok, _, run = pcall(GetUnitSpeed, "player")
+    if not ok or IsSecret(run) or type(run) ~= "number" or run <= 0 then return false end
+    return run < (BASE_MOVEMENT_SPEED or 7) * 0.97
+end
+
+function M.IsImpaired(unit)
+    if unit == "player" and (LossOfControl() or PlayerSlowed()) then return true end
+    return ImpairingAura(unit)
+end
+
+M.CanTrackImpaired = function()
+    return C_LossOfControl ~= nil or GetUnitSpeed ~= nil or UnitAura ~= nil or UnitDebuff ~= nil
+        or (C_UnitAuras ~= nil and C_UnitAuras.GetAuraDataByIndex ~= nil)
+end
+
+local function ShowingImpaired()
+    for _, m in ipairs(M.meters) do
+        if m.mode == "impaired" and m.frame:IsVisible() then return true end
+    end
+    return false
+end
+
+-- Adds `dt` seconds for every group member who is impaired right now.
+function M.TickImpaired(dt)
+    if not dt or dt <= 0 then return end
+    local units = { "player" }
+    -- the whole group only while someone looks (or in a party); a raid is too many auras to read
+    if (IsInGroup and IsInGroup()) and (not (IsInRaid and IsInRaid()) or ShowingImpaired()) then
+        units = {}
+        if IsInRaid and IsInRaid() then
+            for i = 1, 40 do units[#units + 1] = "raid" .. i end
+        else
+            units[1] = "player"
+            for i = 1, 4 do units[#units + 1] = "party" .. i end
+        end
+    end
+    for _, u in ipairs(units) do
+        if UnitExists and UnitExists(u) then
+            local guid = UnitGUID and UnitGUID(u)
+            if type(guid) == "string" and not IsSecret(guid) and M.IsImpaired(u) then
+                local name = UnitName(u)
+                Add("impaired", guid, not IsSecret(name) and name or "?", dt)
+            end
+        end
     end
 end
 
@@ -206,22 +448,44 @@ local function HasDamageMeterApi()
 end
 
 local function FromApi(mode, segment)
-    local t = Enum.DamageMeterType[DM_TYPE[mode]]
-    if t == nil then return nil end
+    local types = DM_TYPE[mode]
+    if not types then return nil end
     local st = Enum.DamageMeterSessionType
         and Enum.DamageMeterSessionType[segment == "overall" and "Overall" or "Current"] or (segment == "overall" and 0 or 1)
-    local ok, session = pcall(C_DamageMeter.GetCombatSessionFromType, st, t)
-    if not ok or type(session) ~= "table" then return nil end
-    local list = session.combatSources or session.sources or session
-    local rows = {}
-    for _, e in ipairs(type(list) == "table" and list or {}) do
-        if type(e) == "table" then
-            local v = PER_SECOND[mode] and (e.amountPerSecond or e.totalAmount) or (e.totalAmount or e.amount or e.value)
-            rows[#rows + 1] = { name = e.name, class = e.classFilename or e.class, value = v, text = M.Short(v),
-                isPlayer = e.isLocalPlayer }
+    local rows, byName, any, maxAmount = {}, {}, false, nil
+    for _, tn in ipairs(types) do
+        local t = Enum.DamageMeterType[tn]
+        if t ~= nil then
+            local ok, session = pcall(C_DamageMeter.GetCombatSessionFromType, st, t)
+            if ok and type(session) == "table" then
+                any = true
+                local list = session.combatSources or session.sources or session
+                for _, e in ipairs(type(list) == "table" and list or {}) do
+                    if type(e) == "table" then
+                        local v = PER_SECOND[mode] and (e.amountPerSecond or e.totalAmount) or (e.totalAmount or e.amount or e.value)
+                        local key = (not IsSecret(e.name) and e.name) or nil
+                        local row = #types > 1 and key and byName[key]
+                        if row and not IsSecret(v) and not IsSecret(row.value) then
+                            row.value = (tonumber(row.value) or 0) + (tonumber(v) or 0)
+                        else
+                            row = { name = e.name, class = e.classFilename or e.class, value = v, isPlayer = e.isLocalPlayer }
+                            rows[#rows + 1] = row
+                            if key then byName[key] = row end
+                        end
+                    end
+                end
+                if #types == 1 then maxAmount = session.maxAmount end
+            end
         end
     end
-    rows.max = session.maxAmount or (rows[1] and rows[1].value)
+    if not any then return nil end
+    for _, r in ipairs(rows) do r.text = ValueText(mode, r.value) end
+    if #types > 1 then
+        local sortable = true
+        for _, r in ipairs(rows) do if IsSecret(r.value) then sortable = false end end
+        if sortable then table.sort(rows, function(a, b) return (a.value or 0) > (b.value or 0) end) end
+    end
+    rows.max = maxAmount or (rows[1] and rows[1].value)
     return rows
 end
 
@@ -237,8 +501,10 @@ local function GroupUnits()
     return list
 end
 
+local CLEU_ONLY = { mitigation = true, utility = true }
+
 function M.Rows(mode, segment)
-    mode = M.LABELS[mode] and mode or "damage"
+    if mode ~= "threat" and not VALID[mode] then mode = "damage" end
     if mode == "threat" then
         if not UnitDetailedThreatSituation then return {}, "No data on this client" end
         if not (UnitExists and UnitExists("target")) then return {}, "No target" end
@@ -257,11 +523,17 @@ function M.Rows(mode, segment)
         rows.max = 100
         return rows, (#rows == 0) and "No threat" or nil
     end
-    if HasDamageMeterApi() then
+    if mode ~= "impaired" and HasDamageMeterApi() then
         local rows = FromApi(mode, segment)
         if rows then return rows, nil end
+        -- the client's meter has no such mode and its combat log never reached us
+        if CLEU_ONLY[mode] and not M.cleuSeen then return {}, "No data on this client" end
     end
-    if not M.cleu then return {}, "No data on this client" end
+    if mode == "impaired" then
+        if not M.CanTrackImpaired() then return {}, "No data on this client" end
+    elseif not M.cleu then
+        return {}, "No data on this client"
+    end
     local seg = segment == "overall" and M.data.overall or M.data.current
     if not seg then return {}, nil end
     local dur = math.max(1, (seg.stop or GetTime()) - seg.start)
@@ -271,7 +543,7 @@ function M.Rows(mode, segment)
         local v = a[field] or 0
         if v > 0 then
             if PER_SECOND[mode] then v = v / dur end
-            rows[#rows + 1] = { name = a.name, class = a.class, value = v, text = M.Short(v), guid = a.guid }
+            rows[#rows + 1] = { name = a.name, class = a.class, value = v, text = ValueText(mode, v), guid = a.guid }
         end
     end
     table.sort(rows, function(a, b) return a.value > b.value end)
@@ -280,8 +552,65 @@ function M.Rows(mode, segment)
 end
 
 ---------------------------------------------------------------------------
--- Text ids
+-- Which mode a meter shows
 ---------------------------------------------------------------------------
+-- The first meter of a design follows the setting meter.mode (its own `mode` until the player
+-- picks one); other meters of the same design (old exports with several) keep their own mode,
+-- changed through their own title menu and saved per meter.
+function M.ModeFor(m)
+    if m.legacy then return m.legacy end
+    if m.primary then
+        if Chosen("meter.mode") then
+            local s = Setting("meter.mode", m.layerMode)
+            if VALID[s] then return s end
+        end
+        return m.layerMode
+    end
+    local saved = type(sUIteDB) == "table" and type(sUIteDB.meterModes) == "table" and sUIteDB.meterModes[m.key] or nil
+    if VALID[saved] then return saved end
+    return m.layerMode
+end
+
+function M.SetMode(m, mode)
+    if not VALID[mode] or m.legacy then return end
+    if m.primary then
+        local ok = S.Config and S.Config.Set and S.Config.Set("meter.mode", mode)
+        if not ok and S.Render and S.Render.MarkChosen then S.Render.MarkChosen("meter.mode") end
+    elseif type(sUIteDB) == "table" then
+        sUIteDB.meterModes = sUIteDB.meterModes or {}
+        sUIteDB.meterModes[m.key] = mode
+    end
+    m.mode = mode
+    m.offset = 0
+    M.UpdateModes()
+end
+
+function M.ToggleSegment()
+    local nextSeg = M.Segment() == "current" and "overall" or "current"
+    if not (S.Config and S.Config.Set and S.Config.Set("meter.segment", nextSeg)) then
+        segmentFallback = nextSeg
+        M.UpdateModes()
+    end
+end
+
+function M.UpdateModes()
+    for _, m in ipairs(M.meters) do
+        local mode = M.ModeFor(m)
+        if mode ~= m.mode then m.mode, m.offset = mode, 0 end
+        m.segment = M.Segment()
+    end
+    M.RefreshAll()
+    if S.Bindings then pcall(S.Bindings.RefreshAll) end
+end
+
+---------------------------------------------------------------------------
+-- Text ids (w = the text widget, so a title shows the meter of its own parent)
+---------------------------------------------------------------------------
+local function MeterOf(w)
+    local f = w and w.frame and w.frame.GetParent and w.frame:GetParent()
+    return (f and M.byParent[f]) or M.meters[1]
+end
+
 function M.TextDps()
     M.Need()
     local rows = M.Rows("dps", "current")
@@ -293,21 +622,20 @@ function M.TextDps()
     return ""
 end
 
-function M.TextTop()
+function M.TextTop(w)
     M.Need()
-    local first = M.meters[1]
-    local mode = first and first.mode or "damage"
-    local rows = M.Rows(mode, first and first.segment or "current")
+    local m = MeterOf(w)
+    local rows = M.Rows(m and m.mode or "damage", m and m.segment or M.Segment())
     local top = rows[1]
     if not top then return "" end
-    return "%s %s", top.name or "?", top.text or ""
+    local name = top.name
+    if S.Bindings and S.Bindings.FormatName then name = S.Bindings.FormatName(name) end
+    return "%s %s", name or "?", top.text or ""
 end
 
-function M.TextTitle()
-    local first = M.meters[1]
-    local mode = first and first.mode or "damage"
-    local seg = first and first.segment or "current"
-    return "%s - %s", M.LABELS[mode] or "Damage", seg == "overall" and "Overall" or "Current"
+function M.TextTitle(w)
+    local m = MeterOf(w)
+    return "%s", M.Title(m and m.mode or "damage", m and m.segment or M.Segment())
 end
 
 ---------------------------------------------------------------------------
@@ -322,10 +650,21 @@ function M.Need()
                          "PLAYER_ENTERING_WORLD", "PLAYER_TARGET_CHANGED", "UNIT_THREAT_LIST_UPDATE" }) do
         pcall(ev.RegisterEvent, ev, e)
     end
-    if not HasDamageMeterApi() and (CombatLogGetCurrentEventInfo or true) then
-        M.cleu = pcall(ev.RegisterEvent, ev, "COMBAT_LOG_EVENT_UNFILTERED")
-    end
+    -- the combat log adds what the client's own meter doesn't have (mitigation, utility)
+    M.cleu = pcall(ev.RegisterEvent, ev, "COMBAT_LOG_EVENT_UNFILTERED") == true
     pcall(M.ScanRoster)
+    local last, acc = GetTime(), 0
+    ev:SetScript("OnUpdate", function(_, elapsed)
+        acc = acc + (elapsed or 0)
+        if acc < 0.5 then return end
+        acc = 0
+        local now = GetTime()
+        local dt = now - last
+        last = now
+        if dt > 2 then dt = 0.5 end   -- loading screens
+        local ok, err = pcall(M.TickImpaired, dt)
+        if not ok then S.Debug("Meter: " .. tostring(err)) end
+    end)
 end
 
 ev:SetScript("OnEvent", function(_, event, ...)
@@ -354,52 +693,310 @@ function M.RefreshAll()
     end
 end
 
+if S.Render and S.Render.OnSetting then
+    S.Render.OnSetting("meter.mode", function() M.UpdateModes() end)
+    S.Render.OnSetting("meter.segment", function() M.UpdateModes() end)
+    S.Render.OnSetting("meter.rows", function()
+        for _, m in ipairs(M.meters) do pcall(M.Layout, m) end
+        M.RefreshAll()
+    end)
+    S.Render.OnSetting("names.format", function() M.RefreshAll() end)
+end
+
+---------------------------------------------------------------------------
+-- The mode menu (kit `menu` + `menu.highlight`; never Blizzard's dropdown art)
+---------------------------------------------------------------------------
+local menu
+local function MenuFrame()
+    if menu then return menu end
+    menu = CreateFrame("Frame", "sUIteMeterMenu", UIParent)
+    menu:SetFrameStrata("FULLSCREEN_DIALOG")
+    menu:SetClampedToScreen(true)
+    menu:EnableMouse(true)
+    menu:Hide()
+    if type(UISpecialFrames) == "table" then table.insert(UISpecialFrames, "sUIteMeterMenu") end   -- Escape closes it
+    -- a click anywhere else closes it
+    local catcher = CreateFrame("Button", nil, UIParent)
+    catcher:SetAllPoints(UIParent)
+    catcher:SetFrameStrata("FULLSCREEN_DIALOG")
+    catcher:SetFrameLevel(1)
+    if catcher.RegisterForClicks then catcher:RegisterForClicks("AnyUp") end
+    catcher:SetScript("OnClick", function() menu:Hide() end)
+    catcher:Hide()
+    menu:SetFrameLevel(20)
+    menu:SetScript("OnShow", function() catcher:Show() end)
+    menu:SetScript("OnHide", function() catcher:Hide() end)
+    menu.catcher = catcher
+    menu.rows = {}
+    return menu
+end
+M.MenuFrame = MenuFrame
+
+local function Skin(frame, part, kit, r, g, b, a)
+    local art = S.Render and S.Render.KitPart(frame, part, kit)
+    if art then return art end
+    local t = frame:CreateTexture(nil, "BACKGROUND")
+    t:SetAllPoints(frame)
+    t:SetColorTexture(r, g, b, a)
+    return t
+end
+
+-- The shared kit-styled dropdown (Controls.lua) when present, else the one above.
+function M.OpenMenu(m, anchor)
+    local K = S.Controls
+    if K and K.OpenMenu then
+        local Rr = R()
+        local items = {}
+        for i, mode in ipairs(M.MODES) do items[i] = { value = mode, label = M.Title(mode, m.segment) } end
+        K.OpenMenu(anchor, items, m.mode, function(mode) M.SetMode(m, mode) end, Rr and Rr.Kit(m.layout) or nil, m.layout)
+        return
+    end
+    local f = MenuFrame()
+    if f:IsShown() and f.owner == m then f:Hide() return end
+    local Rr = R()
+    local kit = Rr and Rr.Kit(m.layout) or nil
+    if f.kit ~= kit or not f.bg then
+        f.kit = kit
+        f.bg = Skin(f, "menu", kit, 0.07, 0.08, 0.1, 0.96)
+    end
+    local rowH, pad, width = 20, 4, 200
+    local current = m.mode
+    for i, mode in ipairs(M.MODES) do
+        local row = f.rows[i]
+        if not row then
+            row = CreateFrame("Button", nil, f)
+            row:SetHeight(rowH)
+            if row.RegisterForClicks then row:RegisterForClicks("LeftButtonUp") end
+            row.text = row:CreateFontString(nil, "OVERLAY")
+            row.text:SetPoint("LEFT", row, "LEFT", 8, 0)
+            row.text:SetPoint("RIGHT", row, "RIGHT", -8, 0)
+            row.text:SetJustifyH("LEFT")
+            row:SetScript("OnEnter", function(self) if self.hl then self.hl:Show() end end)
+            row:SetScript("OnLeave", function(self) if self.hl then self.hl:Hide() end end)
+            f.rows[i] = row
+        end
+        if row.kit ~= kit or not row.hl then
+            row.kit = kit
+            if row.hl then row.hl:Hide() end
+            local ar, ag, ab = 0.21, 0.65, 0.67
+            if Rr then ar, ag, ab = Rr.KitAccent(kit) end
+            row.hl = Skin(row, "menu.highlight", kit, ar, ag, ab, 0.25)
+            row.hl:Hide()
+        end
+        if Rr then Rr.KitFont(row.text, m.layout, kit, 12, "") else row.text:SetFont(FONT, 12, "") end
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", f, "TOPLEFT", pad, -pad - (i - 1) * rowH)
+        row:SetPoint("TOPRIGHT", f, "TOPRIGHT", -pad, -pad - (i - 1) * rowH)
+        row:SetWidth(width - 2 * pad)
+        row.text:SetText(M.Title(mode, m.segment))
+        if mode == current then
+            if Rr then row.text:SetTextColor(Rr.KitAccent(kit)) else row.text:SetTextColor(0.21, 0.65, 0.67, 1) end
+        elseif Rr then
+            row.text:SetTextColor(Rr.KitTextColor(kit))
+        else
+            row.text:SetTextColor(0.92, 0.94, 0.96, 1)
+        end
+        local w = row.text.GetStringWidth and tonumber(row.text:GetStringWidth()) or nil
+        if w and w + 2 * pad + 20 > width then width = w + 2 * pad + 20 end
+        row:SetScript("OnClick", function()
+            f:Hide()
+            M.SetMode(m, mode)
+        end)
+        row:Show()
+    end
+    f:SetSize(width, #M.MODES * rowH + 2 * pad)
+    f:ClearAllPoints()
+    f:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2)
+    local scale = anchor.GetEffectiveScale and anchor:GetEffectiveScale() or 1
+    local ui = UIParent.GetEffectiveScale and UIParent:GetEffectiveScale() or 1
+    if scale and ui and ui > 0 then f:SetScale(math.max(0.5, math.min(2, scale / ui))) end
+    f.owner = m
+    f:Show()
+end
+
+-- Right-click: current / overall; Shift + right-click: reset; left-click: the mode menu.
+local function Click(m, button, anchor)
+    if button == "RightButton" then
+        if IsShiftKeyDown and IsShiftKeyDown() then M.Reset() else M.ToggleSegment() end
+    elseif button == "LeftButton" and not m.legacy then
+        M.OpenMenu(m, anchor)
+    end
+end
+M.Click = Click
+
+-- Makes the parent's {meter.title} text clickable (once the parent's layers exist).
+function M.AttachTitle(m)
+    if m.titleButton then return end
+    local f = m.frame:GetParent()
+    for _, other in ipairs(f and f.sUIteLayerFrames or {}) do
+        local d = other.sUIteLayerDef
+        if d and tostring(d.kind or ""):lower() == "text" and type(d.text) == "string" and d.text:find("{meter.title}", 1, true) then
+            local b = CreateFrame("Button", nil, other)
+            b:SetAllPoints(other)
+            b:SetFrameLevel(other:GetFrameLevel() + 6)
+            if b.RegisterForClicks then b:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
+            local hl = b:CreateTexture(nil, "HIGHLIGHT")
+            hl:SetAllPoints(b)
+            hl:SetColorTexture(1, 1, 1, 0.08)
+            b:SetScript("OnClick", function(self, button) Click(m, button, self) end)
+            b:SetScript("OnEnter", function(self)
+                if not GameTooltip then return end
+                GameTooltip:SetOwner(self, "ANCHOR_TOP")
+                GameTooltip:SetText(M.Title(m.mode, m.segment))
+                if GameTooltip.AddLine then
+                    if not m.legacy then GameTooltip:AddLine("Left-click: choose what the meter shows", 0.8, 0.8, 0.8) end
+                    GameTooltip:AddLine("Right-click: current fight / overall", 0.8, 0.8, 0.8)
+                    GameTooltip:AddLine("Shift + right-click: reset", 0.8, 0.8, 0.8)
+                end
+                GameTooltip:Show()
+            end)
+            b:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+            m.titleButton = b
+            return b
+        end
+    end
+    return nil
+end
+
 ---------------------------------------------------------------------------
 -- The meter layer
 ---------------------------------------------------------------------------
-function M.Build(lf, layout, l, preview)
-    local back = S.Render.MakeVector(lf, layout, l.svg, "BACKGROUND")
-    if back then back:SetAllPoints(lf) end
-    local mode = tostring(l.mode or "damage"):lower()
-    if not M.LABELS[mode] then mode = "damage" end
-    local n = math.floor(tonumber(l.rows) or 8)
+local function RowsWanted(m)
+    local n
+    if Chosen("meter.rows") or not tonumber(m.l.rows) then n = Setting("meter.rows", 8) else n = m.l.rows end
+    n = math.floor(tonumber(n) or 8)
     if n < 1 then n = 1 elseif n > 40 then n = 40 end
-    local w, h = lf:GetWidth(), lf:GetHeight()
-    local rowH = h / n
-    local gap = rowH >= 10 and 1 or 0
-    local fsize = math.max(7, math.min(16, math.floor(rowH * 0.62 + 0.5)))
-    local m = { mode = mode, segment = "current", offset = 0, frame = lf, rows = {} }
-    for i = 1, n do
-        local bar = CreateFrame("StatusBar", nil, lf)
-        bar:SetPoint("TOPLEFT", lf, "TOPLEFT", 0, -(i - 1) * rowH)
-        bar:SetSize(math.max(1, w), math.max(1, rowH - gap))
+    return n
+end
+
+local function MakeRow(m, rowW, rowH)
+    local Rr = R()
+    local level = m.frame:GetFrameLevel() + 1
+    local row
+    if m.template and Rr then
+        row = Rr.CloneBar(m.frame, m.layout, m.template, rowW, rowH, level)
+    elseif Rr and Rr.KitBar then
+        row = Rr.KitBar(m.frame, m.layout, m.kit, rowW, rowH, level, 0.5)
+    else
+        local bar = CreateFrame("StatusBar", nil, m.frame)
+        bar:SetSize(rowW, rowH)
         bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
         bar:SetMinMaxValues(0, 1)
         bar:SetValue(0)
         local bg = bar:CreateTexture(nil, "BACKGROUND")
         bg:SetAllPoints(bar)
         bg:SetColorTexture(0, 0, 0, 0.25)
-        local name = bar:CreateFontString(nil, "OVERLAY")
-        name:SetFont(FONT, fsize, "OUTLINE")
-        name:SetPoint("LEFT", bar, "LEFT", 3, 0)
-        name:SetPoint("RIGHT", bar, "RIGHT", -50, 0)
-        name:SetJustifyH("LEFT")
-        if name.SetWordWrap then name:SetWordWrap(false) end
-        local value = bar:CreateFontString(nil, "OVERLAY")
-        value:SetFont(FONT, fsize, "OUTLINE")
-        value:SetPoint("RIGHT", bar, "RIGHT", -3, 0)
-        value:SetJustifyH("RIGHT")
-        bar:Hide()
-        m.rows[i] = { bar = bar, name = name, value = value }
+        row = { frame = bar, widget = { bar = bar }, colorFill = true, kit = true }
     end
+    local holder = CreateFrame("Frame", nil, row.frame)
+    holder:SetAllPoints(row.frame)
+    holder:SetFrameLevel(row.frame:GetFrameLevel() + 12)
+    local fsize = math.max(7, math.min(16, math.floor(rowH * 0.62 + 0.5)))
+    local name = holder:CreateFontString(nil, "OVERLAY")
+    local value = holder:CreateFontString(nil, "OVERLAY")
+    for _, fs in ipairs({ name, value }) do
+        if Rr then Rr.KitFont(fs, m.layout, m.kit, fsize, "OUTLINE", FONT) else fs:SetFont(FONT, fsize, "OUTLINE") end
+        if fs.SetWordWrap then fs:SetWordWrap(false) end
+    end
+    name:SetPoint("LEFT", holder, "LEFT", 3, 0)
+    name:SetPoint("RIGHT", holder, "RIGHT", -50, 0)
+    name:SetJustifyH("LEFT")
+    value:SetPoint("RIGHT", holder, "RIGHT", -3, 0)
+    value:SetJustifyH("RIGHT")
+    row.name, row.value, row.holder = name, value, holder
+    row.bar = row.widget.bar   -- (0.4.0 name)
+    row.frame:Hide()
+    return row
+end
+
+-- Sets a row to value / max; secret values go straight to a StatusBar.
+local function SetRow(row, value, max)
+    local wd = row.widget
+    if not IsSecret(value) and not IsSecret(max) then
+        if row.secret then
+            row.secret = false
+            if wd.fill then
+                for _, s in ipairs(wd.fill) do s.bar:Show() end
+                if wd.fallback then wd.fallback.bar:Hide() end
+            end
+        end
+        local m = tonumber(max) or 0
+        S.Render.SetClone(row, m > 0 and (tonumber(value) or 0) / m or 0)
+        return
+    end
+    if wd.fill then
+        if not wd.fallback then return end
+        if not row.secret then
+            row.secret = true
+            for _, s in ipairs(wd.fill) do s.bar:Hide() end
+            wd.fallback.bar:Show()
+        end
+        pcall(S.Bindings.SetSingle, wd.fallback, value, max)
+    elseif wd.bar then
+        pcall(wd.bar.SetMinMaxValues, wd.bar, 0, max)
+        pcall(wd.bar.SetValue, wd.bar, value)
+        if wd.clip then wd.clip:Show() end
+    end
+end
+
+-- (Re)lays out the rows for the number of rows wanted.
+function M.Layout(m)
+    local n = RowsWanted(m)
+    if m.rows and m.n == n then return end
+    for _, r in ipairs(m.rows or {}) do r.frame:Hide() end
+    m.sets = m.sets or {}
+    local set = m.sets[n]
+    if not set then
+        set = {}
+        local w, h = m.frame:GetWidth(), m.frame:GetHeight()
+        local rowH = h / n
+        local gap = rowH >= 10 and 1 or 0
+        for i = 1, n do
+            local row = MakeRow(m, math.max(1, w), math.max(1, rowH - gap))
+            row.frame:ClearAllPoints()
+            row.frame:SetPoint("TOPLEFT", m.frame, "TOPLEFT", 0, -(i - 1) * rowH)
+            set[i] = row
+        end
+        m.sets[n] = set
+    end
+    m.rows, m.n = set, n
+    if m.msg then
+        local fsize = math.max(7, math.min(16, math.floor((m.frame:GetHeight() / n) * 0.62 + 0.5)))
+        if S.Render then S.Render.KitFont(m.msg, m.layout, m.kit, fsize, "OUTLINE", FONT) end
+    end
+end
+
+function M.Build(lf, layout, l, preview, ctx)
+    local back = S.Render.MakeVector(lf, layout, l.svg, "BACKGROUND")
+    if back then back:SetAllPoints(lf) end
+    local mode = tostring(l.mode or "damage"):lower()
+    local legacy = mode == "threat" and "threat" or nil
+    if not VALID[mode] then mode = "damage" end
+    local p = ctx and ctx.parentDef
+    local m = { layerMode = mode, legacy = legacy, l = l, layout = layout, frame = lf, offset = 0,
+        key = tostring(layout.key) .. "/" .. tostring(p and (p.id or p.name) or "?") .. "/" .. tostring(l.id or l.name or "meter"),
+        template = S.Render.FindTemplate and S.Render.FindTemplate(p, "meter.row") or nil,
+        kit = S.Render.Kit and S.Render.Kit(layout) or nil }
+    -- the first meter of a design follows meter.mode
+    if not legacy and not preview then
+        M.primaryOf = M.primaryOf or {}
+        if not M.primaryOf[layout.key] then
+            M.primaryOf[layout.key] = m
+            m.primary = true
+        end
+    end
+    m.mode = preview and (legacy or mode) or M.ModeFor(m)
+    m.segment = M.Segment()
     local msg = lf:CreateFontString(nil, "OVERLAY")
-    msg:SetFont(FONT, fsize, "OUTLINE")
+    msg:SetFont(FONT, 12, "OUTLINE")
     msg:SetPoint("CENTER", lf, "CENTER")
     msg:SetTextColor(0.7, 0.75, 0.8, 1)
     m.msg = msg
+    M.Layout(m)
     lf.sUIteMeter = m
 
     m.render = function()
+        if m.n ~= RowsWanted(m) then M.Layout(m) end
         local rows, message
         if preview then
             rows = { { name = "Testy", class = "MAGE", value = 900, text = "900" }, { name = "Friend", class = "PRIEST", value = 400, text = "400" } }
@@ -408,6 +1005,7 @@ function M.Build(lf, layout, l, preview)
             rows, message = M.Rows(m.mode, m.segment)
         end
         m.list = rows
+        local n = m.n
         local maxOff = math.max(0, #rows - n)
         if m.offset > maxOff then m.offset = maxOff end
         if m.offset < 0 then m.offset = 0 end
@@ -416,17 +1014,23 @@ function M.Build(lf, layout, l, preview)
         for i, r in ipairs(m.rows) do
             local row = rows[m.offset + i]
             if row then
-                r.bar:SetMinMaxValues(0, max)
-                pcall(r.bar.SetValue, r.bar, row.value)
+                SetRow(r, row.value, max)
                 local cr, cg, cb = ClassColor(not IsSecret(row.class) and row.class or nil)
-                r.bar:GetStatusBarTexture():SetVertexColor(cr, cg, cb, 0.85)
-                if not pcall(r.name.SetFormattedText, r.name, "%d. %s", m.offset + i, row.name or "?") then
+                -- a template with a picture keeps its colours; its name takes the class colour instead
+                if S.Render.TintClone(r, cr, cg, cb, 0.85) then
+                    r.name:SetTextColor(1, 1, 1, 1)
+                else
+                    r.name:SetTextColor(cr, cg, cb, 1)
+                end
+                local nm = row.name
+                if S.Bindings and S.Bindings.FormatName then nm = S.Bindings.FormatName(nm) end
+                if not pcall(r.name.SetFormattedText, r.name, "%d. %s", m.offset + i, nm or "?") then
                     r.name:SetText("?")
                 end
                 if not pcall(r.value.SetFormattedText, r.value, "%s", row.text or "") then r.value:SetText("") end
-                r.bar:Show()
+                r.frame:Show()
             else
-                r.bar:Hide()
+                r.frame:Hide()
             end
         end
         msg:SetText(#rows == 0 and (message or "") or "")
@@ -438,21 +1042,18 @@ function M.Build(lf, layout, l, preview)
         m.offset = m.offset - (delta or 0)
         m.render()
     end)
-    lf:SetScript("OnMouseUp", function(_, button)
-        if button ~= "RightButton" or preview then return end
-        if IsShiftKeyDown and IsShiftKeyDown() then
-            M.Reset()
-        else
-            m.segment = m.segment == "current" and "overall" or "current"
-            m.offset = 0
-            M.RefreshAll()
-            if S.Bindings then pcall(S.Bindings.RefreshAll) end
-        end
+    lf:SetScript("OnMouseUp", function(self, button)
+        if preview then return end
+        if button == "RightButton" or not m.titleButton then Click(m, button, self) end
     end)
     if preview then m.render() return end
     M.meters[#M.meters + 1] = m
+    if lf:GetParent() then M.byParent[lf:GetParent()] = M.byParent[lf:GetParent()] or m end
+    lf.sUIteActivate = function(on)
+        if on then pcall(M.AttachTitle, m) end
+    end
     M.Need()
-    S.Bindings.Register({ name = l.name, frame = lf, poll = mode == "threat" and "fast" or "slow",
+    S.Bindings.Register({ name = l.name, frame = lf, poll = legacy and "fast" or "slow",
         events = { PLAYER_TARGET_CHANGED = true, UNIT_THREAT_LIST_UPDATE = true, GROUP_ROSTER_UPDATE = true },
         update = function() m.render() end })
 end

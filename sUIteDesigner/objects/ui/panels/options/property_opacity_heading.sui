@@ -3,4 +3,4 @@ area=right.properties
 label=Opacity
 id=opacity_heading
 scope=parent,visual,action
-order=35
+order=46

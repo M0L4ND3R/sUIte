@@ -10,6 +10,14 @@
 1 Frames/1 Unit Frames/10 Focus Frame.suiDoc
 1 Frames/1 Unit Frames/11 Focus Target.suiDoc
 1 Frames/1 Unit Frames/12 Pet Frame.suiDoc
+1 Frames/1 Unit Frames/13 Player Frame - Blade (cast, stance and XP inside).suiDoc
+1 Frames/1 Unit Frames/14 Target Frame - Blade (cast inside).suiDoc
+1 Frames/1 Unit Frames/15 Player Frame - Arc (cast, stance and XP inside).suiDoc
+1 Frames/1 Unit Frames/16 Target Frame - Arc (cast inside).suiDoc
+1 Frames/1 Unit Frames/17 Player Frame - Skewed (cast, stance and XP inside).suiDoc
+1 Frames/1 Unit Frames/18 Target Frame - Skewed (cast inside).suiDoc
+1 Frames/1 Unit Frames/19 Player Frame - Circled (cast, stance and XP inside).suiDoc
+1 Frames/1 Unit Frames/20 Target Frame - Circled (cast inside).suiDoc
 1 Frames/2 Group Frames/1 Party Frames (one cell, 4 members).suiDoc
 1 Frames/2 Group Frames/2 Raid Frames (one cell, 40 members).suiDoc
 1 Frames/2 Group Frames/3 Raid Frames - Blade (compact cell).suiDoc
@@ -82,6 +90,18 @@
 2 Bars/4 Pet/05 Resource (mana, rage, energy) - Straight.suiDoc
 2 Bars/4 Pet/06 Resource - Skewed.suiDoc
 2 Bars/4 Pet/07 Resource - Chevron.suiDoc
+2 Bars/5 Row Templates/11 Quest Progress Bar - Blade.suiDoc
+2 Bars/5 Row Templates/21 Aura Time Bar - Blade.suiDoc
+2 Bars/5 Row Templates/31 Meter Row Bar - Blade.suiDoc
+2 Bars/5 Row Templates/12 Quest Progress Bar - Arc.suiDoc
+2 Bars/5 Row Templates/22 Aura Time Bar - Arc.suiDoc
+2 Bars/5 Row Templates/32 Meter Row Bar - Arc.suiDoc
+2 Bars/5 Row Templates/13 Quest Progress Bar - Skewed.suiDoc
+2 Bars/5 Row Templates/23 Aura Time Bar - Skewed.suiDoc
+2 Bars/5 Row Templates/33 Meter Row Bar - Skewed.suiDoc
+2 Bars/5 Row Templates/14 Quest Progress Bar - Circled.suiDoc
+2 Bars/5 Row Templates/24 Aura Time Bar - Circled.suiDoc
+2 Bars/5 Row Templates/34 Meter Row Bar - Circled.suiDoc
 3 Texts/0 Normal Text Field.suiDoc
 3 Texts/1 Unit/01 Name Text.suiDoc
 3 Texts/1 Unit/02 Guild Text.suiDoc
@@ -133,7 +153,10 @@
 5 Widgets/1 Maps/4 Mini Map - Rounded.suiDoc
 5 Widgets/1 Maps/5 Detached Mini Map.suiDoc
 5 Widgets/1 Maps/6 World Map.suiDoc
-5 Widgets/2 Quest Tracker.suiDoc
+5 Widgets/2 Quest Tracker/1 Quest Tracker - Blade.suiDoc
+5 Widgets/2 Quest Tracker/2 Quest Tracker - Arc.suiDoc
+5 Widgets/2 Quest Tracker/3 Quest Tracker - Skewed.suiDoc
+5 Widgets/2 Quest Tracker/4 Quest Tracker - Circled.suiDoc
 5 Widgets/3 Chat.suiDoc
 5 Widgets/4 Bars/01 Action Bars (bar 1).suiDoc
 5 Widgets/4 Bars/02 Action Bars (bars 1, 2, 3).suiDoc
@@ -145,49 +168,65 @@
 5 Widgets/4 Bars/08 Cast Bar.suiDoc
 5 Widgets/4 Bars/09 XP Bar (with rested XP).suiDoc
 5 Widgets/4 Bars/10 Reputation Bar.suiDoc
-5 Widgets/4 Bars/11 Buffs (row of 12).suiDoc
-5 Widgets/4 Bars/12 Debuffs (row of 8).suiDoc
-5 Widgets/5 Meters/1 Damage Meter.suiDoc
-5 Widgets/5 Meters/2 Healing Meter.suiDoc
-5 Widgets/5 Meters/3 DPS Meter.suiDoc
-5 Widgets/5 Meters/4 HPS Meter.suiDoc
-5 Widgets/5 Meters/5 Damage Taken Meter.suiDoc
-5 Widgets/5 Meters/6 Threat Meter.suiDoc
-5 Widgets/5 Meters/7 Threat Gauge.suiDoc
+5 Widgets/4 Bars/11 Buffs - Bars, Blade (12 rows).suiDoc
+5 Widgets/4 Bars/15 Debuffs - Bars, Blade (8 rows).suiDoc
+5 Widgets/4 Bars/12 Buffs - Bars, Arc (12 rows).suiDoc
+5 Widgets/4 Bars/16 Debuffs - Bars, Arc (8 rows).suiDoc
+5 Widgets/4 Bars/13 Buffs - Bars, Skewed (12 rows).suiDoc
+5 Widgets/4 Bars/17 Debuffs - Bars, Skewed (8 rows).suiDoc
+5 Widgets/4 Bars/14 Buffs - Bars, Circled (12 rows).suiDoc
+5 Widgets/4 Bars/18 Debuffs - Bars, Circled (8 rows).suiDoc
+5 Widgets/4 Bars/19 Buffs - Icons (row of 12).suiDoc
+5 Widgets/4 Bars/20 Debuffs - Icons (row of 8).suiDoc
+5 Widgets/5 Meters/1 Meter - Blade.suiDoc
+5 Widgets/5 Meters/2 Meter - Arc.suiDoc
+5 Widgets/5 Meters/3 Meter - Skewed.suiDoc
+5 Widgets/5 Meters/4 Meter - Circled.suiDoc
+5 Widgets/5 Meters/5 Threat - Blade (under the target).suiDoc
+5 Widgets/5 Meters/6 Threat - Arc (under the target).suiDoc
+5 Widgets/5 Meters/7 Threat - Skewed (under the target).suiDoc
+5 Widgets/5 Meters/8 Threat - Circled (under the target).suiDoc
+5 Widgets/5 Meters/9 Threat Gauge.suiDoc
 5 Widgets/6 Clock.suiDoc
-6 Windows/1 Settings Window.suiDoc
-6 Windows/2 Custom Window.suiDoc
-6 Windows/3 Window Skins/01 Game Menu.suiDoc
-6 Windows/3 Window Skins/02 Character Window.suiDoc
-6 Windows/3 Window Skins/03 Spellbook.suiDoc
-6 Windows/3 Window Skins/04 Talents.suiDoc
-6 Windows/3 Window Skins/05 Legacy Window.suiDoc
-6 Windows/3 Window Skins/06 Quest Log.suiDoc
-6 Windows/3 Window Skins/07 Social Window.suiDoc
-6 Windows/3 Window Skins/08 Guild Window.suiDoc
-6 Windows/3 Window Skins/09 Group Finder.suiDoc
-6 Windows/3 Window Skins/10 PvP Window.suiDoc
-6 Windows/3 Window Skins/11 Collections.suiDoc
-6 Windows/3 Window Skins/12 Achievements.suiDoc
-6 Windows/3 Window Skins/13 Calendar.suiDoc
-6 Windows/3 Window Skins/14 Bag Window.suiDoc
-6 Windows/3 Window Skins/15 Bank.suiDoc
-6 Windows/3 Window Skins/16 Mail.suiDoc
-6 Windows/3 Window Skins/17 Merchant.suiDoc
-6 Windows/3 Window Skins/18 Auction House.suiDoc
-6 Windows/3 Window Skins/19 Trade.suiDoc
-6 Windows/3 Window Skins/20 Gossip.suiDoc
-6 Windows/3 Window Skins/21 Quest Dialog.suiDoc
-6 Windows/3 Window Skins/22 Loot Window.suiDoc
-6 Windows/3 Window Skins/23 Professions.suiDoc
-6 Windows/3 Window Skins/24 Macros.suiDoc
-6 Windows/3 Window Skins/25 Game Settings.suiDoc
-6 Windows/3 Window Skins/26 Dungeon Journal.suiDoc
-6 Windows/3 Window Skins/27 Dressing Room.suiDoc
-6 Windows/3 Window Skins/28 Inspect.suiDoc
-6 Windows/3 Window Skins/29 Help.suiDoc
-6 Windows/3 Window Skins/30 Stable.suiDoc
-6 Windows/3 Window Skins/31 Trainer.suiDoc
+6 Windows/1 Settings Window/1 Settings Window - Blade.suiDoc
+6 Windows/2 Bag Window/1 Bag Window - Blade (one-bag).suiDoc
+6 Windows/1 Settings Window/2 Settings Window - Arc.suiDoc
+6 Windows/2 Bag Window/2 Bag Window - Arc (one-bag).suiDoc
+6 Windows/1 Settings Window/3 Settings Window - Skewed.suiDoc
+6 Windows/2 Bag Window/3 Bag Window - Skewed (one-bag).suiDoc
+6 Windows/1 Settings Window/4 Settings Window - Circled.suiDoc
+6 Windows/2 Bag Window/4 Bag Window - Circled (one-bag).suiDoc
+6 Windows/3 Custom Window.suiDoc
+6 Windows/4 Window Skins/01 Game Menu.suiDoc
+6 Windows/4 Window Skins/02 Character Window.suiDoc
+6 Windows/4 Window Skins/03 Spellbook.suiDoc
+6 Windows/4 Window Skins/04 Talents.suiDoc
+6 Windows/4 Window Skins/05 Legacy Window.suiDoc
+6 Windows/4 Window Skins/06 Quest Log.suiDoc
+6 Windows/4 Window Skins/07 Social Window.suiDoc
+6 Windows/4 Window Skins/08 Guild Window.suiDoc
+6 Windows/4 Window Skins/09 Group Finder.suiDoc
+6 Windows/4 Window Skins/10 PvP Window.suiDoc
+6 Windows/4 Window Skins/11 Collections.suiDoc
+6 Windows/4 Window Skins/12 Achievements.suiDoc
+6 Windows/4 Window Skins/13 Calendar.suiDoc
+6 Windows/4 Window Skins/14 Bank.suiDoc
+6 Windows/4 Window Skins/15 Mail.suiDoc
+6 Windows/4 Window Skins/16 Merchant.suiDoc
+6 Windows/4 Window Skins/17 Auction House.suiDoc
+6 Windows/4 Window Skins/18 Trade.suiDoc
+6 Windows/4 Window Skins/19 Gossip.suiDoc
+6 Windows/4 Window Skins/20 Quest Dialog.suiDoc
+6 Windows/4 Window Skins/21 Loot Window.suiDoc
+6 Windows/4 Window Skins/22 Professions.suiDoc
+6 Windows/4 Window Skins/23 Macros.suiDoc
+6 Windows/4 Window Skins/24 Game Settings.suiDoc
+6 Windows/4 Window Skins/25 Dungeon Journal.suiDoc
+6 Windows/4 Window Skins/26 Dressing Room.suiDoc
+6 Windows/4 Window Skins/27 Inspect.suiDoc
+6 Windows/4 Window Skins/28 Help.suiDoc
+6 Windows/4 Window Skins/29 Stable.suiDoc
+6 Windows/4 Window Skins/30 Trainer.suiDoc
 7 Shapes/01 Square.suiDoc
 7 Shapes/02 Rectangle.suiDoc
 7 Shapes/03 Rounded Rectangle.suiDoc

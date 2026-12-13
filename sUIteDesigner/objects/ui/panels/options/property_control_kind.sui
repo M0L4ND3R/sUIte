@@ -1,0 +1,8 @@
+kind=dropdown
+area=right.properties
+label=Control
+id=control_kind
+prop=control.kind
+options=None (a picture)=;Toggle (checkbox)=toggle;Slider=slider;Dropdown=dropdown;Tab=tab;Page background=page;Scroll area=scroll;List (rows)=list;Value text=value
+scope=visual,action
+order=34

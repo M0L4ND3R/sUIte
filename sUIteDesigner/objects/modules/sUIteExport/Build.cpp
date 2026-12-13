@@ -65,6 +65,7 @@ const Catalogue& Sources() {
             LoadCatalogueFile(r + L"\\text_sources.txt", c.texts);
             LoadCatalogueFile(r + L"\\bar_sources.txt", c.bars);
             LoadCatalogueFile(r + L"\\settings_sections.txt", c.sections);
+            LoadCatalogueFile(r + L"\\setting_keys.txt", c.settingKeys);   // 2.3.0
         }
     }
     return c;
@@ -250,6 +251,12 @@ Role RoleFrom(const std::wstring& r) {
     if (s == L"button") return Role::Button;
     if (s == L"micromenu") return Role::MicroMenu;
     if (s == L"bags") return Role::Bags;
+    if (s == L"bagitems") return Role::BagItems;
+    if (s == L"bagsearch") return Role::BagSearch;
+    if (s == L"bagmoney") return Role::BagMoney;
+    if (s == L"bagcurrency") return Role::BagCurrency;
+    if (s == L"bagbar") return Role::BagBar;
+    if (s == L"bagtools") return Role::BagTools;
     return Role::Picture;
 }
 
@@ -271,6 +278,12 @@ const wchar_t* RoleLabel(Role r) {
         case Role::Button: return L"button";
         case Role::MicroMenu: return L"micro menu (the real micro buttons move here)";
         case Role::Bags: return L"bag buttons (the real bag buttons move here)";
+        case Role::BagItems: return L"bag window items";
+        case Role::BagSearch: return L"bag window search box";
+        case Role::BagMoney: return L"bag window money";
+        case Role::BagCurrency: return L"bag window currencies";
+        case Role::BagBar: return L"bag window bag slots";
+        case Role::BagTools: return L"bag window toolbar";
         default: return L"picture";
     }
 }
@@ -294,7 +307,7 @@ const SkinDefault kSkinDefaults[] = {
     {L"Collections", L"CollectionsJournal"},
     {L"Achievements", L"AchievementFrame"},
     {L"Calendar", L"CalendarFrame"},
-    {L"Bag Window", L"ContainerFrameCombinedBags;ContainerFrame1"},
+    // Bag Window: sUIte's own one-bag window since 2.3.0 (sUIte 0.5.0), no longer a skin
     {L"Bank", L"BankFrame"},
     {L"Mail", L"MailFrame"},
     {L"Merchant", L"MerchantFrame"},
@@ -320,13 +333,18 @@ const std::set<std::wstring>& ButtonActions() {
         L"settings", L"menu", L"character", L"spellbook", L"talents", L"questlog", L"worldmap", L"social", L"guild",
         L"lfg", L"pvp", L"collections", L"achievements", L"calendar", L"bags", L"macros", L"keybinds", L"help",
         L"shop", L"close",
+        L"reset", L"ok", L"cancel",   // 2.3.0: settings windows (profile:<name> is checked apart)
     };
     return a;
 }
 
 // A button without button.action: a guess from its name ("Close", "Bag", "Map"...), else the sUIte settings.
 std::wstring ButtonActionFromName(const std::wstring& name) {
-    std::wstring n = Lower(name);
+    std::wstring n = Lower(Trim(name));
+    // 2.3.0: settings window buttons ("Reset", "Cancel", "OK")
+    if (n.find(L"reset") != std::wstring::npos || n.find(L"default") != std::wstring::npos) return L"reset";
+    if (n.find(L"cancel") != std::wstring::npos) return L"cancel";
+    if (n == L"ok" || n.compare(0, 3, L"ok ") == 0 || (n.size() > 3 && n.compare(n.size() - 3, 3, L" ok") == 0)) return L"ok";
     struct Hint { const wchar_t* word; const wchar_t* action; };
     static const Hint hints[] = {
         {L"close", L"close"}, {L"settings", L"settings"}, {L"gear", L"settings"}, {L"option", L"settings"},
@@ -454,7 +472,9 @@ std::wstring PreviewText(const std::wstring& tmpl, std::vector<std::wstring>& un
         std::wstring id = tmpl.substr(a + 1, b - a - 1);
         auto it = cat.texts.find(id);
         if (it != cat.texts.end()) out += it->second.sample;
-        else if (cat.loaded && !cat.texts.empty()) unknown.push_back(id);
+        else if (id.compare(0, 8, L"setting:") == 0) {
+            // 2.3.0: {setting:<key>} works for any key (a key no part of sUIte defines shows its plain value)
+        } else if (cat.loaded && !cat.texts.empty()) unknown.push_back(id);
         pos = b + 1;
     }
     return out;
@@ -484,6 +504,232 @@ double Opacity(const TreeItem& it) {
 
 std::wstring Percent(double alpha) {
     return std::to_wstring(static_cast<int>(std::lround(alpha * 100))) + L"%";
+}
+
+// ---- 2.3.0 (sUIte 0.5.0): style kit, designed controls, window parents
+
+// Window parents: their `stretch` defaults to "fit". Keep in step with IsWindowType in the designer (build/src/Props.cpp).
+bool IsWindowType(const std::wstring& type) {
+    static const std::set<std::wstring> windows = {
+        L"settings window", L"custom window", L"legacy window", L"bag window", L"game menu", L"character window",
+        L"spellbook", L"talents", L"quest log", L"social window", L"guild window", L"group finder", L"pvp window",
+        L"collections", L"achievements", L"calendar", L"bank", L"mail", L"merchant", L"auction house", L"trade",
+        L"gossip", L"quest dialog", L"loot window", L"professions", L"macros", L"game settings", L"dungeon journal",
+        L"dressing room", L"inspect", L"help", L"stable", L"trainer", L"map"};
+    return windows.count(Lower(Trim(type))) > 0;
+}
+
+const std::set<std::wstring>& StyleParts() {
+    static const std::set<std::wstring> parts = {
+        L"panel", L"inset", L"titlebar", L"close", L"button", L"button.hover", L"checkbox", L"checkbox.tick",
+        L"slider.track", L"slider.fill", L"slider.knob", L"dropdown", L"dropdown.arrow", L"menu", L"menu.highlight",
+        L"tab", L"tab.selected", L"scrollbar.track", L"scrollbar.thumb", L"editbox", L"slot", L"slot.border",
+        L"tooltip", L"row", L"row.alt"};
+    return parts;
+}
+
+// The parts that stretch (nine-slice); the others are drawn as one stretched picture.
+bool StretchablePart(const std::wstring& part) {
+    static const std::set<std::wstring> parts = {
+        L"panel", L"inset", L"titlebar", L"button", L"button.hover", L"dropdown", L"menu", L"tab", L"tab.selected",
+        L"editbox", L"row", L"row.alt", L"tooltip", L"slider.track", L"slider.fill", L"scrollbar.track"};
+    return parts.count(part) > 0;
+}
+
+// Bars that are only a template: the quest list / aura row / meter of the same parent clones them per row.
+bool TemplateSource(const std::wstring& source) {
+    return source == L"quest.progress" || source == L"aura.time" || source == L"meter.row";
+}
+
+// "L,T,R,B" (or one number for all four sides) -> margin[4]; false when it can't be read.
+bool ParseMargins(const std::wstring& text, int margin[4]) {
+    std::vector<std::wstring> parts = Split(text, L',');
+    if (parts.size() != 1 && parts.size() != 4) return false;
+    int v[4];
+    for (size_t i = 0; i < parts.size(); ++i) {
+        double n = ToNumber(parts[i], -1);
+        if (n < 0 || n > 4096) return false;
+        v[i] = static_cast<int>(std::lround(n));
+    }
+    for (int i = 0; i < 4; ++i) margin[i] = parts.size() == 1 ? v[0] : v[i];
+    return true;
+}
+
+// control.* of a layer (any role). Warnings go to `warn`.
+ControlInfo ReadControl(const TreeItem& li, const std::wstring& label, std::vector<std::wstring>& warn) {
+    static const std::set<std::wstring> kinds = {L"toggle", L"slider", L"dropdown", L"tab", L"page", L"scroll", L"list", L"value"};
+    static const std::set<std::wstring> parts = {L"box", L"on", L"off", L"track", L"fill", L"knob", L"text", L"selected", L"arrow", L"row"};
+    const Catalogue& cat = Sources();
+    ControlInfo c;
+    c.page = Trim(li.Prop(L"control.page"));
+    std::wstring kind = Lower(Trim(li.Prop(L"control.kind")));
+    if (!kind.empty() && !kinds.count(kind)) {
+        warn.push_back(label + L" is a control of the unknown kind '" + kind + L"' (toggle, slider, dropdown, tab, page, scroll, list or value); it is exported as a picture.");
+        kind.clear();
+    }
+    if (kind.empty()) return c;
+    c.kind = kind;
+    c.bind = Trim(li.Prop(L"control.bind"));
+    std::wstring part = Lower(Trim(li.Prop(L"control.part")));
+    if (part.empty()) part = L"box";
+    if (!parts.count(part)) {
+        warn.push_back(label + L" is the control part '" + part + L"', which does not exist; it is the click area (box).");
+        part = L"box";
+    }
+    c.part = part;
+    if (kind == L"toggle" || kind == L"slider" || kind == L"dropdown" || kind == L"value") {
+        if (c.bind.empty()) {
+            warn.push_back(label + L" is a " + kind + L" bound to no setting (control.bind); it does nothing in game.");
+        } else if (cat.loaded && !cat.settingKeys.empty() && !cat.settingKeys.count(c.bind)) {
+            warn.push_back(label + L" binds to '" + c.bind + L"', which is not a sUIte setting (setting_keys.txt); it is kept as a plain value.");
+        }
+    } else if (kind == L"tab" || kind == L"page") {
+        if (c.bind.empty()) warn.push_back(label + L" is a " + kind + L" without a page name (control.bind).");
+    } else if (kind == L"list") {
+        std::wstring b = Lower(c.bind);
+        if (b != L"frames" && b != L"profiles") {
+            warn.push_back(label + L" lists '" + c.bind + L"'; a list shows \"frames\" or \"profiles\". It lists the frames.");
+            b = L"frames";
+        }
+        c.bind = b;
+    }
+    if (kind == L"dropdown") {
+        for (const std::wstring& o : Split(li.Prop(L"control.options"), L'|')) {
+            size_t eq = o.find(L'=');
+            std::wstring v = Trim(eq == std::wstring::npos ? o : o.substr(0, eq));
+            std::wstring t = Trim(eq == std::wstring::npos ? o : o.substr(eq + 1));
+            if (!v.empty()) c.options.push_back({v, t.empty() ? v : t});
+        }
+    }
+    return c;
+}
+
+std::wstring ControlSummary(const ControlInfo& c) {
+    if (!c.Any()) return L"";
+    std::wstring s;
+    if (!c.kind.empty()) {
+        s = L", " + c.kind + L" control";
+        if (!c.bind.empty()) s += L" '" + c.bind + L"'";
+        if (c.part != L"box") s += L" (" + c.part + L")";
+    }
+    if (!c.page.empty()) s += L", on page '" + c.page + L"'";
+    return s;
+}
+
+// The colour a part's main shape shows: its stroke (stroke = true and it has one) or its fill.
+std::wstring ShapeColor(const OutLayer& l, bool stroke) {
+    for (const Shape* s : l.shapes) {
+        if (stroke && s->strokeWidth > 0) return Color(s->strokeColor);
+    }
+    for (const Shape* s : l.shapes) {
+        if (s->closed && s->filled) return Color(s->hasFill && !s->fill.stops.empty() ? s->fill.stops.front().color : s->fillColor);
+    }
+    return L"";
+}
+
+// The style kit: layers with style.part (the Settings Window's first), else worked out from the Settings Window controls.
+void BuildStyleKit(Design& d) {
+    StyleKit& kit = d.style;
+    std::vector<size_t> order;   // parents: Settings Window first
+    for (size_t i = 0; i < d.parents.size(); ++i) if (d.parents[i].settingsWindow) order.push_back(i);
+    for (size_t i = 0; i < d.parents.size(); ++i) if (!d.parents[i].settingsWindow) order.push_back(i);
+    std::set<std::wstring> have;
+    auto add = [&](const std::wstring& name, size_t pi, size_t li, bool derived) {
+        if (have.count(name)) return false;
+        const OutLayer& l = d.parents[pi].layers[li];
+        if (l.shapes.empty()) return false;
+        StylePart part;
+        part.name = name;
+        part.parent = pi;
+        part.layer = li;
+        part.w = l.x1 - l.x0;
+        part.h = l.y1 - l.y0;
+        part.derived = derived;
+        if (StretchablePart(name)) NineMargins(part.w, part.h, l.margin, part.nine);
+        kit.parts.push_back(part);
+        have.insert(name);
+        return true;
+    };
+    for (size_t pi : order) {
+        const OutParent& p = d.parents[pi];
+        for (size_t li = 0; li < p.layers.size(); ++li) {
+            const OutLayer& l = p.layers[li];
+            if (l.stylePart.empty()) continue;
+            if (l.shapes.empty()) {
+                d.warnings.push_back(L"'" + l.name + L"' in '" + p.name + L"' is the style part '" + l.stylePart + L"' but has no shape; it was left out of the style kit.");
+            } else if (have.count(l.stylePart)) {
+                d.warnings.push_back(L"'" + l.name + L"' in '" + p.name + L"' is the style part '" + l.stylePart + L"' again; the first one is used.");
+            } else {
+                add(l.stylePart, pi, li, false);
+            }
+        }
+    }
+    const OutParent* sw = nullptr;
+    size_t swIndex = 0;
+    for (size_t i = 0; i < d.parents.size() && !sw; ++i) {
+        if (d.parents[i].settingsWindow) { sw = &d.parents[i]; swIndex = i; }
+    }
+    if (kit.parts.empty() && sw) {
+        // No style.part anywhere: the Settings Window's own controls are the style (contract 0.5.0 §1).
+        const auto& ls = sw->layers;
+        auto find = [&](const wchar_t* kind, const wchar_t* part, const std::wstring& bind) -> long {
+            for (size_t i = 0; i < ls.size(); ++i) {
+                if (ls[i].control.kind == kind && ls[i].control.part == part && (bind.empty() || ls[i].control.bind == bind) && !ls[i].shapes.empty()) return static_cast<long>(i);
+            }
+            return -1;
+        };
+        auto pair = [&](const wchar_t* kind, const wchar_t* boxPart, const wchar_t* boxName, const wchar_t* otherPart, const wchar_t* otherName) {
+            long a = find(kind, boxPart, L"");
+            if (a < 0) return;
+            add(boxName, swIndex, static_cast<size_t>(a), true);
+            long b = find(kind, otherPart, ls[static_cast<size_t>(a)].control.bind);
+            if (b < 0) b = find(kind, otherPart, L"");
+            if (b >= 0 && otherName) add(otherName, swIndex, static_cast<size_t>(b), true);
+        };
+        pair(L"toggle", L"box", L"checkbox", L"on", L"checkbox.tick");
+        pair(L"slider", L"track", L"slider.track", L"fill", L"slider.fill");
+        {
+            long t = find(L"slider", L"track", L"");
+            long k = find(L"slider", L"knob", t >= 0 ? ls[static_cast<size_t>(t)].control.bind : L"");
+            if (k < 0) k = find(L"slider", L"knob", L"");
+            if (k >= 0) add(L"slider.knob", swIndex, static_cast<size_t>(k), true);
+        }
+        pair(L"dropdown", L"box", L"dropdown", L"arrow", L"dropdown.arrow");
+        pair(L"tab", L"box", L"tab", L"selected", L"tab.selected");
+        if (find(L"tab", L"box", L"") < 0) {   // a tab drawn only as its selected look
+            long t = find(L"tab", L"selected", L"");
+            if (t >= 0) add(L"tab.selected", swIndex, static_cast<size_t>(t), true);
+        }
+        const int pw = sw->x1 - sw->x0, ph = sw->y1 - sw->y0;
+        for (size_t i = 0; i < ls.size(); ++i) {
+            const OutLayer& l = ls[i];
+            const std::wstring n = Lower(Trim(l.name));
+            if (l.role == Role::Picture && !have.count(L"panel") && (l.x1 - l.x0) >= pw * 0.9 && (l.y1 - l.y0) >= ph * 0.9) add(L"panel", swIndex, i, true);
+            if (n == L"title bar" || n == L"titlebar") add(L"titlebar", swIndex, i, true);
+            if (n == L"content panel" || n == L"content inset") add(L"inset", swIndex, i, true);
+            if (l.role == Role::Button && l.action == L"close") add(L"close", swIndex, i, true);
+            if (l.role == Role::Button && l.action != L"close" && l.control.kind.empty()) add(L"button", swIndex, i, true);
+        }
+    }
+    // Colours: accent = the tick's stroke or the title bar's fill; text / muted = the first two text colours.
+    auto partLayer = [&](const wchar_t* name) -> const OutLayer* {
+        for (const StylePart& sp : kit.parts) if (sp.name == name) return &d.parents[sp.parent].layers[sp.layer];
+        return nullptr;
+    };
+    std::wstring accent;
+    if (const OutLayer* tick = partLayer(L"checkbox.tick")) accent = ShapeColor(*tick, true);
+    if (accent.empty()) { if (const OutLayer* bar = partLayer(L"titlebar")) accent = ShapeColor(*bar, false); }
+    if (!accent.empty()) kit.accent = accent;
+    std::vector<std::wstring> colors;
+    auto collect = [&](const OutParent& p) {
+        for (const OutLayer& l : p.layers) {
+            if (l.role == Role::Text && std::find(colors.begin(), colors.end(), l.color) == colors.end()) colors.push_back(l.color);
+        }
+    };
+    if (sw) collect(*sw);
+    if (colors.empty()) for (const OutParent& p : d.parents) collect(p);
+    if (!colors.empty()) kit.text = colors[0];
+    if (colors.size() > 1) kit.muted = colors[1];
 }
 
 }  // namespace
@@ -695,6 +941,7 @@ Design BuildDesign(const Doc& doc, const std::wstring& name, bool disableHidden)
     }
 
     std::set<std::wstring> parentIds;
+    parentIds.insert(L"style");   // 2.3.0: parts/style_*.svg are the style kit's files
     std::map<uint64_t, size_t> parentIndexByTree;
     for (const TreeItem& pt : doc.tree) {
         if (pt.kind != 1) continue;
@@ -753,6 +1000,25 @@ Design BuildDesign(const Doc& doc, const std::wstring& name, bool disableHidden)
             p.skinStrip = Trim(pt.Prop(L"skin.strip", L"1")) != L"0";
         }
         if (p.group == L"raid") p.when = Lower(Trim(pt.Prop(L"group.when"))) == L"always" ? L"always" : L"raid";
+        // 2.3.0 (sUIte 0.5.0): draw order, when it is shown, how a window stretches
+        {
+            std::wstring st = Trim(pt.Prop(L"stack.level"));
+            if (!st.empty()) {
+                double n = ToNumber(st, -1);
+                if (n >= 1 && n <= 999 && std::floor(n) == n) p.stack = static_cast<int>(n);
+                else d.warnings.push_back(L"Frame '" + pname + L"' has the stack level '" + st + L"'; use a whole number from 1 (on top). It is stacked automatically.");
+            }
+            std::wstring sw = Lower(Trim(pt.Prop(L"show.when")));
+            if (sw == L"target" || sw == L"combat" || sw == L"group") p.showWhen = sw;
+            else if (!sw.empty() && sw != L"always") d.warnings.push_back(L"Frame '" + pname + L"' is shown '" + sw + L"' (always, target, combat or group); it is always shown.");
+            std::wstring str = Lower(Trim(pt.Prop(L"stretch")));
+            if (str.empty()) str = IsWindowType(p.type) ? L"fit" : L"none";
+            if (str != L"fit" && str != L"scroll" && str != L"none") {
+                d.warnings.push_back(L"Frame '" + pname + L"' stretches '" + str + L"' (none, fit or scroll); it does not stretch.");
+                str = L"none";
+            }
+            if (str != L"none") p.stretch = str;
+        }
         const double parentAlpha = Opacity(pt);
 
         // Layers in drawing order (the order their shapes appear in the document).
@@ -825,6 +1091,20 @@ Design BuildDesign(const Doc& doc, const std::wstring& name, bool disableHidden)
             }
 
             std::wstring line = L"  " + lname + L": " + RoleLabel(l.role);
+            // 2.3.0: designed controls and the style kit (any role)
+            l.control = ReadControl(li, label, d.warnings);
+            {
+                std::wstring sp = Lower(Trim(li.Prop(L"style.part")));
+                if (!sp.empty() && !StyleParts().count(sp)) {
+                    d.warnings.push_back(label + L" is the style part '" + sp + L"', which does not exist; it was ignored.");
+                    sp.clear();
+                }
+                l.stylePart = sp;
+                std::wstring m = Trim(li.Prop(L"style.margin"));
+                if (!m.empty() && !ParseMargins(m, l.margin)) {
+                    d.warnings.push_back(label + L" has the corners (style.margin) '" + m + L"'; write four numbers \"L,T,R,B\" in px (or one for all). The default is used.");
+                }
+            }
             switch (l.role) {
                 case Role::Bar: {
                     l.source = Trim(li.Prop(L"bar.source"));
@@ -898,6 +1178,9 @@ Design BuildDesign(const Doc& doc, const std::wstring& name, bool disableHidden)
                         if (!plainBox) d.warnings.push_back(label + L" has no Pathing line, so it fills from left to right. "
                                              L"Use the Pathing tool to draw where it should fill.");
                     }
+                    l.segments = std::max(0, std::min(20, static_cast<int>(ToNumber(Trim(li.Prop(L"bar.segments")), 0))));
+                    if (l.segments > 0) line += L", " + std::to_wstring(l.segments) + L" segments";
+                    if (TemplateSource(l.source)) line += L" (template: cloned per row, not drawn itself)";
                     if (l.heal) line += L" + heals";
                     if (l.absorb) line += L" + shields";
                     if (l.rested) line += L" + rested XP";
@@ -935,7 +1218,13 @@ Design BuildDesign(const Doc& doc, const std::wstring& name, bool disableHidden)
                         lines.push_back(line);
                         continue;
                     }
+                    {
+                        std::wstring nf = Lower(Trim(li.Prop(L"text.name")));
+                        if (nf == L"full" || nf == L"first" || nf == L"last") l.nameFormat = nf;
+                        else if (!nf.empty() && nf != L"setting") d.warnings.push_back(label + L" shows names as '" + nf + L"' (full, first, last or setting); it follows the setting.");
+                    }
                     line += L" \"" + l.text + L"\"";
+                    if (!l.nameFormat.empty()) line += L", " + l.nameFormat + L" names";
                     break;
                 }
                 case Role::Portrait:
@@ -999,13 +1288,23 @@ Design BuildDesign(const Doc& doc, const std::wstring& name, bool disableHidden)
                     const int w = l.x1 - l.x0, h = std::max(1, l.y1 - l.y0);
                     const int fits = std::max(1, std::min(40, (w + 2) / (h + 2)));
                     l.count = std::max(1, std::min(40, static_cast<int>(ToNumber(li.Prop(L"aura.count"), fits))));
+                    {
+                        std::wstring st = Lower(Trim(li.Prop(L"aura.style")));
+                        if (!st.empty() && st != L"bars" && st != L"icons") {
+                            d.warnings.push_back(label + L" has the look '" + st + L"' (bars or icons); it shows bars.");
+                            st.clear();
+                        }
+                        l.auraStyle = st.empty() ? L"bars" : st;
+                    }
                     line += std::wstring(l.filter == L"HARMFUL" ? L" (debuffs" : L" (buffs") + L" of " + l.unit + L", up to " +
-                            std::to_wstring(l.count) + L")";
+                            std::to_wstring(l.count) + L", " + l.auraStyle + L")";
                     break;
                 }
                 case Role::Meter: {
                     std::wstring m = Lower(Trim(li.Prop(L"meter.mode")));
-                    static const std::set<std::wstring> modes = {L"damage", L"healing", L"dps", L"hps", L"taken", L"threat"};
+                    // 2.3.0: the 8 modes of the meter.mode setting; "threat" is still read from older files
+                    static const std::set<std::wstring> modes = {L"damage", L"dps", L"taken", L"healing", L"hps", L"mitigation",
+                                                                 L"utility", L"impaired", L"threat"};
                     if (!m.empty() && !modes.count(m)) {
                         d.warnings.push_back(label + L" uses an unknown meter mode '" + m + L"'; it shows damage.");
                         m.clear();
@@ -1023,7 +1322,8 @@ Design BuildDesign(const Doc& doc, const std::wstring& name, bool disableHidden)
                     l.size = std::max(6.0, std::min(72.0, ToNumber(li.Prop(L"text.size"), 12)));
                     std::wstring col = li.Prop(L"text.color");
                     l.color = IsColor(col) ? col : L"#E6EDF3";
-                    line += L" (" + Num(l.size) + L" px)";
+                    l.questBars = Trim(li.Prop(L"quest.bars", L"1")) != L"0";
+                    line += L" (" + Num(l.size) + L" px" + (l.questBars ? L", progress bars)" : L")");
                     break;
                 }
                 case Role::Button: {
@@ -1033,7 +1333,18 @@ Design BuildDesign(const Doc& doc, const std::wstring& name, bool disableHidden)
                         a = L"open:" + Trim(li.Prop(L"button.open"));   // picked in the "Opens" dropdown
                         low = Lower(a);
                     }
-                    if (low.compare(0, 5, L"open:") == 0) {
+                    if (low == L"profile") {   // 2.3.0: "Load a profile" + the Profile name field
+                        a = L"profile:" + Trim(li.Prop(L"button.profile"));
+                        low = Lower(a);
+                    }
+                    if (low.compare(0, 8, L"profile:") == 0) {
+                        std::wstring profile = Trim(a.substr(8));
+                        if (profile.empty()) {
+                            d.warnings.push_back(label + L" loads a profile but names none (button.profile); it loads \"Default\".");
+                            profile = L"Default";
+                        }
+                        l.action = L"profile:" + profile;
+                    } else if (low.compare(0, 5, L"open:") == 0) {
                         l.action = L"open:" + Trim(a.substr(5));   // the parent is looked up after every parent is read
                     } else if (low.empty()) {
                         l.action = ButtonActionFromName(lname);
@@ -1050,7 +1361,22 @@ Design BuildDesign(const Doc& doc, const std::wstring& name, bool disableHidden)
                 case Role::ChatInput:
                 case Role::MicroMenu:
                 case Role::Bags:
+                case Role::BagItems:
+                case Role::BagBar:
+                case Role::BagTools:
                     break;
+                case Role::BagMoney:
+                case Role::BagCurrency:
+                case Role::BagSearch: {
+                    // optional text look (text.size / text.color), else the addon's (the style kit's font and text colour)
+                    std::wstring col = li.Prop(L"text.color");
+                    if (li.HasProp(L"text.size") || IsColor(col)) {
+                        l.hasTextStyle = true;
+                        l.size = std::max(6.0, std::min(72.0, ToNumber(li.Prop(L"text.size"), 12)));
+                        l.color = IsColor(col) ? col : L"#E6EDF3";
+                    }
+                    break;
+                }
                 case Role::Custom: {
                     l.code = li.Prop(L"code");
                     std::wstring why = CheckCustomCode(l.code);
@@ -1066,6 +1392,8 @@ Design BuildDesign(const Doc& doc, const std::wstring& name, bool disableHidden)
                 default:
                     break;
             }
+            line += ControlSummary(l.control);
+            if (!l.stylePart.empty()) line += L", style part " + l.stylePart;
             if (l.alpha < 1) line += L", opacity " + Percent(l.alpha) + (l.alpha <= 0 ? L" (invisible)" : L"");
             if (!li.visible && pt.visible) line += l.disabled ? L", hidden: switched off in game" : L", hidden here but shown in game";
             lines.push_back(line);
@@ -1139,6 +1467,12 @@ Design BuildDesign(const Doc& doc, const std::wstring& name, bool disableHidden)
                 l.x0 = p.x0; l.y0 = p.y0; l.x1 = p.x1; l.y1 = p.y1;
             }
         }
+        // 2.3.0: a parent that fits its window stretches its shapes with fixed corners (nine-slice).
+        if (p.stretch == L"fit") {
+            for (OutLayer& l : p.layers) {
+                if (l.role == Role::Picture && !l.shapes.empty()) NineMargins(l.x1 - l.x0, l.y1 - l.y0, l.margin, l.nine);
+            }
+        }
         // Hidden until opened: every shape lies outside the page (docs/props_v6.md).
         bool anyShape = false, onPage = false;
         for (const OutLayer& l : p.layers) {
@@ -1158,7 +1492,8 @@ Design BuildDesign(const Doc& doc, const std::wstring& name, bool disableHidden)
         else if (!p.group.empty()) slots.insert(L"group." + p.group);
         else if (!p.unit.empty()) slots.insert(L"frame." + p.unit);
         for (const OutLayer& l : p.layers) {
-            if (l.role == Role::Bar) slots.insert(l.source);
+            if (l.role == Role::Bar && !TemplateSource(l.source)) slots.insert(l.source);
+            if (l.role == Role::BagItems) slots.insert(L"onebag");   // 2.3.0: one bag window at a time
             if (l.role == Role::ActionBar) slots.insert(l.bar == L"pet" || l.bar == L"stance" ? L"actionbar." + l.bar : L"actionbar");
             if (l.role == Role::Map) slots.insert(L"minimap");
             // the real Blizzard chat, micro buttons and bag buttons can only be in one place
@@ -1181,6 +1516,12 @@ Design BuildDesign(const Doc& doc, const std::wstring& name, bool disableHidden)
         } else if (p.offscreen) {
             head += L", outside the page: hidden until opened, then centred";
         }
+        if (p.stack > 0) head += L", stack level " + std::to_wstring(p.stack);
+        if (p.showWhen == L"target") head += L", shown only with an enemy target";
+        else if (p.showWhen == L"combat") head += L", shown only in combat";
+        else if (p.showWhen == L"group") head += L", shown only in a group";
+        if (p.stretch == L"fit") head += L", stretches to fit (nine-slice shapes)";
+        else if (p.stretch == L"scroll") head += L", fixed size, content scrolls";
         if (!p.hideOthers) head += L", Blizzard's own frames stay";
         else if (!p.replaces.empty()) head += L", hides " + std::to_wstring(p.replaces.size()) + (p.replaces.size() == 1 ? L" Blizzard frame" : L" Blizzard frames");
         if (!pt.visible) head += p.disabled ? L", hidden: switched off in game (can be turned on in the settings)" : L", hidden here but shown in game";
@@ -1253,6 +1594,11 @@ Design BuildDesign(const Doc& doc, const std::wstring& name, bool disableHidden)
     // A parent outside the page only appears when something opens it.
     for (const OutParent& p : d.parents) {
         if (!p.offscreen || p.settingsWindow || !p.skinFrames.empty()) continue;   // skins open with their Blizzard window
+        bool bagWindow = Lower(p.type) == L"bag window";   // 2.3.0: the one-bag opens with the bag keys and buttons
+        for (const OutLayer& l : p.layers) {
+            if (l.role == Role::BagItems) bagWindow = true;
+        }
+        if (bagWindow) continue;
         bool linked = false;
         for (const OutParent& o : d.parents) {
             if (o.settingsWindow && std::find(o.links.begin(), o.links.end(), p.id) != o.links.end()) linked = true;
@@ -1265,6 +1611,32 @@ Design BuildDesign(const Doc& doc, const std::wstring& name, bool disableHidden)
                                  L"Settings Window or button in this design opens it. Link it in a Settings Window "
                                  L"(settings.links), give a button the action open:<frame>, or move it onto the page.");
         }
+    }
+    // 2.3.0: template bars need the layer that clones them in the same parent.
+    for (const OutParent& p : d.parents) {
+        for (const OutLayer& l : p.layers) {
+            if (l.role != Role::Bar || !TemplateSource(l.source)) continue;
+            const Role owner = l.source == L"quest.progress" ? Role::QuestList : l.source == L"aura.time" ? Role::Aura : Role::Meter;
+            bool found = false;
+            for (const OutLayer& o : p.layers) found = found || o.role == owner;
+            if (!found) {
+                d.warnings.push_back(L"'" + l.name + L"' in '" + p.name + L"' is a template bar (" + l.source + L"), but the frame has no " +
+                                     (owner == Role::QuestList ? L"quest list" : owner == Role::Aura ? L"aura row" : L"meter") +
+                                     L" to clone it; it shows nothing.");
+            }
+        }
+    }
+    // 2.3.0: the style kit (top-level `style`).
+    BuildStyleKit(d);
+    if (!d.style.parts.empty()) {
+        std::wstring names;
+        bool derived = false;
+        for (const StylePart& sp : d.style.parts) {
+            names += (names.empty() ? L"" : L", ") + sp.name;
+            derived = derived || sp.derived;
+        }
+        d.summary.push_back(std::wstring(L"Style kit") + (derived ? L" (worked out from the Settings Window controls)" : L"") + L": " + names +
+                            L"; accent " + d.style.accent + L", text " + d.style.text + L", muted " + d.style.muted);
     }
     if (d.parents.empty()) d.errors.push_back(L"There is nothing to export: no frame has a visible shape.");
     return d;

@@ -8,4 +8,4 @@ group=primary
 action=tool.set
 action.arg1=Stretch
 icon=stretch
-tip=You use this on lines between points to set if each line can be stretched or not in-game, through your own built settings panel that you Draw outside of the marked region in the canvas.
+tip=You use this on lines between points to set if each line can be stretched or not in-game, through your own built settings panel that you Draw outside of the marked region in the canvas. It works on an Action Layer (a bar), and on a window (Settings Window, Bag Window, window skins) and its layers: select the window to stretch all of it. A window whose Stretch property is Fit stretches in game with fixed corners (nine-slice).

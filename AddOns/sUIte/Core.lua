@@ -15,7 +15,7 @@ local ADDON_NAME = ...
 sUIte = sUIte or {}
 local S = sUIte
 
-S.VERSION = "0.4.0"
+S.VERSION = "0.5.0"
 S.FORMAT = 2                      -- newest export format this addon understands
 S.DESIGN_W, S.DESIGN_H = 1920, 1080   -- the page size when a layout doesn't give one (design = { width, height })
 S.roots = {}                      -- one "design screen" per page size ("2560x1080" -> frame), see S.RootFor
@@ -408,8 +408,25 @@ function S.PageSize(layout)
     return w, h
 end
 
+-- The size and opacity of the whole UI: settings general.scale / general.opacity (Config.lua),
+-- or the older saved globalScale.
+local function SettingNumber(key, fallback)
+    if S.Config and S.Config.Get then
+        local ok, v = pcall(S.Config.Get, key)
+        if ok and tonumber(v) then return tonumber(v) end
+    end
+    return fallback
+end
+function S.GlobalScale()
+    return SettingNumber("general.scale", tonumber(sUIteDB and sUIteDB.globalScale) or 1)
+end
+function S.GlobalAlpha()
+    return SettingNumber("general.opacity", 1)
+end
+
 local function ScaleRoot(root, w, h, extra)
     root:SetScale(math.min(w / root.sUIteW, h / root.sUIteH) * extra)
+    root:SetAlpha(S.GlobalAlpha())
 end
 
 function S.UpdateRootScale()
@@ -421,7 +438,7 @@ function S.UpdateRootScale()
     end
     local w, h = UIParent:GetWidth(), UIParent:GetHeight()
     if not w or w <= 0 or not h or h <= 0 then return end
-    local extra = tonumber(sUIteDB and sUIteDB.globalScale) or 1
+    local extra = S.GlobalScale()
     for _, root in pairs(S.roots) do ScaleRoot(root, w, h, extra) end
 end
 
@@ -438,7 +455,7 @@ function S.RootFor(layout)
     S.roots[key] = root
     local w, h = UIParent:GetWidth(), UIParent:GetHeight()
     if w and w > 0 and h and h > 0 and not InCombatLockdown() then
-        ScaleRoot(root, w, h, tonumber(sUIteDB and sUIteDB.globalScale) or 1)
+        ScaleRoot(root, w, h, S.GlobalScale())
     end
     return root
 end

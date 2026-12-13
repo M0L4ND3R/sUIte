@@ -5,4 +5,4 @@ id=opacity_break
 prop=opacity.break
 scope=visual,action
 when=parentdim=1
-order=37
+order=48

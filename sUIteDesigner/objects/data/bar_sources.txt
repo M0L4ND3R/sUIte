@@ -90,3 +90,5 @@ Damage Meter/Row Value|meter.row|0.75
 Threat Meter/My Threat|threat.percent|0.87
 Mirror/Breath|mirror.breath|0.5
 Mirror/Fatigue|mirror.fatigue|0.5
+Quest Log/Quest Objective Progress (template)|quest.progress|0.3
+Buffs and Debuffs/Aura Time Left (template)|aura.time|0.6

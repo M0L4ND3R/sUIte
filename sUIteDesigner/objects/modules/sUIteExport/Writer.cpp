@@ -256,7 +256,58 @@ void MakeParts(Design& d, Files& files) {
             }
             l.svg = base + L".svg";
             files.list.push_back({l.svg, LayerSvg(l, 0, L"")});
+            if (l.nine.on) {   // 2.3.0: shape layers of a parent with stretch = fit
+                // "-": layer ids never hold one, so these names can't meet another layer's files
+                l.nine.file = base + L"_9-%d.svg";
+                for (int k = 1; k <= 9; ++k) files.list.push_back({base + L"_9-" + I(k) + L".svg", NinePieceSvg(l, l.nine, k)});
+            }
         }
+    }
+    // 2.3.0: the style kit, parts/style_<part>.svg and, for stretchable parts, parts/style_<part>_1..9.svg
+    for (StylePart& sp : d.style.parts) {
+        const OutLayer& l = d.parents[sp.parent].layers[sp.layer];
+        const std::wstring base = L"parts/style_" + sp.name;
+        sp.svg = base + L".svg";
+        files.list.push_back({sp.svg, LayerSvg(l, 0, L"")});
+        if (sp.nine.on) {
+            sp.nine.file = base + L"_%d.svg";
+            for (int k = 1; k <= 9; ++k) files.list.push_back({base + L"_" + I(k) + L".svg", NinePieceSvg(l, sp.nine, k)});
+        }
+    }
+}
+
+std::wstring NineLua(const NineSlice& n) {
+    return L"nine = { file = " + LuaString(n.file) + L", l = " + I(n.l) + L", t = " + I(n.t) + L", r = " + I(n.r) + L", b = " + I(n.b) + L" }";
+}
+
+// control = { kind = "toggle", bind = "general.scale", part = "box", options = { { value = .., label = .. } }, page = ".." }
+std::wstring ControlLua(const ControlInfo& c) {
+    std::vector<std::wstring> f;
+    if (!c.kind.empty()) f.push_back(L"kind = " + LuaString(c.kind));
+    if (!c.bind.empty()) f.push_back(L"bind = " + LuaString(c.bind));
+    if (!c.kind.empty() && !c.part.empty()) f.push_back(L"part = " + LuaString(c.part));
+    if (!c.options.empty()) {
+        std::wstring o = L"options = {";
+        for (size_t i = 0; i < c.options.size(); ++i) {
+            o += (i ? L", " : L" ") + std::wstring(L"{ value = ") + LuaString(c.options[i].first) + L", label = " + LuaString(c.options[i].second) + L" }";
+        }
+        f.push_back(o + L" }");
+    }
+    if (!c.page.empty()) f.push_back(L"page = " + LuaString(c.page));
+    std::wstring s = L"control = {";
+    for (size_t i = 0; i < f.size(); ++i) s += (i ? L", " : L" ") + f[i];
+    return s + L" }";
+}
+
+const wchar_t* BagKind(Role r) {
+    switch (r) {
+        case Role::BagItems: return L"bagitems";
+        case Role::BagSearch: return L"bagsearch";
+        case Role::BagMoney: return L"bagmoney";
+        case Role::BagCurrency: return L"bagcurrency";
+        case Role::BagBar: return L"bagbar";
+        case Role::BagTools: return L"bagtools";
+        default: return nullptr;
     }
 }
 
@@ -280,6 +331,7 @@ std::wstring LayerLua(const OutParent& p, const OutLayer& l) {
             if (l.rested) s += L"," + ind + L"rested = { color = " + LuaString(l.restedColor) + file(L"svg", l.restedSvg) + L" }";
             if (l.lag) s += L"," + ind + L"lag = { color = " + LuaString(l.lagColor) + file(L"svg", l.lagSvg) + L" }";
             if (l.spark) s += L", spark = true";
+            if (l.segments > 0) s += L", segments = " + I(l.segments);
             if (!l.slices.empty()) {
                 s += L"," + ind + L"slices = { file = " + LuaString(l.slicePattern);
                 if (!l.healPattern.empty()) s += L", heal = " + LuaString(l.healPattern);
@@ -300,6 +352,7 @@ std::wstring LayerLua(const OutParent& p, const OutLayer& l) {
             s += L"kind = \"text\", text = " + LuaString(l.text) + L"," + ind + L"preview = " + LuaString(l.preview_text) +
                  L", size = " + Num(l.size) + L", justifyH = " + LuaString(l.justify) + L", color = " +
                  LuaString(l.color) + L", outline = " + LuaString(l.outline) + L"," + ind + box();
+            if (!l.nameFormat.empty()) s += L", nameFormat = " + LuaString(l.nameFormat);
             break;
         case Role::Portrait:
             s += L"kind = \"portrait\", unit = " + LuaString(l.unit) + L", shape = " + LuaString(l.mapShape) + L"," +
@@ -325,7 +378,8 @@ std::wstring LayerLua(const OutParent& p, const OutLayer& l) {
         }
         case Role::Aura:
             s += L"kind = \"aura\", filter = " + LuaString(l.filter) + L", count = " + I(l.count) + L", unit = " +
-                 LuaString(l.unit) + L"," + ind + box() + file(L"svg", l.svg);
+                 LuaString(l.unit) + L", style = " + LuaString(l.auraStyle.empty() ? L"bars" : l.auraStyle) + L"," + ind + box() +
+                 file(L"svg", l.svg);
             break;
         case Role::Meter:
             s += L"kind = \"meter\", mode = " + LuaString(l.mode) + L", rows = " + I(l.meterRows) + L"," + ind + box() +
@@ -338,8 +392,8 @@ std::wstring LayerLua(const OutParent& p, const OutLayer& l) {
             s += L"kind = \"chatinput\"," + ind + box() + file(L"svg", l.svg);
             break;
         case Role::QuestList:
-            s += L"kind = \"questlist\", size = " + Num(l.size) + L", color = " + LuaString(l.color) + L"," + ind + box() +
-                 file(L"svg", l.svg);
+            s += L"kind = \"questlist\", size = " + Num(l.size) + L", color = " + LuaString(l.color) + L", bars = " +
+                 (l.questBars ? L"true" : L"false") + L"," + ind + box() + file(L"svg", l.svg);
             break;
         case Role::Button:
             s += L"kind = \"button\", action = " + LuaString(l.action) + L"," + ind + box() + file(L"svg", l.svg);
@@ -350,6 +404,16 @@ std::wstring LayerLua(const OutParent& p, const OutLayer& l) {
         case Role::Bags:
             s += L"kind = \"bags\"," + ind + box() + file(L"svg", l.svg);
             break;
+        case Role::BagItems:
+        case Role::BagSearch:
+        case Role::BagMoney:
+        case Role::BagCurrency:
+        case Role::BagBar:
+        case Role::BagTools:
+            s += L"kind = " + LuaString(BagKind(l.role)) + L",";
+            if (l.hasTextStyle) s += L" size = " + Num(l.size) + L", color = " + LuaString(l.color) + L",";
+            s += ind + box() + file(L"svg", l.svg);
+            break;
         case Role::Custom:
             s += L"kind = \"custom\"," + ind + box() + file(L"svg", l.svg) + L"," + ind + L"code = " + LuaString(l.code);
             break;
@@ -357,6 +421,8 @@ std::wstring LayerLua(const OutParent& p, const OutLayer& l) {
             s += L"kind = \"shape\"," + ind + box() + file(L"svg", l.svg);
             break;
     }
+    if (l.nine.on && !l.nine.file.empty()) s += L"," + ind + NineLua(l.nine);
+    if (l.control.Any()) s += L"," + ind + ControlLua(l.control);
     if (l.alpha < 1) s += L", alpha = " + Num3(std::max(0.0, l.alpha));
     if (l.disabled) s += L", disabled = true";
     return s + L" },\n";
@@ -376,6 +442,20 @@ std::wstring LayoutLua(const Design& d, const std::wstring& stamp, long long uni
     s += L"    exported = " + LuaString(stamp) + L", exportedAt = " + std::to_wstring(unixTime) + L",\n";
     s += L"    overview = " + LuaString(L"Interface\\AddOns\\sUIte\\Designs\\" + d.safe + L".svg") + L",\n";
     s += L"    design = { width = " + I(d.pageW) + L", height = " + I(d.pageH) + L" },\n";
+    if (!d.style.parts.empty()) {   // 2.3.0: the style kit
+        s += L"    style = {\n";
+        if (!d.style.font.empty()) s += L"        font = " + LuaString(d.style.font) + L",\n";
+        s += L"        accent = " + LuaString(d.style.accent) + L", text = " + LuaString(d.style.text) + L", muted = " +
+             LuaString(d.style.muted) + L",\n";
+        s += L"        parts = {\n";
+        for (const StylePart& sp : d.style.parts) {
+            s += L"            [" + LuaString(sp.name) + L"] = { svg = " + LuaString(sp.svg) + L", w = " + I(sp.w) + L", h = " + I(sp.h);
+            if (sp.nine.on) s += L",\n                " + NineLua(sp.nine);
+            s += L" },\n";
+        }
+        s += L"        },\n";
+        s += L"    },\n";
+    }
     s += L"    parents = {\n";
     for (const OutParent& p : d.parents) {
         s += L"        {\n";
@@ -398,6 +478,9 @@ std::wstring LayoutLua(const Design& d, const std::wstring& stamp, long long uni
             s += L"            settings = { links = " + List(p.links) + L", sections = " + List(p.sections) + L" },\n";
         }
         if (p.offscreen) s += L"            offscreen = true,   -- outside the page: hidden until opened, then centred\n";
+        if (p.stack > 0) s += L"            stack = " + I(p.stack) + L",   -- 1 = on top\n";
+        if (!p.showWhen.empty()) s += L"            showWhen = " + LuaString(p.showWhen) + L",\n";
+        if (!p.stretch.empty()) s += L"            stretch = " + LuaString(p.stretch) + L",\n";
         s += L"            x = " + I(p.x0) + L", y = " + I(p.y0) + L", w = " + I(p.x1 - p.x0) + L", h = " + I(p.y1 - p.y0) + L",\n";
         s += L"            layers = {\n";
         for (const OutLayer& l : p.layers) s += LayerLua(p, l);

@@ -1,0 +1,52 @@
+# Written by presets/tools/make_sources.py. Line: Menu/Path/Label|id|spec. Edit the script, not this file.
+# spec: bool;<default> | number;<default>;<min>;<max>;<step> | choice;<default>;<value>=<Label>,... | string;<default>
+General/Scale|general.scale|number;1;0.5;1.5;0.05
+General/Opacity|general.opacity|number;1;0.2;1;0.05
+Raid Frames/Raid frames shown|raid.when|choice;raid;raid=Only in a raid,always=In a party and in a raid
+Action Bars/Activation|actionbars.activation|choice;down;down=Activate on down-press,up=Activate on release,both=Activate on both
+Action Bars/Show empty buttons|actionbars.showgrid|bool;false
+Action Bars/Show key bindings|actionbars.hotkeys|bool;true
+Action Bars/Show macro names|actionbars.macronames|bool;false
+Micro Menu/Shop button|micromenu.shop|bool;false
+Chat/Fade old messages|chat.fade|bool;true
+Chat/Font size|chat.fontsize|number;13;10;18;1
+Names/Names shown as|names.format|choice;full;full=Full name,first=First name,last=Last name
+Unit Frames/Incoming heals|unitframes.incomingheal|bool;true
+Unit Frames/Shields|unitframes.shield|bool;true
+Unit Frames/Empty part shown behind|unitframes.emptybehind|bool;true
+Unit Frames/Class colours|unitframes.classcolors|bool;true
+Unit Frames/Portraits|unitframes.portraits|bool;true
+Unit Frames/Elite and rare icons|unitframes.elite|bool;true
+Unit Frames/Guild names|unitframes.guild|bool;true
+Cast Bars/Lag bar|castbar.lag|bool;true
+Cast Bars/Spark|castbar.spark|bool;true
+Cast Bars/Spell icon|castbar.icon|bool;true
+XP Bar/Rested XP|xp.rested|bool;true
+XP Bar/XP text|xp.text|bool;true
+XP Bar/Segments (0 = off)|xp.segments|number;0;0;20;1
+Threat/Threat shown|threat.show|choice;target;always=Always Visible,target=Target Visible
+Meter/Meter shows|meter.mode|choice;damage;damage=Current Damage,dps=Current DPS,taken=Current Damage Taken,healing=Current Healing,hps=Current HPS,mitigation=Current Mitigation,utility=Current Utility,impaired=Time Spent Movement Impaired
+Meter/Fight|meter.segment|choice;current;current=Current fight,overall=Overall
+Meter/Rows|meter.rows|number;8;3;20;1
+Quest Tracker/Progress bars|quest.bars|bool;true
+Quest Tracker/Zone headings|quest.zones|bool;true
+Buffs and Debuffs/Style|buffs.style|choice;bars;bars=Bars,icons=Icons
+Buffs and Debuffs/Sort by|buffs.sort|choice;time;time=Time left,name=Name,added=Order added
+Bags/All bags in one window|bags.onebag|bool;true
+Bags/Separate windows for|bags.separate|choice;none;none=Nothing (everything in one),reagent=Reagent bag,keys=Keyring,both=Reagent bag and keyring
+Bags/Sort by|bags.sort|choice;type;az=A-Z,za=Z-A,most=Most items,least=Least items,quality=Quality,ilvl=Item level,type=Type,recent=Newest first
+Bags/Sections|bags.sections|bool;true
+Bags/Section order|bags.sectionorder|string;
+Bags/Stack the same items in one slot|bags.virtualstack|bool;true
+Bags/Fill special bags first|bags.autofill|bool;true
+Bags/Colour special slots|bags.slotcolors|bool;true
+Bags/Glow on new items|bags.newglow|bool;true
+Bags/Sell junk button|bags.junkbutton|bool;true
+Bags/Item level|bags.itemlevel|bool;true
+Bags/Quality borders|bags.quality|bool;true
+Bags/Columns|bags.columns|number;12;6;24;1
+Bags/Slot size|bags.slotsize|number;36;28;48;1
+Bags/Character|bags.character|string;
+Bags/Show|bags.location|choice;bags;bags=Bags,bank=Bank,reagentbank=Reagent bank,keys=Keys,all=Everything
+List Rows/Show (this row)|row.show|bool;true
+List Rows/Scale (this row)|row.scale|number;1;0.5;1.5;0.05

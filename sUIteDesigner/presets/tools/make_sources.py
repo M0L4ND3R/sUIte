@@ -2,6 +2,8 @@
 #   objects/data/text_sources.txt      "Shows" / "+ Add value" for texts
 #   objects/data/bar_sources.txt       "Bar shows" for Action Layers (bars)
 #   objects/data/settings_sections.txt "Settings for" for a Settings Window parent
+#   objects/data/setting_keys.txt      "Setting" (control.bind) for designed controls, sUIte 0.5.0
+#   objects/data/frame_types.txt       "Frame type" for parents
 # Run from this folder:  python make_sources.py
 #
 # Line format:  Menu/Path/Label|id|sample
@@ -69,11 +71,116 @@ OTHER_TEXTS = [
     ("Threat Meter/My Threat %", "threat.percent", "87%"), ("Threat Meter/Tank Name", "threat.tank", "Brakka"),
     ("System/FPS", "system.fps", "60 fps"), ("System/Latency", "system.latency", "45 ms"), ("System/Time", "clock.time", "21:37"),
     ("System/Date", "clock.date", "11 Dec"), ("Bags/Free Slots", "bags.free", "14/80"),
+    # sUIte 0.5.0
+    ("Bags/Money", "bags.money", "12g 34s 56c"),
+    ("Controls/Slider Value", "value", "1"), ("Controls/List Row Label", "row.label", "Player Frame"),
 ]
 OTHER_BARS = [
     ("Damage Meter/Row Value", "meter.row", "0.75"), ("Threat Meter/My Threat", "threat.percent", "0.87"),
     ("Mirror/Breath", "mirror.breath", "0.5"), ("Mirror/Fatigue", "mirror.fatigue", "0.5"),
+    # sUIte 0.5.0: template bars. They are not drawn themselves; the quest list / aura row in the same parent
+    # clones them per row (EXPORT_FORMAT.md, "Template bars").
+    ("Quest Log/Quest Objective Progress (template)", "quest.progress", "0.3"),
+    ("Buffs and Debuffs/Aura Time Left (template)", "aura.time", "0.6"),
 ]
+
+# sUIte 0.5.0 settings registry (contract §2b and §6): what a designed control can bind to (control.bind) and what
+# {setting:<key>} shows. Written to setting_keys.txt as  Section/Label|key|spec  where spec is
+#   bool;<default>                       true / false
+#   number;<default>;<min>;<max>;<step>
+#   choice;<default>;<value>=<Label>,<value>=<Label>,...
+#   string;<default>
+# and to text_sources.txt as  Settings/Section/Label|setting:<key>|<label of the default>.
+def ch(*pairs): return ",".join("%s=%s" % p for p in pairs)
+SETTING_KEYS = [
+    ("General", [
+        ("Scale", "general.scale", "number;1;0.5;1.5;0.05"),
+        ("Opacity", "general.opacity", "number;1;0.2;1;0.05"),
+    ]),
+    ("Raid Frames", [("Raid frames shown", "raid.when", "choice;raid;" + ch(("raid", "Only in a raid"), ("always", "In a party and in a raid")))]),
+    ("Action Bars", [
+        ("Activation", "actionbars.activation", "choice;down;" + ch(("down", "Activate on down-press"), ("up", "Activate on release"), ("both", "Activate on both"))),
+        ("Show empty buttons", "actionbars.showgrid", "bool;false"),
+        ("Show key bindings", "actionbars.hotkeys", "bool;true"),
+        ("Show macro names", "actionbars.macronames", "bool;false"),
+    ]),
+    ("Micro Menu", [("Shop button", "micromenu.shop", "bool;false")]),
+    ("Chat", [
+        ("Fade old messages", "chat.fade", "bool;true"),
+        ("Font size", "chat.fontsize", "number;13;10;18;1"),
+    ]),
+    ("Names", [("Names shown as", "names.format", "choice;full;" + ch(("full", "Full name"), ("first", "First name"), ("last", "Last name")))]),
+    ("Unit Frames", [
+        ("Incoming heals", "unitframes.incomingheal", "bool;true"),
+        ("Shields", "unitframes.shield", "bool;true"),
+        ("Empty part shown behind", "unitframes.emptybehind", "bool;true"),
+        ("Class colours", "unitframes.classcolors", "bool;true"),
+        ("Portraits", "unitframes.portraits", "bool;true"),
+        ("Elite and rare icons", "unitframes.elite", "bool;true"),
+        ("Guild names", "unitframes.guild", "bool;true"),
+    ]),
+    ("Cast Bars", [
+        ("Lag bar", "castbar.lag", "bool;true"),
+        ("Spark", "castbar.spark", "bool;true"),
+        ("Spell icon", "castbar.icon", "bool;true"),
+    ]),
+    ("XP Bar", [
+        ("Rested XP", "xp.rested", "bool;true"),
+        ("XP text", "xp.text", "bool;true"),
+        ("Segments (0 = off)", "xp.segments", "number;0;0;20;1"),
+    ]),
+    ("Threat", [("Threat shown", "threat.show", "choice;target;" + ch(("always", "Always Visible"), ("target", "Target Visible")))]),
+    ("Meter", [
+        ("Meter shows", "meter.mode", "choice;damage;" + ch(("damage", "Current Damage"), ("dps", "Current DPS"), ("taken", "Current Damage Taken"),
+                                                           ("healing", "Current Healing"), ("hps", "Current HPS"), ("mitigation", "Current Mitigation"),
+                                                           ("utility", "Current Utility"), ("impaired", "Time Spent Movement Impaired"))),
+        ("Fight", "meter.segment", "choice;current;" + ch(("current", "Current fight"), ("overall", "Overall"))),
+        ("Rows", "meter.rows", "number;8;3;20;1"),
+    ]),
+    ("Quest Tracker", [
+        ("Progress bars", "quest.bars", "bool;true"),
+        ("Zone headings", "quest.zones", "bool;true"),
+    ]),
+    ("Buffs and Debuffs", [
+        ("Style", "buffs.style", "choice;bars;" + ch(("bars", "Bars"), ("icons", "Icons"))),
+        ("Sort by", "buffs.sort", "choice;time;" + ch(("time", "Time left"), ("name", "Name"), ("added", "Order added"))),
+    ]),
+    ("Bags", [
+        ("All bags in one window", "bags.onebag", "bool;true"),
+        ("Separate windows for", "bags.separate", "choice;none;" + ch(("none", "Nothing (everything in one)"), ("reagent", "Reagent bag"), ("keys", "Keyring"), ("both", "Reagent bag and keyring"))),
+        ("Sort by", "bags.sort", "choice;type;" + ch(("az", "A-Z"), ("za", "Z-A"), ("most", "Most items"), ("least", "Least items"), ("quality", "Quality"),
+                                                     ("ilvl", "Item level"), ("type", "Type"), ("recent", "Newest first"))),
+        ("Sections", "bags.sections", "bool;true"),
+        ("Section order", "bags.sectionorder", "string;"),
+        ("Stack the same items in one slot", "bags.virtualstack", "bool;true"),
+        ("Fill special bags first", "bags.autofill", "bool;true"),
+        ("Colour special slots", "bags.slotcolors", "bool;true"),
+        ("Glow on new items", "bags.newglow", "bool;true"),
+        ("Sell junk button", "bags.junkbutton", "bool;true"),
+        ("Item level", "bags.itemlevel", "bool;true"),
+        ("Quality borders", "bags.quality", "bool;true"),
+        ("Columns", "bags.columns", "number;12;6;24;1"),
+        ("Slot size", "bags.slotsize", "number;36;28;48;1"),
+        ("Character", "bags.character", "string;"),
+        ("Show", "bags.location", "choice;bags;" + ch(("bags", "Bags"), ("bank", "Bank"), ("reagentbank", "Reagent bank"), ("keys", "Keys"), ("all", "Everything"))),
+    ]),
+    # Toggles and sliders inside a list row template (control.kind=list): the row's own frame
+    ("List Rows", [
+        ("Show (this row)", "row.show", "bool;true"),
+        ("Scale (this row)", "row.scale", "number;1;0.5;1.5;0.05"),
+    ]),
+]
+
+def setting_sample(spec):
+    """What {setting:<key>} shows in the designer preview: the default's label, On/Off, or the number."""
+    parts = spec.split(";")
+    kind, default = parts[0], parts[1] if len(parts) > 1 else ""
+    if kind == "bool": return "On" if default == "true" else "Off"
+    if kind == "choice":
+        for pair in parts[2].split(","):
+            v, _, label = pair.partition("=")
+            if v == default: return label
+    return default
 # An item is a label (id: settings.<category>.<label>, as slugs) or (label, id) when the id differs.
 SETTINGS = {
     "Unit Frames": ["Player Frame", "Target Frame", "Target of Target", "Focus Frame", "Focus Target", "Pet Frame", "Party Frames", "Raid Frames", "Boss Frames", "Arena Frames", "Portraits", "Elite Icons"],
@@ -90,7 +197,8 @@ FRAME_TYPES = {
     "Widgets": ["Mini Map", "Detached Mini Map", "Map", "Quest Tracker", "Chat Widget", "Damage Meter", "Healing Meter", "Threat Meter", "Bags", "Clock", "Custom Element"],
     # Every window below "Custom Window" is a window skin (drawn outside the page; the exporter writes skin = {...}
     # with the type's default Blizzard frames, see objects/modules/sUIteExport/Build.cpp kSkinDefaults), except
-    # Legacy Window, a plain hidden-until-opened window.
+    # Legacy Window, a plain hidden-until-opened window, and (sUIte 0.5.0) Bag Window, sUIte's own one-bag window
+    # (layers with the roles bagitems, bagsearch, bagmoney, bagcurrency, bagbar, bagtools; not a skin).
     "Windows": ["Settings Window", "Custom Window", "Legacy Window", "Game Menu", "Character Window", "Spellbook", "Talents",
                 "Quest Log", "Social Window", "Guild Window", "Group Finder", "PvP Window", "Collections", "Achievements",
                 "Calendar", "Bag Window", "Bank", "Mail", "Merchant", "Auction House", "Trade", "Gossip", "Quest Dialog",
@@ -112,7 +220,11 @@ if __name__ == "__main__":
     texts = [("Normal Text Field", "text", "")]
     for u in UNITS: texts += unit_texts(*u)
     texts += OTHER_TEXTS
+    texts += [("Settings/%s/%s" % (sec, label), "setting:" + key, setting_sample(spec)) for sec, keys in SETTING_KEYS for label, key, spec in keys]
     write("text_sources.txt", head, texts)
+    write("setting_keys.txt", head.replace("|sample", "|spec") +
+          "# spec: bool;<default> | number;<default>;<min>;<max>;<step> | choice;<default>;<value>=<Label>,... | string;<default>\n",
+          [("%s/%s" % (sec, label), key, spec) for sec, keys in SETTING_KEYS for label, key, spec in keys])
     bars = []
     for u in UNITS: bars += unit_bars(u[0], u[1])
     bars += OTHER_BARS

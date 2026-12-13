@@ -1,0 +1,10 @@
+kind=dropdown
+area=right.properties
+label=Stretch
+id=parent_stretch
+prop=stretch
+options=Fit the window (nine-slice shapes)=fit;Fixed size, content scrolls=scroll;None (fixed picture)=none
+default=fit
+scope=parent
+when=type=Settings Window|Bag Window|Game Menu|Character Window|Spellbook|Talents|Legacy Window|Quest Log|Social Window|Guild Window|Group Finder|PvP Window|Collections|Achievements|Calendar|Bank|Mail|Merchant|Auction House|Trade|Gossip|Quest Dialog|Loot Window|Professions|Macros|Game Settings|Dungeon Journal|Dressing Room|Inspect|Help|Stable|Trainer|Map|Custom Window
+order=29

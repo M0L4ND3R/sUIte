@@ -1,0 +1,8 @@
+kind=textfield
+area=right.properties
+label=Setting key
+id=control_bind_text
+prop=control.bind
+scope=visual,action
+when=control.kind=toggle|slider|dropdown|value
+order=36

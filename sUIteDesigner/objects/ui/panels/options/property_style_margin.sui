@@ -1,0 +1,8 @@
+kind=textfield
+area=right.properties
+label=Corners L,T,R,B (px)
+id=style_margin
+prop=style.margin
+scope=visual,action
+when=style.part!=
+order=32

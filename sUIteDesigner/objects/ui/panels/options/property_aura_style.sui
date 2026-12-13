@@ -1,0 +1,10 @@
+kind=dropdown
+area=right.properties
+label=Look
+id=aura_style
+prop=aura.style
+options=Bars (one row per aura)=bars;Icons=icons
+default=bars
+scope=visual
+when=role=aura
+order=12

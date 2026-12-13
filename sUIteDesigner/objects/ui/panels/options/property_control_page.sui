@@ -1,0 +1,7 @@
+kind=textfield
+area=right.properties
+label=Shown on page
+id=control_page
+prop=control.page
+scope=visual,action
+order=39

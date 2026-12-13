@@ -1,0 +1,8 @@
+kind=textfield
+area=right.properties
+label=Choices (value=Label|...)
+id=control_options
+prop=control.options
+scope=visual,action
+when=control.kind=dropdown
+order=38

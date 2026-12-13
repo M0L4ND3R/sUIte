@@ -136,14 +136,41 @@ local function PowerPctFn(u)
     return UnitPowerPercent and function(c) return UnitPowerPercent(u, nil, false, c) end or nil
 end
 
+-- A setting (S.Config through Render.lua's helper), or its default.
+local function Setting(key, default)
+    local R = S.Render
+    if R and R.Setting then return R.Setting(key, default) end
+    return default
+end
+B.Setting = Setting
+
+-- A player's name cut by names.format (or `fmt`: full / first / last). Forever names are
+-- always "First Last". Secret names are passed through untouched.
+function B.FormatName(name, fmt)
+    if type(name) ~= "string" or IsSecret(name) then return name end
+    if fmt == nil or fmt == "setting" then fmt = Setting("names.format", "full") end
+    if fmt == "first" then return name:match("^%s*(%S+)") or name end
+    if fmt == "last" then return name:match("(%S+)%s*$") or name end
+    return name
+end
+
+-- (unitframes.incomingheal / unitframes.shield off: no heals / shields on bars and texts)
 local function IncomingHeal(u)
+    if Setting("unitframes.incomingheal", true) == false then return nil end
     if UnitGetIncomingHeals then
         local ok, v = pcall(UnitGetIncomingHeals, u)
         if ok then return v end
     end
     return nil
 end
+-- Rested XP (nil when the setting xp.rested is off).
+function B.Rested()
+    if Setting("xp.rested", true) == false or not GetXPExhaustion then return nil end
+    return Num(GetXPExhaustion())
+end
+
 local function Absorbs(u)
+    if Setting("unitframes.shield", true) == false then return nil end
     if UnitGetTotalAbsorbs then
         local ok, v = pcall(UnitGetTotalAbsorbs, u)
         if ok then return v end
@@ -235,12 +262,16 @@ local function FullPiece(cur, max, pct)
 end
 
 local UNIT_TOKENS = {
-    name = { events = { "UNIT_NAME_UPDATE" }, fn = function(u)
+    -- w = the text widget: its nameFormat (text.name) or the setting names.format cuts player names
+    name = { events = { "UNIT_NAME_UPDATE" }, fn = function(u, w)
         local n = UnitName(u)
         if not IsSecret(n) and n == nil then return "" end
+        local isPlayer = UnitIsPlayer and UnitIsPlayer(u)
+        if not IsSecret(isPlayer) and isPlayer then n = B.FormatName(n, w and w.nameFormat) end
         return "%s", n
     end },
     guild = { events = { "UNIT_NAME_UPDATE", "PLAYER_GUILD_UPDATE" }, poll = "slow", fn = function(u)
+        if Setting("unitframes.guild", true) == false then return "" end
         local g = GetGuildInfo and GetGuildInfo(u)
         if not IsSecret(g) and (g == nil or g == "") then return "" end
         return "<%s>", g
@@ -366,7 +397,7 @@ local UNIT_TOKENS = {
         return "%s / %s (%.1f%%)", Short(cur), Short(max), cur / max * 100
     end },
     ["xp.rested"] = { events = { "PLAYER_XP_UPDATE", "UPDATE_EXHAUSTION", "PLAYER_LEVEL_UP" }, fn = function()
-        local r = GetXPExhaustion and Num(GetXPExhaustion())
+        local r = B.Rested()
         if not r or r <= 0 then return "" end
         return "+%s", Short(r)
     end },
@@ -515,13 +546,13 @@ local TOKENS = {
         if S.Meter then return S.Meter.TextDps() end
         return ""
     end },
-    ["meter.top"] = { events = { "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }, poll = "slow", fn = function()
-        if S.Meter then return S.Meter.TextTop() end
+    ["meter.top"] = { events = { "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }, poll = "slow", fn = function(_, w)
+        if S.Meter then return S.Meter.TextTop(w) end
         return ""
     end },
-    ["meter.title"] = { poll = "slow", fn = function()
-        if S.Meter then return S.Meter.TextTitle() end
-        return "%s", "Damage - Current"
+    ["meter.title"] = { poll = "slow", fn = function(_, w)
+        if S.Meter then return S.Meter.TextTitle(w) end
+        return "%s", "Current Damage"
     end },
     ["threat.percent"] = { events = UNIT_EVENTS_THREAT, poll = "slow", fn = function()
         if not UnitExists("target") then return "" end
@@ -545,6 +576,10 @@ local TOKENS = {
         local _, _, home, world = GetNetStats()
         return "%d ms", world or home or 0
     end },
+    ["bags.money"] = { events = { "PLAYER_MONEY" }, poll = "slow", fn = function()
+        if S.Bags and S.Bags.MoneyText then return "%s", S.Bags.MoneyText() end
+        return Money()
+    end },
     ["bags.free"] = { events = { "BAG_UPDATE" }, poll = "slow", fn = function()
         local free, total = 0, 0
         local numFree = (C_Container and C_Container.GetContainerNumFreeSlots) or GetContainerNumFreeSlots
@@ -564,8 +599,29 @@ local CHAT_EVENTS = {}
 for _, e in ipairs(TOKENS["chat.last"].events) do CHAT_EVENTS[e] = true end
 
 -- Returns the token definition and unit for an id, or nil for ids this addon can't show.
+-- {setting:<key>}: the label of a setting (S.Config), refreshed when any setting changes.
+local settingDefs = {}
+B.settingTexts = {}
+local function SettingDef(key)
+    local d = settingDefs[key]
+    if not d then
+        d = { setting = key, fn = function()
+            local label = ""
+            if S.Config and S.Config.Label then
+                local ok, s = pcall(S.Config.Label, key)
+                if ok and s ~= nil then label = tostring(s) end
+            end
+            return "%s", label
+        end }
+        settingDefs[key] = d
+    end
+    return d
+end
+
 function B.ParseId(id)
     if type(id) ~= "string" then return nil end
+    local settingKey = id:match("^setting:(.+)$")
+    if settingKey then return SettingDef(settingKey), nil end
     local unit, rest = id:match("^uf%.([%w]+)%.(.+)$")
     if unit then
         if unit == "raid" then unit = "raid1" end
@@ -606,11 +662,11 @@ local BAR_UNIT = {
         return t or 0, 100
     end },
     xp = { events = { "PLAYER_XP_UPDATE", "PLAYER_LEVEL_UP", "UPDATE_EXHAUSTION" }, fn = function()
-        xpExtra.rested = GetXPExhaustion and Num(GetXPExhaustion()) or nil
+        xpExtra.rested = B.Rested()
         return UnitXP("player"), UnitXPMax("player"), nil, nil, nil, xpExtra
     end },
     ["xp.rested"] = { events = { "PLAYER_XP_UPDATE", "UPDATE_EXHAUSTION", "PLAYER_LEVEL_UP" }, fn = function()
-        local cur, max, r = Num(UnitXP("player")), Num(UnitXPMax("player")), GetXPExhaustion and Num(GetXPExhaustion()) or 0
+        local cur, max, r = Num(UnitXP("player")), Num(UnitXPMax("player")), B.Rested() or 0
         if not cur or not max then return 0, 1 end
         return math.min(max, cur + (r or 0)), max
     end },
@@ -766,7 +822,7 @@ local function UpdateText(w)
         if part.lit then
             fmt[#fmt + 1] = part.lit
         else
-            local res = { pcall(part.def.fn, part.unit) }
+            local res = { pcall(part.def.fn, part.unit, w) }
             if res[1] and type(res[2]) == "string" then
                 local piece = res[2]
                 local want = CountArgs(piece)
@@ -781,6 +837,7 @@ local function UpdateText(w)
         end
     end
     local f = table.concat(fmt)
+    if w.nameUnit and w.baseColor then B.ColorName(w) end
     if pcall(w.fs.SetFormattedText, w.fs, f, unpack(args, 1, n)) then return end
     local ok, s = pcall(string.format, f, unpack(args, 1, n))
     if not (ok and pcall(w.fs.SetText, w.fs, s)) then w.fs:SetText("") end
@@ -791,7 +848,7 @@ local function ParseTemplate(template, w)
     local pos = 1
     local parts = {}
     while pos <= #template do
-        local a, b, id = template:find("{([%w%._]+)}", pos)
+        local a, b, id = template:find("{([%w%._:]+)}", pos)
         if not a then
             parts[#parts + 1] = { lit = template:sub(pos):gsub("%%", "%%%%") }
             break
@@ -800,7 +857,9 @@ local function ParseTemplate(template, w)
         local def, unit = B.ParseId(id)
         if def then
             parts[#parts + 1] = { def = def, unit = unit }
+            if def.setting then w.setting = true end
             if unit then w.units[unit] = true end
+            if unit and id:match("%.name$") then w.nameUnit = w.nameUnit or unit end
             for _, e in ipairs(def.events or {}) do w.events[e] = true end
             if def.poll == "fast" or (def.poll == "slow" and w.poll ~= "fast") then w.poll = def.poll end
         else
@@ -815,9 +874,35 @@ local function ParseTemplate(template, w)
     return parts
 end
 
-function B.AttachText(fs, frame, template, name)
+-- Name texts ({uf.<unit>.name}) of players take their class colour while unitframes.classcolors
+-- is on, else the text's own colour (w.baseColor).
+function B.ColorName(w)
+    local c = w.baseColor
+    local r, g, b, a = c[1] or 1, c[2] or 1, c[3] or 1, c[4] or 1
+    if Setting("unitframes.classcolors", true) ~= false and UnitIsPlayer then
+        local ok, isPlayer = pcall(UnitIsPlayer, w.nameUnit)
+        if ok and isPlayer and not IsSecret(isPlayer) and UnitClass then
+            local _, class = UnitClass(w.nameUnit)
+            if type(class) == "string" and not IsSecret(class) then
+                local cc = (CUSTOM_CLASS_COLORS and CUSTOM_CLASS_COLORS[class]) or (RAID_CLASS_COLORS and RAID_CLASS_COLORS[class])
+                if cc then r, g, b = cc.r, cc.g, cc.b end
+            end
+        end
+    end
+    w.fs:SetTextColor(r, g, b, a)
+end
+
+-- opts (optional): nameFormat = "full" | "first" | "last" (text.name; nil = the setting names.format),
+-- color = { r, g, b, a } (the text's own colour, for class-coloured names)
+function B.AttachText(fs, frame, template, name, opts)
     local w = { kind = "text", fs = fs, frame = frame, name = name, units = {}, events = {}, update = UpdateText }
+    if type(opts) == "table" then
+        local nf = opts.nameFormat
+        if nf == "full" or nf == "first" or nf == "last" then w.nameFormat = nf end
+        if type(opts.color) == "table" then w.baseColor = opts.color end
+    end
     w.parts = ParseTemplate(tostring(template or ""), w)
+    if w.setting then B.settingTexts[#B.settingTexts + 1] = w end
     B.Register(w)
     B.Update(w)
     return w
@@ -909,6 +994,10 @@ local SPARK_GLOW, SPARK_CORE = 7, 2
 function B.PlaceSpark(w, frac)
     local sp = w.spark
     if not sp then return end
+    if w.def and w.def.cast and Setting("castbar.spark", true) == false then   -- cast bars: castbar.spark
+        sp.holder:Hide()
+        return
+    end
     if type(frac) ~= "number" or frac <= 0.001 or frac >= 0.999 then
         sp.holder:Hide()
         return
@@ -973,7 +1062,8 @@ local function UpdateBar(w)
         local casting = type(extra) == "table" and extra.casting == true
         B.ShowCast(w, casting)
         if w.lagOn then
-            B.SetLag(w, casting and LagFraction(extra.duration) or 0, casting and extra.channel)
+            local lagOn = Setting("castbar.lag", true) ~= false
+            B.SetLag(w, casting and lagOn and LagFraction(extra.duration) or 0, casting and extra.channel)
         end
     end
     local rested = type(extra) == "table" and Num(extra.rested) or 0

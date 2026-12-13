@@ -1,0 +1,8 @@
+kind=textfield
+area=right.properties
+label=Page name
+id=control_bind_page
+prop=control.bind
+scope=visual,action
+when=control.kind=tab|page
+order=35

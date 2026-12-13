@@ -97,7 +97,22 @@ struct Doc {
 
 enum class Role {
     Picture, Bar, Text, Portrait, Elite, Map, ActionBar, Aura, Meter, Custom, CastIcon,
-    Chat, ChatInput, QuestList, Button, MicroMenu, Bags   // 2.2.0 (sUIte 0.4.0)
+    Chat, ChatInput, QuestList, Button, MicroMenu, Bags,  // 2.2.0 (sUIte 0.4.0)
+    BagItems, BagSearch, BagMoney, BagCurrency, BagBar, BagTools   // 2.3.0 (sUIte 0.5.0): the one-bag window
+};
+
+// 2.3.0: a designed control (control.kind / bind / part / options / page), written as control = { ... }
+struct ControlInfo {
+    std::wstring kind, bind, part, page;                          // empty kind: only `page` (shown on that page)
+    std::vector<std::pair<std::wstring, std::wstring>> options;   // dropdown: value -> label
+    bool Any() const { return !kind.empty() || !page.empty(); }
+};
+
+// 2.3.0: a nine-slice cut of a picture: 9 SVGs (1 = top left ... 9 = bottom right) and the corner sizes
+struct NineSlice {
+    bool on = false;
+    int l = 0, t = 0, r = 0, b = 0;
+    std::wstring file;   // "parts/<...>_%d.svg"
 };
 
 struct Slice {
@@ -153,9 +168,20 @@ struct OutLayer {
     // Button: settings, menu, character, ..., close, open:<parent id>
     std::wstring action;
 
-    // Meter: damage, healing, dps, hps, taken, threat; rows of bars
+    // Meter: damage, dps, taken, healing, hps, mitigation, utility, impaired (threat from older files); rows of bars
     std::wstring mode;
     int meterRows = 8;
+
+    // 2.3.0 (sUIte 0.5.0)
+    ControlInfo control;                // control.* (any layer)
+    std::wstring stylePart;             // style.part: this layer is that part of the style kit
+    int margin[4] = {-1, -1, -1, -1};   // style.margin "L,T,R,B" (-1 = the default)
+    NineSlice nine;                     // shape layers of a parent with stretch = fit
+    int segments = 0;                   // bars: bar.segments (tick lines), 0 = none
+    std::wstring auraStyle;             // auras: bars or icons
+    bool questBars = true;              // quest list: quest.bars
+    std::wstring nameFormat;            // texts: full, first or last (empty = the names.format setting)
+    bool hasTextStyle = false;          // bag money / currency / search: text.size or text.color set (size, color above)
 
     // Files (relative to the design folder)
     std::wstring healSvg, absorbSvg, lagSvg, restedSvg;   // overlays of a bar without slices
@@ -181,6 +207,25 @@ struct OutParent {
     int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
     bool any = false;
     bool offscreen = false;             // every shape lies outside the page: hidden until opened, then centred
+    // 2.3.0 (sUIte 0.5.0)
+    int stack = 0;                      // stack.level: 1 = on top of everything, 2 under it, ...; 0 = automatic
+    std::wstring showWhen;              // show.when: target, combat or group (empty = always)
+    std::wstring stretch;               // fit or scroll (empty = none); windows default to fit
+};
+
+// 2.3.0: the design's style kit (EXPORT_FORMAT.md, "Style kit"): the look of every control the addon draws or reskins.
+struct StylePart {
+    std::wstring name;                  // "checkbox", "slider.knob", ...
+    size_t parent = 0, layer = 0;       // the layer it is drawn from: d.parents[parent].layers[layer]
+    int w = 0, h = 0;
+    NineSlice nine;                     // stretchable parts only
+    std::wstring svg;
+    bool derived = false;               // worked out from the Settings Window controls (no style.part in the design)
+};
+struct StyleKit {
+    std::wstring font;                  // not set by the designer yet (empty = not written)
+    std::wstring accent = L"#4C8DFF", text = L"#E6EDF3", muted = L"#8B949E";
+    std::vector<StylePart> parts;
 };
 
 struct Design {
@@ -188,6 +233,7 @@ struct Design {
     std::wstring safe;        // folder / file name
     int pageW = 1920, pageH = 1080;   // the page (format 7 screen bounds)
     std::vector<OutParent> parents;
+    StyleKit style;                     // 2.3.0: written as style = { ... } when it has parts
     std::vector<std::wstring> warnings;
     std::vector<std::wstring> errors;   // the export is refused when there is one
     std::vector<std::wstring> summary;  // one line per layer for the confirmation window
@@ -227,7 +273,7 @@ struct CatalogueEntry {
     std::wstring label, sample;
 };
 struct Catalogue {
-    std::map<std::wstring, CatalogueEntry> texts, bars, sections;
+    std::map<std::wstring, CatalogueEntry> texts, bars, sections, settingKeys;   // settingKeys: setting_keys.txt (2.3.0)
     bool loaded = false;
 };
 const Catalogue& Sources();
@@ -276,6 +322,10 @@ std::wstring SvgDocument(int w, int h, const std::wstring& defs, const std::wstr
 std::wstring PolySvg(const std::vector<std::pair<const Shape*, const Poly*>>& pieces, double ox, double oy, int w,
                      int h, const std::wstring& solidColor);   // solidColor empty = the shape's own fill
 std::wstring LayerSvg(const OutLayer& l, int mode, const std::wstring& tint);   // mode as above; tint for bg
+// 2.3.0: piece 1..9 of a nine-slice cut of the layer's picture (the same drawing, cut with a viewBox sub-rectangle).
+std::wstring NinePieceSvg(const OutLayer& l, const NineSlice& n, int piece);
+// Default nine-slice corners: min(24, 30 % of the side); `margin` (style.margin, -1 = default) wins. false when too small.
+bool NineMargins(int w, int h, const int margin[4], NineSlice& out);
 std::wstring DesignSvg(const Design& d);
 
 // ---------------------------------------------------------------- WowFind.cpp

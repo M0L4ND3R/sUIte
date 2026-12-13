@@ -3,7 +3,7 @@ area=right.properties
 label=Button does
 id=button_action
 prop=button.action
-options=Guess from the layer name=;sUIte settings=settings;Game menu (Esc)=menu;Character=character;Spellbook=spellbook;Talents=talents;Quest log=questlog;World map=worldmap;Social / friends=social;Guild=guild;Group finder=lfg;PvP=pvp;Collections=collections;Achievements=achievements;Calendar=calendar;Bags=bags;Macros=macros;Key bindings=keybinds;Help=help;Shop=shop;Close the window it is in=close;Open a hidden parent=open
+options=Guess from the layer name=;sUIte settings=settings;Game menu (Esc)=menu;Character=character;Spellbook=spellbook;Talents=talents;Quest log=questlog;World map=worldmap;Social / friends=social;Guild=guild;Group finder=lfg;PvP=pvp;Collections=collections;Achievements=achievements;Calendar=calendar;Bags=bags;Macros=macros;Key bindings=keybinds;Help=help;Shop=shop;Close the window it is in=close;Open a hidden parent=open;Settings/Reset to defaults=reset;Settings/OK (keep and close)=ok;Settings/Cancel (undo and close)=cancel;Settings/Load a profile=profile
 scope=visual
 when=role=button
 order=10

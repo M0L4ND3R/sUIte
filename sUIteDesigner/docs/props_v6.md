@@ -242,3 +242,45 @@ Roles without extra keys: `chat` (the real Blizzard chat is moved into the box),
 ### Hidden elements and Export
 
 Before the Export window opens, the exporter lists the parents and layers whose eye is closed (a layer inside a hidden parent is covered by the parent) and asks: "*A* and *B* are hidden here. Do you want to deactivate them in-game too?" (more than six names: the first five and "and N more"). **Yes**: they are exported with `disabled = true` (built but off; a disabled parent can be turned on in the settings window). **No**: they are exported as normal and shown in game. The eye state is the tree item's `visible` byte in the snapshot (`objects/cache/export_snapshot.suiDoc`). Silent test mode asks nothing and answers No (`--disable-hidden` answers Yes).
+
+## sUIte 0.5.0 / Export 2.3.0 (2026-12-13)
+
+New keys. The exporter writes them into `layout.lua` (format 2, `AddOns/sUIte/EXPORT_FORMAT.md`, "sUIte 0.5.0"); older addons ignore them.
+
+### Parent keys
+
+| Key | Values | Default | Meaning |
+|---|---|---|---|
+| `stack.level` | a whole number from 1, or empty | empty (automatic) | **Stack level (1 = on top)** (In game). `stack = n`: 1 is drawn on top of everything, 2 under it... Parents without one stay below every stacked parent. |
+| `show.when` | `always`, `target`, `combat`, `group` | `always` | **Shown** (In game): always, only with an enemy target, only in combat, only in a party or raid. `showWhen` (not written for always). Plain parents only. |
+| `stretch` | `none`, `fit`, `scroll` | `fit` for windows, else `none` | **Stretch** (Window size; shown for Settings Window, Bag Window, the window skins, Custom / Legacy Window and Map). `fit`: the window follows the Blizzard window's size and every shape layer gets a nine-slice picture (`nine`), corners keep their shape. `scroll`: fixed size, the content scrolls. |
+
+The **Bag Window** frame type is now sUIte's own one-bag window, not a window skin: it has no default `skin.frame` and the Window skin rows are no longer shown for it.
+
+### Layer keys
+
+| Key | Values | Default | Meaning |
+|---|---|---|---|
+| `style.part` | `panel`, `inset`, `titlebar`, `close`, `button`, `button.hover`, `checkbox`, `checkbox.tick`, `slider.track`, `slider.fill`, `slider.knob`, `dropdown`, `dropdown.arrow`, `menu`, `menu.highlight`, `tab`, `tab.selected`, `scrollbar.track`, `scrollbar.thumb`, `editbox`, `slot`, `slot.border`, `tooltip`, `row`, `row.alt` | empty | **Style part** (Style kit; any layer): this layer's picture is that part of the design's style kit, the look of every control sUIte draws or reskins. The Settings Window's layers come first; the first layer of a part wins. Without any `style.part` in the design the exporter works the parts out from the Settings Window's controls. |
+| `style.margin` | `L,T,R,B` in px, or one number | min(24, 30 % of the side) | **Corners**: the nine-slice corner sizes of this layer's picture (style parts and shapes of a `stretch=fit` parent). |
+| `control.kind` | `toggle`, `slider`, `dropdown`, `tab`, `page`, `scroll`, `list`, `value` | empty | **Control** (any layer): the layer is part of a control that works in game. Layers with the same kind and `control.bind` form one control. |
+| `control.bind` | a setting key (`objects/data/setting_keys.txt`), a page name (tab, page), or `frames` / `profiles` (list) | | **Setting** (a menu of every key, plus **Setting key** to type one), **Page name**, or **Lists**. |
+| `control.part` | `box`, `on`, `off`, `track`, `fill`, `knob`, `text`, `selected`, `arrow`, `row` | `box` | **Part**: which piece of the control this layer is (box = the click area). |
+| `control.options` | `value=Label\|value=Label` | the key's own choices | **Choices** of a dropdown. |
+| `control.page` | a page name | empty | **Shown on page**: the layer only shows while that page (tab) is selected. Any layer. |
+| `bar.segments` | 0–20 | 0 | **Segments** (bars): tick lines dividing the bar into n parts (`segments`). |
+| `aura.style` | `bars`, `icons` | `bars` | **Look** (`role=aura`): one bar row per aura (cloning the parent's `aura.time` bar) or icons. |
+| `quest.bars` | `1`/`0` | `1` | **Progress bars for objectives** (`role=questlist`): `bars = true/false`. |
+| `text.name` | `setting`, `full`, `first`, `last` | `setting` | **Names shown as** (`role=text`): how `{uf.<unit>.name}` is cut; `setting` follows the `names.format` setting. `nameFormat` (not written for setting). |
+| `meter.mode` | `damage`, `dps`, `taken`, `healing`, `hps`, `mitigation`, `utility`, `impaired` | from the frame type | Now **Meter starts with**: the default of the `meter.mode` setting (one meter for every mode; `threat` from older files is still exported). |
+| `button.action` | adds `reset`, `ok`, `cancel`, `profile` / `profile:<name>` | | Settings window buttons. The name guess also knows "Reset" / "Default", "Cancel" and "OK". |
+| `button.profile` | a profile name | | **Profile name** when `button.action=profile` (exported as `profile:<name>`). |
+| `role` | adds `bagitems`, `bagsearch`, `bagmoney`, `bagcurrency`, `bagbar`, `bagtools` | | **Use as > Bag window**: the one-bag window's item area, search box, money, currencies, bag slots row and toolbar area. `bagsearch` / `bagmoney` / `bagcurrency` also take `text.size` / `text.color` (exported when set). |
+
+New catalogue entries (`presets/tools/make_sources.py`): `objects/data/setting_keys.txt` (every setting key: `Section/Label|key|spec`, spec `bool;<default>`, `number;<default>;<min>;<max>;<step>`, `choice;<default>;<value>=<Label>,...` or `string;<default>`); text sources **Settings > ...** (`{setting:<key>}`, previewed as the default's label), **Controls > Slider Value** (`{value}`) and **List Row Label** (`{row.label}`), **Bags > Money** (`{bags.money}`); bar sources `quest.progress` (Quest Log) and `aura.time` (Buffs and Debuffs): template bars, cloned per row by the parent's quest list / aura row, not drawn themselves.
+
+### Designer
+
+- **Stretch** tool: works on Action Layers as before, and now also on window parents (Settings Window, Bag Window, the window skins, Custom / Legacy Window, Map; `IsWindowType` in `build/src/Props.cpp`) and their Visual Layers. With a window parent selected, a click inside the window stretches all of its shapes at once.
+- Dropdown labels: a `/` nests an entry in a sub-menu ("Bag window/Search box"); a ` / ` with spaces on both sides stays part of the text ("Elite / rare icon").
+- The Opacity rows moved below Look (order 46–48) to make room for the Style kit (30–32) and Control (33–39) rows.

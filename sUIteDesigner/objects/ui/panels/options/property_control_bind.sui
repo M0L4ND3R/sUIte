@@ -1,0 +1,9 @@
+kind=dropdown
+area=right.properties
+label=Setting
+id=control_bind
+prop=control.bind
+catalog=setting_keys
+scope=visual,action
+when=control.kind=toggle|slider|dropdown|value
+order=35

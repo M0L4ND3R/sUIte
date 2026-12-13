@@ -1,0 +1,7 @@
+kind=textfield
+area=right.properties
+label=Stack level (1 = on top)
+id=parent_stack_level
+prop=stack.level
+scope=parent
+order=10

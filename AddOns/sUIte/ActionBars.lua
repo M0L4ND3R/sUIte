@@ -13,10 +13,25 @@
 -- of a parent are then bars 1, 2, 3... in order, and the old `count` (the parent's row
 -- count, copied into every layer) is ignored.
 --
--- The buttons are drawn here (not with ActionButtonTemplate, whose art has a fixed size):
--- icon, cooldown swipe, count / charges, hotkey, range and usable tint, checked state,
--- tooltip, drag and drop (out of combat). While the bar is in use, the bar's keys press
--- these buttons (override bindings, set out of combat only).
+-- The buttons are drawn here (not with ActionButtonTemplate, whose art has a fixed size, so no
+-- Blizzard button art exists at all): the design's style kit `slot` behind the icon and
+-- `slot.border` over it (S.Style, a flat dark square without a kit), icon, cooldown swipe,
+-- count / charges, hotkey (setting actionbars.hotkeys), macro name (actionbars.macronames),
+-- range and usable tint, checked state, tooltip, drag and drop (out of combat), empty buttons
+-- hidden unless actionbars.showgrid or something is being dragged. While the bar is in use,
+-- the bar's keys press these buttons (override bindings, set out of combat only).
+--
+-- Firing (setting actionbars.activation = down | up | both), see A.SetupClicks:
+--   Modern clients (SecureActionButtonMixin): the secure OnClick decides itself whether the down
+--   or the up half of a click acts (attribute useOnKeyDown, else the CVar ActionButtonUseKeyDown),
+--   so the buttons are registered for BOTH halves ("AnyUp", "AnyDown") and act exactly once:
+--     down = useOnKeyDown true (+ CVar 1), up = useOnKeyDown false (+ CVar 0),
+--     both = useOnKeyDown true + pressAndHoldAction true + typerelease = the button's type: the
+--            press runs "type", the release runs "typerelease" (Blizzard's press-and-hold path),
+--            so a key press acts on press AND on release. (Mouse clicks the game marks as mouse
+--            clicks act once, on release, in every mode: that is Blizzard's rule.)
+--   Classic code (no down/up logic: every registered click acts): registered for the halves that
+--   should act only: down = "AnyDown", up = "AnyUp", both = both.
 
 local S = sUIte
 local A = {}
@@ -41,6 +56,8 @@ local BARS = {
 A.BARS = BARS
 
 local function IsSecret(v) return S.Bindings and S.Bindings.IsSecret(v) end
+
+A.bars = {}   -- every action bar layer built (lf with sUIteActionButtons, sUIteBarWidget)
 
 -- Which bar a layer is. `index` = its place among the parent's action bar layers (1, 2...),
 -- used for exports that have no `bar`.
@@ -114,11 +131,132 @@ local function KeysFor(def, i)
 end
 
 ---------------------------------------------------------------------------
+-- Firing: which half of a click (or key press) acts. See the top of this file.
+---------------------------------------------------------------------------
+-- Does this client's SecureActionButton decide down / up itself (ActionButtonUseKeyDown)?
+function A.ModernClicks()
+    return type(SecureActionButtonMixin) == "table" or type(SecureActionButton_ShouldUseOnKeyDown) == "function"
+end
+
+-- The setting actionbars.activation: "down", "up" or "both".
+function A.Activation()
+    local m
+    if S.Config and S.Config.Get then
+        local ok, v = pcall(S.Config.Get, "actionbars.activation")
+        if ok then m = v end
+    end
+    if m ~= "up" and m ~= "both" then m = "down" end
+    return m
+end
+
+-- Sets up how a secure button fires. kind = what its "type" does: "action", "pet", "spell" (key
+-- bound buttons, follow `mode`, default the setting), or "mouse": a button only clicked with the
+-- mouse, which acts once on release in every mode (`mouseButtons` = e.g. { "RightButton" }).
+-- Out of combat only (attributes and click registration of secure buttons are protected).
+function A.SetupClicks(b, kind, mode, mouseButtons)
+    if not (b and b.RegisterForClicks) then return false end
+    if InCombatLockdown() and b.IsProtected and b:IsProtected() then return false end
+    local modern = A.ModernClicks()
+    local set = b.SetAttribute and function(k, v) b:SetAttribute(k, v) end or function() end
+    if kind == "mouse" then
+        local list = {}
+        for _, n in ipairs(mouseButtons or { "Any" }) do
+            list[#list + 1] = n .. "Up"
+            if modern then list[#list + 1] = n .. "Down" end
+        end
+        b:RegisterForClicks(unpack(list))
+        if modern then set("useOnKeyDown", false) end
+        return true
+    end
+    mode = mode or A.Activation()
+    b.sUIteClickKind = kind
+    if not modern then
+        if mode == "up" then b:RegisterForClicks("AnyUp")
+        elseif mode == "both" then b:RegisterForClicks("AnyUp", "AnyDown")
+        else b:RegisterForClicks("AnyDown") end
+        return true
+    end
+    b:RegisterForClicks("AnyUp", "AnyDown")
+    set("useOnKeyDown", mode ~= "up")
+    if mode == "both" then
+        set("pressAndHoldAction", true)
+        if kind == "pet" then
+            -- (only the key's left button: right-click toggles autocast)
+            set("typerelease", nil)
+            set("typerelease1", "pet")
+        else
+            set("typerelease1", nil)
+            set("typerelease", kind)
+        end
+    else
+        set("pressAndHoldAction", nil)
+        set("typerelease1", nil)
+        -- as Blizzard's buttons: the release of a held key ends a press-and-hold (empowered) spell
+        set("typerelease", kind == "action" and "actionrelease" or nil)
+    end
+    return true
+end
+
+-- The game's own action buttons follow the same choice (down = 1, up = 0, both = 1).
+function A.ApplyCVar(mode)
+    if not SetCVar then return end
+    mode = mode or A.Activation()
+    pcall(SetCVar, "ActionButtonUseKeyDown", mode == "up" and "0" or "1")
+end
+
+---------------------------------------------------------------------------
+-- The style kit (S.Style, Style.lua) of a design, used defensively
+---------------------------------------------------------------------------
+local function KitFor(layout)
+    if S.Render and S.Render.Kit then
+        local ok, kit = pcall(S.Render.Kit, layout)
+        if ok and type(kit) == "table" then return kit end
+        return nil
+    end
+    local St = S.Style
+    if type(St) ~= "table" then return nil end
+    if St.Get and type(layout) == "table" then
+        local ok, kit = pcall(St.Get, layout.key)
+        if ok and type(kit) == "table" then return kit end
+    end
+    if St.Active then
+        local ok, kit = pcall(St.Active)
+        if ok and type(kit) == "table" then return kit end
+    end
+    return nil
+end
+
+local function KitPart(frame, part, kit)
+    local St = S.Style
+    if type(St) ~= "table" or not St.Apply then return nil end
+    local ok, art = pcall(St.Apply, frame, part, kit)
+    if ok and art then return art end
+    return nil
+end
+
+local function SetFont(fs, layout, kit, size)
+    if S.Render and S.Render.KitFont then
+        if pcall(S.Render.KitFont, fs, layout, kit, size, "OUTLINE", FONT) then return end
+    end
+    if not fs:SetFont(FONT, size, "OUTLINE") then fs:SetFont("Fonts\\FRIZQT__.TTF", size, "OUTLINE") end
+end
+
+-- The flat square behind the icon: shown without a kit; with a kit only for special states
+-- (equipped item, pet autocast) as a thin coloured ring.
+local function Border(b, r, g, bl, a, special)
+    if b.sUIteKitted and not special then
+        b.sUIteBorder:SetColorTexture(0, 0, 0, 0)
+    else
+        b.sUIteBorder:SetColorTexture(r, g, bl, a)
+    end
+end
+
+---------------------------------------------------------------------------
 -- One button
 ---------------------------------------------------------------------------
 local count = 0
 
-local function MakeButton(holder, size, secure)
+local function MakeButton(holder, size, secure, layout)
     count = count + 1
     local name = "sUIteActionButton" .. count
     local b
@@ -128,13 +266,28 @@ local function MakeButton(holder, size, secure)
     end
     if not b then b = CreateFrame("CheckButton", name, holder) end
     b:SetSize(size, size)
-    if b.RegisterForClicks then b:RegisterForClicks("AnyUp") end
+    if b.RegisterForClicks then b:RegisterForClicks("AnyUp") end   -- (A.SetupClicks sets the real choice)
 
+    local kit = KitFor(layout)
+    local inset = math.max(1, math.floor(size / 24 + 0.5))
+    if kit then
+        -- the kit's slot lies under the button's own textures (one frame level lower)
+        local art = KitPart(b, "slot", kit)
+        if art then
+            b.sUIteKitted = true
+            b.sUIteSlotArt = art
+            if art.SetFrameLevel then
+                pcall(art.SetFrameLevel, art, math.max(0, b:GetFrameLevel() - 1))
+            elseif art.SetDrawLayer then
+                pcall(art.SetDrawLayer, art, "BACKGROUND", -8)
+            end
+            inset = math.max(inset, math.floor(size * 0.08 + 0.5))
+        end
+    end
     local border = b:CreateTexture(nil, "BACKGROUND")
     border:SetAllPoints()
-    border:SetColorTexture(0, 0, 0, 0.75)
     b.sUIteBorder = border
-    local inset = math.max(1, math.floor(size / 24 + 0.5))
+    Border(b, 0, 0, 0, 0.75)
     local icon = b:CreateTexture(nil, "ARTWORK")
     icon:SetPoint("TOPLEFT", b, "TOPLEFT", inset, -inset)
     icon:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -inset, inset)
@@ -150,22 +303,37 @@ local function MakeButton(holder, size, secure)
         b.sUIteCooldown = cd
     end
 
+    -- the kit's outline over the icon and the cooldown swipe
+    if kit and b.sUIteKitted then
+        local edge = CreateFrame("Frame", nil, b)
+        edge:SetAllPoints(b)
+        edge:SetFrameLevel(b:GetFrameLevel() + 2)
+        b.sUIteSlotBorder = KitPart(edge, "slot.border", kit)
+    end
+
     -- texts sit above the cooldown swipe
     local over = CreateFrame("Frame", nil, b)
     over:SetAllPoints(b)
     over:SetFrameLevel(b:GetFrameLevel() + 3)
     local fsize = math.max(7, math.floor(size * 0.3 + 0.5))
     local hotkey = over:CreateFontString(nil, "OVERLAY")
-    hotkey:SetFont(FONT, fsize, "OUTLINE")
+    SetFont(hotkey, layout, kit, fsize)
     hotkey:SetPoint("TOPRIGHT", b, "TOPRIGHT", -inset, -inset)
     hotkey:SetJustifyH("RIGHT")
     hotkey:SetTextColor(0.85, 0.85, 0.85, 1)
     b.sUIteHotKey = hotkey
     local cnt = over:CreateFontString(nil, "OVERLAY")
-    cnt:SetFont(FONT, fsize + 1, "OUTLINE")
+    SetFont(cnt, layout, kit, fsize + 1)
     cnt:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -inset, inset)
     cnt:SetJustifyH("RIGHT")
     b.sUIteCount = cnt
+    local macro = over:CreateFontString(nil, "OVERLAY")
+    SetFont(macro, layout, kit, math.max(7, fsize - 1))
+    macro:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", inset, inset)
+    macro:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -inset, inset)
+    macro:SetJustifyH("CENTER")
+    if macro.SetWordWrap then macro:SetWordWrap(false) end
+    b.sUIteMacro = macro
 
     local hl = b:CreateTexture(nil, "HIGHLIGHT")
     hl:SetAllPoints(icon)
@@ -253,17 +421,42 @@ function A.Slot(bar, hdr, i)
     return def.first + i - 1
 end
 
+-- A boolean setting (S.Config), or `default` without one.
+local function Setting(key, default)
+    if S.Config and S.Config.Get then
+        local ok, v = pcall(S.Config.Get, key)
+        if ok and v ~= nil then return v end
+    end
+    return default
+end
+
+-- Is something being dragged that could go on a button (spell, item, macro...)?
+local function Dragging()
+    if not GetCursorInfo then return false end
+    local ok, what = pcall(GetCursorInfo)
+    return ok and type(what) ~= "nil"
+end
+
 local function UpdateActionButton(b, slot)
     b.sUIteSlotNow = slot
     local tex = GetActionTexture and GetActionTexture(slot)
     if type(tex) ~= "nil" then
         b.sUIteIcon:SetTexture(tex)
         b.sUIteIcon:Show()
-        b.sUIteBorder:SetColorTexture(0, 0, 0, 0.8)
+        Border(b, 0, 0, 0, 0.8)
     else
         b.sUIteIcon:Hide()
-        b.sUIteBorder:SetColorTexture(0, 0, 0, 0.45)
+        Border(b, 0, 0, 0, 0.45)
     end
+    -- empty buttons: shown with actionbars.showgrid, or while something is dragged (alpha only:
+    -- the buttons are secure and may not be hidden in combat)
+    b:SetAlpha((type(tex) ~= "nil" or Setting("actionbars.showgrid", false) or Dragging()) and 1 or 0)
+    local macroName = ""
+    if type(tex) ~= "nil" and Setting("actionbars.macronames", false) and GetActionText then
+        local ok, t = pcall(GetActionText, slot)
+        if ok and type(t) == "string" then macroName = t end
+    end
+    if b.sUIteMacro and not pcall(b.sUIteMacro.SetText, b.sUIteMacro, macroName) then b.sUIteMacro:SetText("") end
     SetCooldown(b, ActionCooldown(slot))
     local text = ""
     if type(tex) ~= "nil" then
@@ -289,7 +482,7 @@ local function UpdateActionButton(b, slot)
         if IsSecret(usable) then usable = true end
         if IsSecret(noMana) then noMana = false end
         Tint(b.sUIteIcon, usable, noMana, range == false or range == 0)
-        if IsEquippedAction and IsEquippedAction(slot) then b.sUIteBorder:SetColorTexture(0.1, 0.7, 0.2, 0.9) end
+        if IsEquippedAction and IsEquippedAction(slot) then Border(b, 0.1, 0.7, 0.2, 0.9, true) end
     end
 end
 
@@ -337,7 +530,7 @@ local function UpdatePetButton(b, i)
     end
     if b.SetChecked then b:SetChecked(active and true or false) end
     b.sUIteCount:SetText(enabled and "auto" or "")
-    b.sUIteBorder:SetColorTexture(allowed and 0.55 or 0, allowed and 0.45 or 0, 0, name and 0.8 or 0.45)
+    Border(b, allowed and 0.55 or 0, allowed and 0.45 or 0, 0, name and 0.8 or 0.45, allowed and true or false)
     -- right-click toggles autocast (attributes can only change out of combat)
     if b.SetAttribute and not InCombatLockdown() then
         if name and allowed then
@@ -372,8 +565,9 @@ end
 
 local function HotKeys(bar, buttons)
     local def = BARS[bar]
+    local show = Setting("actionbars.hotkeys", true)
     for i, b in ipairs(buttons) do
-        local keys = KeysFor(def, i)
+        local keys = show and KeysFor(def, i) or {}
         b.sUIteHotKey:SetText(A.ShortKey(keys[1]))
     end
 end
@@ -386,7 +580,7 @@ local EVENTS = {
     PLAYER_ENTERING_WORLD = true, BAG_UPDATE = true, UNIT_INVENTORY_CHANGED = true,
     START_AUTOREPEAT_SPELL = true, STOP_AUTOREPEAT_SPELL = true, PLAYER_ENTER_COMBAT = true,
     PLAYER_LEAVE_COMBAT = true, UPDATE_VEHICLE_ACTIONBAR = true, UPDATE_OVERRIDE_ACTIONBAR = true,
-    PLAYER_TARGET_CHANGED = true,
+    PLAYER_TARGET_CHANGED = true, ACTIONBAR_SHOWGRID = true, ACTIONBAR_HIDEGRID = true, UPDATE_MACROS = true,
 }
 local PET_EVENTS = {
     PET_BAR_UPDATE = true, PET_BAR_UPDATE_COOLDOWN = true, UNIT_PET = true, PET_UI_UPDATE = true,
@@ -424,15 +618,18 @@ function A.Build(lf, layout, l, preview, ctx)
     lf.sUIteBarHeader = hdr
     local buttons = {}
     for i = 1, n do
-        local b = MakeButton(hdr, size, true)
+        local b = MakeButton(hdr, size, true, layout)
         b:SetPoint("TOPLEFT", hdr, "TOPLEFT", cells[i].x, -cells[i].y)
         b.sUIteIndex = i
         if def.pet then
             b:SetAttribute("type", "pet")
             b:SetAttribute("action", i)
+            A.SetupClicks(b, "pet")
         elseif def.stance then
             b:SetAttribute("type", "spell")
+            A.SetupClicks(b, "spell")
         else
+            A.SetupClicks(b, "action")
             b:SetAttribute("type", "action")
             if def.paged then
                 b:SetID(i)
@@ -533,6 +730,7 @@ function A.Build(lf, layout, l, preview, ctx)
 
     S.Bindings.Register(w)
     lf.sUIteBarWidget = w
+    A.bars[#A.bars + 1] = lf
     -- the bar's keys press these buttons while the layer is in use
     lf.sUIteBind = function(on) A.Bind(lf, on) end
 end
@@ -555,11 +753,43 @@ function A.Bind(lf, on)
     end
 end
 
+-- Settings: every bar built follows them.
+local function RefreshBars()
+    for _, lf in ipairs(A.bars) do
+        if lf.sUIteBarWidget then S.Bindings.Update(lf.sUIteBarWidget) end
+    end
+end
+A.RefreshBars = RefreshBars
+
+-- actionbars.activation: every button fires again as chosen (out of combat: Config waits for that).
+function A.ApplyActivation(mode)
+    mode = mode or A.Activation()
+    for _, lf in ipairs(A.bars) do
+        for _, b in ipairs(lf.sUIteActionButtons or {}) do
+            if b.sUIteClickKind then A.SetupClicks(b, b.sUIteClickKind, mode) end
+        end
+    end
+    A.ApplyCVar(mode)
+end
+
+if S.Config and S.Config.OnChange then
+    S.Config.OnChange("actionbars.activation", function(v) A.ApplyActivation(v) end)
+    S.Config.OnChange("actionbars.showgrid", RefreshBars)
+    S.Config.OnChange("actionbars.hotkeys", RefreshBars)
+    S.Config.OnChange("actionbars.macronames", RefreshBars)
+end
+
 -- Key bindings changed: bars in use take the new keys.
 local watcher = CreateFrame("Frame")
 watcher:RegisterEvent("UPDATE_BINDINGS")
 watcher:RegisterEvent("PLAYER_REGEN_ENABLED")
-watcher:SetScript("OnEvent", function()
+watcher:RegisterEvent("PLAYER_LOGIN")
+watcher:SetScript("OnEvent", function(_, event)
+    if event == "PLAYER_LOGIN" then
+        -- a choice the player made applies to the game's own buttons too (the CVar is per account)
+        if S.Config and S.Config.IsSet and S.Config.IsSet("actionbars.activation") then A.ApplyCVar() end
+        return
+    end
     if not S.built or InCombatLockdown() then return end
     for _, layout in ipairs(S.layouts) do
         for _, f in ipairs(layout.frames or {}) do

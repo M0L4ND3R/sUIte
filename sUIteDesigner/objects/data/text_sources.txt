@@ -530,3 +530,56 @@ System/Latency|system.latency|45 ms
 System/Time|clock.time|21:37
 System/Date|clock.date|11 Dec
 Bags/Free Slots|bags.free|14/80
+Bags/Money|bags.money|12g 34s 56c
+Controls/Slider Value|value|1
+Controls/List Row Label|row.label|Player Frame
+Settings/General/Scale|setting:general.scale|1
+Settings/General/Opacity|setting:general.opacity|1
+Settings/Raid Frames/Raid frames shown|setting:raid.when|Only in a raid
+Settings/Action Bars/Activation|setting:actionbars.activation|Activate on down-press
+Settings/Action Bars/Show empty buttons|setting:actionbars.showgrid|Off
+Settings/Action Bars/Show key bindings|setting:actionbars.hotkeys|On
+Settings/Action Bars/Show macro names|setting:actionbars.macronames|Off
+Settings/Micro Menu/Shop button|setting:micromenu.shop|Off
+Settings/Chat/Fade old messages|setting:chat.fade|On
+Settings/Chat/Font size|setting:chat.fontsize|13
+Settings/Names/Names shown as|setting:names.format|Full name
+Settings/Unit Frames/Incoming heals|setting:unitframes.incomingheal|On
+Settings/Unit Frames/Shields|setting:unitframes.shield|On
+Settings/Unit Frames/Empty part shown behind|setting:unitframes.emptybehind|On
+Settings/Unit Frames/Class colours|setting:unitframes.classcolors|On
+Settings/Unit Frames/Portraits|setting:unitframes.portraits|On
+Settings/Unit Frames/Elite and rare icons|setting:unitframes.elite|On
+Settings/Unit Frames/Guild names|setting:unitframes.guild|On
+Settings/Cast Bars/Lag bar|setting:castbar.lag|On
+Settings/Cast Bars/Spark|setting:castbar.spark|On
+Settings/Cast Bars/Spell icon|setting:castbar.icon|On
+Settings/XP Bar/Rested XP|setting:xp.rested|On
+Settings/XP Bar/XP text|setting:xp.text|On
+Settings/XP Bar/Segments (0 = off)|setting:xp.segments|0
+Settings/Threat/Threat shown|setting:threat.show|Target Visible
+Settings/Meter/Meter shows|setting:meter.mode|Current Damage
+Settings/Meter/Fight|setting:meter.segment|Current fight
+Settings/Meter/Rows|setting:meter.rows|8
+Settings/Quest Tracker/Progress bars|setting:quest.bars|On
+Settings/Quest Tracker/Zone headings|setting:quest.zones|On
+Settings/Buffs and Debuffs/Style|setting:buffs.style|Bars
+Settings/Buffs and Debuffs/Sort by|setting:buffs.sort|Time left
+Settings/Bags/All bags in one window|setting:bags.onebag|On
+Settings/Bags/Separate windows for|setting:bags.separate|Nothing (everything in one)
+Settings/Bags/Sort by|setting:bags.sort|Type
+Settings/Bags/Sections|setting:bags.sections|On
+Settings/Bags/Section order|setting:bags.sectionorder|
+Settings/Bags/Stack the same items in one slot|setting:bags.virtualstack|On
+Settings/Bags/Fill special bags first|setting:bags.autofill|On
+Settings/Bags/Colour special slots|setting:bags.slotcolors|On
+Settings/Bags/Glow on new items|setting:bags.newglow|On
+Settings/Bags/Sell junk button|setting:bags.junkbutton|On
+Settings/Bags/Item level|setting:bags.itemlevel|On
+Settings/Bags/Quality borders|setting:bags.quality|On
+Settings/Bags/Columns|setting:bags.columns|12
+Settings/Bags/Slot size|setting:bags.slotsize|36
+Settings/Bags/Character|setting:bags.character|
+Settings/Bags/Show|setting:bags.location|Bags
+Settings/List Rows/Show (this row)|setting:row.show|On
+Settings/List Rows/Scale (this row)|setting:row.scale|1

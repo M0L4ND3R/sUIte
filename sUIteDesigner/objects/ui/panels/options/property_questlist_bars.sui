@@ -1,0 +1,9 @@
+kind=checkbox
+area=right.properties
+label=Progress bars for objectives
+id=questlist_bars
+prop=quest.bars
+default=1
+scope=visual
+when=role=questlist
+order=15

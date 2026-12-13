@@ -1,0 +1,10 @@
+kind=dropdown
+area=right.properties
+label=Names shown as
+id=text_name
+prop=text.name
+options=As the setting says (Names)=setting;Full name=full;First name=first;Last name=last
+default=setting
+scope=visual
+when=role=text
+order=18

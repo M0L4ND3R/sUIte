@@ -80,10 +80,137 @@ local function Label(host, text, size)
 end
 
 ---------------------------------------------------------------------------
+-- Settings (S.Config, Config.lua) and the style kit (S.Style, Style.lua), used defensively:
+-- without them every setting is its default and kit parts fall back to plain colours.
+-- (Widgets, meter, names, bars and unit frame toggles use these.)
+---------------------------------------------------------------------------
+local pendingDefs, pendingListeners = {}, {}
+
+function R.DefineSetting(key, spec)
+    if S.Config and S.Config.Define then
+        local ok, err = pcall(S.Config.Define, key, spec)
+        if not ok then S.Debug("Setting " .. tostring(key) .. ": " .. tostring(err)) end
+    else
+        pendingDefs[#pendingDefs + 1] = { key, spec }
+    end
+end
+
+function R.Setting(key, default)
+    if S.Config and S.Config.Get then
+        local ok, v = pcall(S.Config.Get, key)
+        if ok and v ~= nil then return v end
+    end
+    return default
+end
+
+-- Has the player changed this setting (Settings Window, meter menu...)? Until then a layer's own
+-- exported value (meter mode, aura style...) wins over the setting's default.
+function R.SettingChosen(key)
+    if S.Config and S.Config.IsSet then
+        local ok, set = pcall(S.Config.IsSet, key)
+        if ok then return set == true end
+    end
+    return type(sUIteDB) == "table" and type(sUIteDB.chosen) == "table" and sUIteDB.chosen[key] == true
+end
+
+local function MarkChosen(key)
+    if type(sUIteDB) ~= "table" or type(key) ~= "string" or key == "*" then return end
+    sUIteDB.chosen = sUIteDB.chosen or {}
+    sUIteDB.chosen[key] = true
+end
+R.MarkChosen = MarkChosen
+
+-- fn(value, key) runs when the setting changes.
+function R.OnSetting(key, fn)
+    local function wrapped(value, k)
+        MarkChosen(k or key)
+        fn(value, k or key)
+    end
+    if S.Config and S.Config.OnChange then
+        pcall(S.Config.OnChange, key, wrapped)
+    else
+        pendingListeners[#pendingListeners + 1] = { key, wrapped }
+    end
+end
+
+-- Config.lua may load after the file that defines a key: define the rest once everything is loaded.
+local cfgWait = CreateFrame("Frame")
+cfgWait:RegisterEvent("ADDON_LOADED")
+cfgWait:SetScript("OnEvent", function(self)
+    if not (S.Config and S.Config.Define) then return end
+    self:UnregisterEvent("ADDON_LOADED")
+    local defs, listeners = pendingDefs, pendingListeners
+    pendingDefs, pendingListeners = {}, {}
+    for _, d in ipairs(defs) do R.DefineSetting(d[1], d[2]) end
+    for _, d in ipairs(listeners) do
+        if S.Config.OnChange then pcall(S.Config.OnChange, d[1], d[2]) end
+    end
+end)
+
+-- The style kit of a design (or of the design in use), or nil.
+function R.Kit(layout)
+    local St = S.Style
+    if type(St) ~= "table" then return nil end
+    if St.Get and type(layout) == "table" then
+        for _, k in ipairs({ layout.key or false, layout.designName or false, layout.name or false }) do
+            if k then
+                local ok, kit = pcall(St.Get, k)
+                if ok and type(kit) == "table" then return kit end
+            end
+        end
+    end
+    if St.Active then
+        local ok, kit = pcall(St.Active)
+        if ok and type(kit) == "table" then return kit end
+    end
+    return nil
+end
+
+-- The kit's art for `part` covering `frame` (S.Style.Apply), or nil.
+function R.KitPart(frame, part, kit)
+    local St = S.Style
+    if type(St) ~= "table" or not St.Apply then return nil end
+    local ok, art = pcall(St.Apply, frame, part, kit)
+    if ok and art then return art end
+    return nil
+end
+
+function R.KitAccent(kit)
+    return ParseColor(type(kit) == "table" and kit.accent or nil, 0.21, 0.65, 0.67, 1)
+end
+
+function R.KitTextColor(kit)
+    return ParseColor(type(kit) == "table" and kit.text or nil, 0.92, 0.94, 0.96, 1)
+end
+
+-- Sets the kit font on a FontString (falls back to `fallback`, then the default font).
+function R.KitFont(fs, layout, kit, size, outline, fallback)
+    local f = type(kit) == "table" and (kit.fontPath or kit.font) or nil
+    if type(f) == "string" and f ~= "" then
+        local path = f
+        if type(layout) == "table" and layout.folder then path = AssetPath(layout, f) end
+        if fs:SetFont(path, size, outline or "OUTLINE") then return end
+    end
+    if not fs:SetFont(fallback or DEFAULT_FONT, size, outline or "OUTLINE") then
+        fs:SetFont(DEFAULT_FONT, size, outline or "OUTLINE")
+    end
+end
+
+---------------------------------------------------------------------------
 -- Layer kinds
 ---------------------------------------------------------------------------
 -- "shape": a picture (SVG), or a coloured box if there is no SVG.
 local function BuildShape(lf, layout, l)
+    -- a shape of a parent with stretch = fit carries `nine`: corners keep their shape (S.Style)
+    if type(l.nine) == "table" and type(l.nine.file) == "string" and S.Style and S.Style.NineSlice then
+        local nine = { file = AssetPath(layout, l.nine.file), l = tonumber(l.nine.l) or 0, t = tonumber(l.nine.t) or 0,
+            r = tonumber(l.nine.r) or 0, b = tonumber(l.nine.b) or 0 }
+        local ok, regions = pcall(S.Style.NineSlice, lf, nine, "ARTWORK")
+        if ok and regions then
+            lf:HookScript("OnSizeChanged", function() pcall(regions.layout) end)
+            return
+        end
+    end
     local art = MakeVector(lf, layout, l.svg, "ARTWORK") or MakeBox(lf, l.color, "ARTWORK")
     art:SetAllPoints(lf)
 end
@@ -181,7 +308,7 @@ local function BuildSingleBar(lf, layout, l, w, h)
         if line then line:SetAllPoints(holder) end
     end
     return { kind = "bar", bar = bar, clip = clip, name = l.name or l.id, smooth = l.smooth ~= false, frame = lf,
-        healS = heal, absorbS = absorb, restedS = rested, lagS = lag,
+        healS = heal, absorbS = absorb, restedS = rested, lagS = lag, bgArt = bg,
         spark = l.spark and MakeSpark(lf, base + 10) or nil,
         sparkBox = { x = 0, y = 0, w = w, h = h, dir = l.direction or "RIGHT" } }
 end
@@ -209,7 +336,7 @@ local function BuildSlicedBar(lf, layout, l, w, h)
         end
         return set
     end
-    local widget = { kind = "bar", name = l.name or l.id, frame = lf }
+    local widget = { kind = "bar", name = l.name or l.id, frame = lf, bgArt = bg }
     widget.absorb = l.absorb and Set(sl.absorb, base + 1) or nil
     widget.rested = l.rested and Set(sl.rested, base + 2) or nil
     widget.heal = l.heal and Set(sl.heal, base + 3) or nil
@@ -228,6 +355,201 @@ local function BuildSlicedBar(lf, layout, l, w, h)
         if line then line:SetAllPoints(holder) end
     end
     return widget
+end
+
+---------------------------------------------------------------------------
+-- Template bars (sources quest.progress, aura.time, meter.row) are not drawn themselves: the
+-- questlist / aura / meter layer of the same parent clones them once per row (R.CloneBar),
+-- pictures and slices scaled to the row size. Without a template those layers draw a kit
+-- `row` with an accent fill (R.KitBar). Both are set with R.SetClone(clone, 0..1).
+---------------------------------------------------------------------------
+R.TEMPLATE_SOURCES = { ["quest.progress"] = true, ["aura.time"] = true, ["meter.row"] = true }
+
+function R.FindTemplate(p, source)
+    if type(p) ~= "table" or type(p.layers) ~= "table" then return nil end
+    for _, l in ipairs(p.layers) do
+        if tostring(l.kind or ""):lower() == "bar" and l.source == source and not l.disabled then return l end
+    end
+    return nil
+end
+
+function R.CloneBar(host, layout, tl, w, h, level)
+    w, h = math.max(1, w or 1), math.max(1, h or 1)
+    local f = CreateFrame("Frame", nil, host)
+    f:SetSize(w, h)
+    f:SetFrameLevel(level or (host:GetFrameLevel() + 1))
+    local tw, th = tonumber(tl.w) or w, tonumber(tl.h) or h
+    if tw <= 0 then tw = w end
+    if th <= 0 then th = h end
+    local sx, sy = w / tw, h / th
+    local copy = {}
+    for k, v in pairs(tl) do copy[k] = v end
+    copy.heal, copy.absorb, copy.rested, copy.lag, copy.spark = nil, nil, nil, nil, nil
+    copy.x, copy.y, copy.w, copy.h, copy.slices = 0, 0, w, h, nil
+    local widget
+    if type(tl.slices) == "table" and #tl.slices > 0 then
+        local sl = {}
+        for k, v in pairs(tl.slices) do
+            if type(k) ~= "number" then sl[k] = v end
+        end
+        for i, s in ipairs(tl.slices) do
+            sl[i] = { x = ((s.x or 0) - (tl.x or 0)) * sx, y = ((s.y or 0) - (tl.y or 0)) * sy,
+                w = (s.w or 1) * sx, h = (s.h or 1) * sy, f0 = s.f0, f1 = s.f1, dir = s.dir }
+        end
+        copy.slices = sl
+        widget = BuildSlicedBar(f, layout, copy, w, h)
+    end
+    if not widget then
+        copy.slices = nil
+        widget = BuildSingleBar(f, layout, copy, w, h)
+    end
+    return { frame = f, widget = widget, w = w, h = h, colorFill = widget.bar ~= nil and widget.clip == nil }
+end
+
+-- A row without a template: the kit's `row` part (alpha bgAlpha) with an accent-coloured fill.
+function R.KitBar(host, layout, kit, w, h, level, bgAlpha)
+    w, h = math.max(1, w or 1), math.max(1, h or 1)
+    local f = CreateFrame("Frame", nil, host)
+    f:SetSize(w, h)
+    f:SetFrameLevel(level or (host:GetFrameLevel() + 1))
+    local bg = (bgAlpha or 1) > 0 and R.KitPart(f, "row", kit) or nil
+    if bg then
+        if bg.SetAlpha then bg:SetAlpha(bgAlpha or 1) end
+        if bg.SetFrameLevel then pcall(bg.SetFrameLevel, bg, f:GetFrameLevel()) end
+    elseif (bgAlpha or 1) > 0 then
+        bg = f:CreateTexture(nil, "BACKGROUND")
+        bg:SetAllPoints(f)
+        bg:SetColorTexture(0.06, 0.07, 0.09, 0.6 * (bgAlpha or 1))
+    end
+    local sb = CreateFrame("StatusBar", nil, f)
+    local inset = h >= 6 and 1 or 0
+    sb:SetPoint("TOPLEFT", f, "TOPLEFT", inset, -inset)
+    sb:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -inset, inset)
+    sb:SetSize(math.max(1, w - 2 * inset), math.max(1, h - 2 * inset))
+    sb:SetFrameLevel(f:GetFrameLevel() + 2)
+    sb:SetStatusBarTexture(WHITE)
+    sb:SetMinMaxValues(0, 1)
+    sb:SetValue(0)
+    local r, g, b = R.KitAccent(kit)
+    sb:GetStatusBarTexture():SetVertexColor(r, g, b, 0.8)
+    return { frame = f, widget = { bar = sb }, w = w, h = h, colorFill = true, bg = bg, kit = true }
+end
+
+function R.SetClone(clone, frac)
+    if not clone then return end
+    frac = tonumber(frac) or 0
+    if frac < 0 then frac = 0 elseif frac > 1 then frac = 1 end
+    local wd = clone.widget
+    if wd.fill then
+        S.Bindings.SetSlices(wd.fill, frac)
+    elseif wd.bar then
+        if clone.kit then
+            wd.bar:SetValue(frac)
+        else
+            S.Bindings.SetSingle({ bar = wd.bar, clip = wd.clip }, frac, 1)
+        end
+    end
+end
+
+-- Colours the fill of a clone that has no picture (kit rows, colour-only templates).
+function R.TintClone(clone, r, g, b, a)
+    if clone and clone.colorFill and clone.widget.bar then
+        clone.widget.bar:GetStatusBarTexture():SetVertexColor(r, g, b, a or 1)
+        return true
+    end
+    return false
+end
+
+---------------------------------------------------------------------------
+-- Bar segments: 1 px tick lines (kit accent) cutting a bar into n equal parts, drawn over the
+-- fill along the bar (sliced bars: at k/n along the path). `segments` on the layer; the
+-- setting xp.segments (when > 0) overrides it for uf.player.xp bars.
+---------------------------------------------------------------------------
+R.ticks = {}
+
+-- Where the fill edge of a bar layer is at `frac`: x, y (layer coordinates), the bar's thickness
+-- there, and whether the bar runs vertically.
+local function EdgeAt(widget, frac)
+    local box, t
+    if widget.fill and #widget.fill > 0 then
+        for _, s in ipairs(widget.fill) do
+            if frac >= (s.f0 or 0) and frac <= (s.f1 or 1) then box = s break end
+        end
+        if not box then return nil end
+        t = (frac - (box.f0 or 0)) / math.max(0.0001, (box.f1 or 1) - (box.f0 or 0))
+    else
+        box, t = widget.sparkBox, frac
+        if not box then return nil end
+    end
+    local x, y, bw, bh, dir = box.x or 0, box.y or 0, box.w or 1, box.h or 1, tostring(box.dir or "RIGHT"):upper()
+    if dir == "UP" or dir == "DOWN" then
+        return x + bw / 2, (dir == "DOWN") and (y + t * bh) or (y + (1 - t) * bh), bw, true
+    end
+    return (dir == "LEFT") and (x + (1 - t) * bw) or (x + t * bw), y + bh / 2, bh, false
+end
+R.EdgeAt = EdgeAt
+
+function R.DrawTicks(t)
+    local n = tonumber(t.l.segments) or 0
+    if t.xp then
+        local s = tonumber(R.Setting("xp.segments", 0)) or 0
+        if s > 0 then n = s end
+    end
+    n = math.floor(n)
+    if n > 20 then n = 20 end
+    local r, g, b = R.KitAccent(R.Kit(t.layout))
+    for i = 1, math.max(n - 1, #t.tex) do
+        local line = t.tex[i]
+        local cx, cy, across, vertical
+        if i <= n - 1 then cx, cy, across, vertical = EdgeAt(t.widget, i / n) end
+        if cx then
+            if not line then
+                line = t.holder:CreateTexture(nil, "OVERLAY")
+                t.tex[i] = line
+            end
+            line:SetColorTexture(r, g, b, 0.9)
+            line:ClearAllPoints()
+            line:SetPoint("CENTER", t.lf, "TOPLEFT", cx, -cy)
+            if vertical then line:SetSize(across, 1) else line:SetSize(1, across) end
+            line:Show()
+        elseif line then
+            line:Hide()
+        end
+    end
+    t.n = n
+end
+
+local function AddTicks(lf, layout, l, widget, source)
+    local xp = source == "uf.player.xp"
+    if not xp and (tonumber(l.segments) or 0) <= 0 then return end
+    local holder = CreateFrame("Frame", nil, lf)
+    holder:SetAllPoints(lf)
+    holder:SetFrameLevel(lf:GetFrameLevel() + 8)
+    local t = { lf = lf, l = l, layout = layout, widget = widget, holder = holder, tex = {}, xp = xp }
+    R.ticks[#R.ticks + 1] = t
+    R.DrawTicks(t)
+end
+
+---------------------------------------------------------------------------
+-- Unit frame / cast bar / XP toggles (settings unitframes.*, castbar.icon, xp.text), applied live.
+-- Layers are faded out (alpha 0) rather than hidden, so nothing fights the code that shows them.
+---------------------------------------------------------------------------
+R.toggled = {}     -- { lf, key, alpha }
+R.ufBars = {}      -- bar widgets of unit sources (their `bg` is the "empty part shown behind")
+
+local function AddToggle(lf, key, l)
+    R.toggled[#R.toggled + 1] = { lf = lf, key = key, alpha = tonumber(l.alpha) or 1 }
+    if R.Setting(key, true) == false then lf:SetAlpha(0) end
+end
+
+function R.ApplyToggles()
+    for _, t in ipairs(R.toggled) do
+        t.lf:SetAlpha(R.Setting(t.key, true) == false and 0 or t.alpha)
+    end
+    local behind = R.Setting("unitframes.emptybehind", true) ~= false
+    for _, wd in ipairs(R.ufBars) do
+        if wd.bgArt and wd.bgArt.SetAlpha then wd.bgArt:SetAlpha(behind and 1 or 0) end
+    end
 end
 
 -- "text": static (l.text without tokens), a template with {id} tokens (format 2),
@@ -444,9 +766,13 @@ function R.Layer(layout, parentFrame, p, l, level, unit, ctx)
     if l.alpha then lf:SetAlpha(l.alpha) end
     local remap = ctx.remap or function(s) return s end
     local preview = ctx.preview
+    ctx.parentDef = ctx.parentDef or p
 
     local kind = tostring(l.kind or "shape"):lower()
-    if kind == "bar" then
+    if kind == "bar" and R.TEMPLATE_SOURCES[tostring(l.source or "")] then
+        -- a row template (R.CloneBar): the questlist / aura / meter layer of this parent draws it
+        lf.sUIteTemplate = true
+    elseif kind == "bar" then
         local widget
         if type(l.slices) == "table" and #l.slices > 0 then widget = BuildSlicedBar(lf, layout, l, w, h) end
         if not widget then widget = BuildSingleBar(lf, layout, l, w, h) end
@@ -482,22 +808,40 @@ function R.Layer(layout, parentFrame, p, l, level, unit, ctx)
         elseif l.bind then
             S.Bindings.Attach(widget, l.bind, unit)
         end
+        local tickSource = type(l.source) == "string" and remap(l.source) or nil
+        AddTicks(lf, layout, l, widget, tickSource)
+        if not preview and tickSource and tickSource:match("^uf%.") then
+            R.ufBars[#R.ufBars + 1] = widget
+            if R.Setting("unitframes.emptybehind", true) == false and widget.bgArt and widget.bgArt.SetAlpha then
+                widget.bgArt:SetAlpha(0)
+            end
+        end
     elseif kind == "text" then
         local widget = BuildText(lf, layout, l)
+        lf.sUIteFS = widget.fs   -- (live controls, Controls.lua, set some texts themselves)
         if preview then
             widget.fs:SetText(l.preview or l.text or "")
         elseif l.bind then
             S.Bindings.Attach(widget, l.bind, unit)
         elseif type(l.text) == "string" and l.text:find("{", 1, true) then
             widget.fs:SetText("")
-            S.Bindings.AttachText(widget.fs, lf, remap(l.text), l.name or l.id)
+            lf.sUIteTextW = S.Bindings.AttachText(widget.fs, lf, remap(l.text), l.name or l.id,
+                { nameFormat = l.nameFormat, color = { ParseColor(l.color, 1, 1, 1, 1) } })
+        end
+        -- XP texts follow the setting xp.text
+        if not preview and ((type(l.text) == "string" and l.text:find("{uf%.[%w]+%.xp"))
+            or (type(l.bind) == "string" and l.bind:lower():find("%.xp"))) then
+            AddToggle(lf, "xp.text", l)
         end
     elseif kind == "portrait" then
         BuildPortrait(lf, layout, l, remap(l.unit or unit or "player"), preview)
+        if not preview then AddToggle(lf, "unitframes.portraits", l) end
     elseif kind == "elite" then
         BuildElite(lf, layout, l, remap(l.unit or unit or "target"), preview)
+        if not preview then AddToggle(lf, "unitframes.elite", l) end
     elseif kind == "casticon" then
         BuildCastIcon(lf, layout, l, remap(l.unit or unit or "player"), preview)
+        if not preview then AddToggle(lf, "castbar.icon", l) end
     elseif kind == "minimap" or kind == "map" then
         BuildMinimap(lf, layout, l, preview)
     elseif kind == "actionbar" and S.ActionBars then
@@ -507,17 +851,20 @@ function R.Layer(layout, parentFrame, p, l, level, unit, ctx)
         if not S.Bindings.IsUnit(remap(au)) then au = unit or "player" end
         S.Widgets.BuildAura(lf, layout, l, remap(au), preview, ctx)
     elseif kind == "questlist" and S.Widgets then
-        S.Widgets.BuildQuestList(lf, layout, l, preview)
+        S.Widgets.BuildQuestList(lf, layout, l, preview, ctx)
     elseif kind == "chat" and S.Widgets then
         S.Widgets.BuildChat(lf, layout, l, preview)
     elseif kind == "chatinput" and S.Widgets then
         S.Widgets.BuildChatInput(lf, layout, l)
     elseif kind == "button" and S.Widgets then
         S.Widgets.BuildButton(lf, layout, l, preview)
+    elseif S.Bags and S.Bags.LAYER_KINDS and S.Bags.LAYER_KINDS[kind] then
+        -- the one-bag's layers and the bag bar (Bags.lua)
+        S.Bags.BuildLayer(lf, layout, l, preview, kind)
     elseif (kind == "micromenu" or kind == "bags") and S.Widgets then
         S.Widgets.BuildMover(lf, layout, l, preview, kind)
     elseif kind == "meter" and S.Meter then
-        S.Meter.Build(lf, layout, l, preview)
+        S.Meter.Build(lf, layout, l, preview, ctx)
     elseif kind == "custom" then
         if l.svg then BuildShape(lf, layout, l) end
         if not preview and S.Sandbox then
@@ -791,6 +1138,7 @@ function R.ShowLayout(layout)
                 f:Show()
             end
             if f.sUIteHasActionBar then R.BindActionKeys(f, true) end
+            if f.sUIteShowWhen then R.ApplyShowWhen(f) end
             if f.sUIteHasMinimap then
                 for _, lf in ipairs(f.sUIteLayerFrames or {}) do
                     if lf.sUIteMinimap and not lf.sUIteDisabled then R.PlaceMinimap(lf, lf.sUIteMinimap) end
@@ -801,6 +1149,65 @@ function R.ShowLayout(layout)
     end
     R.ApplyGroupDrivers(layout)
 end
+
+---------------------------------------------------------------------------
+-- Parent visibility conditions (`showWhen` = always / target / combat / group) for plain,
+-- non-secure parents. A "Threat Meter" parent follows the setting threat.show (always /
+-- target) instead. target = the player has a target it can attack (UnitCanAttack).
+---------------------------------------------------------------------------
+R.conditional = {}   -- parent frames with a condition
+local inCombat = false
+
+function R.ShowWhenOf(p)
+    if type(p) ~= "table" then return "always" end
+    if tostring(p.type or ""):lower() == "threat meter" then
+        local s = tostring(R.Setting("threat.show", "target")):lower()
+        return s == "always" and "always" or "target"
+    end
+    local when = type(p.showWhen) == "string" and p.showWhen:lower() or "always"
+    if when ~= "target" and when ~= "combat" and when ~= "group" then when = "always" end
+    return when
+end
+
+local function ConditionMet(when)
+    if when == "target" then
+        if not (UnitExists and UnitExists("target")) then return false end
+        if not UnitCanAttack then return true end
+        local ok, can = pcall(UnitCanAttack, "player", "target")
+        if not ok then return true end
+        if S.Bindings and S.Bindings.IsSecret(can) then return true end
+        return can == true or can == 1
+    elseif when == "combat" then
+        return inCombat or (InCombatLockdown and InCombatLockdown()) or (UnitAffectingCombat and UnitAffectingCombat("player")) == true
+    elseif when == "group" then
+        return (IsInGroup and IsInGroup()) == true or (IsInRaid and IsInRaid()) == true
+    end
+    return true
+end
+R.ConditionMet = ConditionMet
+
+function R.ApplyShowWhen(f)
+    if not f.sUIteShowWhen or not f.sUIteOn or f.sUIteWatched then return end
+    if InCombatLockdown() and f.IsProtected and f:IsProtected() then return end
+    local want = S.unlocked or ConditionMet(R.ShowWhenOf(f.sUIteDef))
+    if want and not f:IsShown() then f:Show() elseif not want and f:IsShown() then f:Hide() end
+end
+
+function R.ApplyAllShowWhen()
+    for _, f in ipairs(R.conditional) do R.ApplyShowWhen(f) end
+end
+
+local condEvents = CreateFrame("Frame")
+for _, e in ipairs({ "PLAYER_TARGET_CHANGED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "GROUP_ROSTER_UPDATE",
+                     "PLAYER_ENTERING_WORLD", "UNIT_FACTION", "UNIT_FLAGS" }) do
+    pcall(condEvents.RegisterEvent, condEvents, e)
+end
+condEvents:SetScript("OnEvent", function(_, event, unit)
+    if event == "PLAYER_REGEN_DISABLED" then inCombat = true
+    elseif event == "PLAYER_REGEN_ENABLED" then inCombat = false end
+    if (event == "UNIT_FACTION" or event == "UNIT_FLAGS") and unit ~= "target" then return end
+    if #R.conditional > 0 then R.ApplyAllShowWhen() end
+end)
 
 ---------------------------------------------------------------------------
 -- Party and raid frames. Each group parent's cells live in a container whose
@@ -821,11 +1228,14 @@ end
 function R.GroupDriver(layout, c)
     local p = c.sUIteGroupDef
     if c.sUIteMode == "raid" then return "[group:raid] show; hide" end
-    if c.sUIteMode == "partyAsRaid" then return "[group:raid] hide; [group:party] show; hide" end
+    if c.sUIteMode == "partyAsRaid" then
+        if R.RaidWhen(p) ~= "always" then return "hide" end
+        return "[group:raid] hide; [group:party] show; hide"
+    end
     -- party frames: look for raid frames in use in the same design
     for _, other in ipairs(type(layout.parents) == "table" and layout.parents or {}) do
         if other ~= p and tostring(other.group or ""):lower() == "raid" and InUseFrames(layout, other) then
-            if tostring(other.when or "raid"):lower() == "always" then return "[group] hide; show" end
+            if R.RaidWhen(other) == "always" then return "[group] hide; show" end
             return "[group:raid] hide; show"
         end
     end
@@ -961,6 +1371,55 @@ local function AddCloseButton(f, p)
     end
 end
 
+-- Draw order: parents with `stack = n` lie above every parent without it, n = 1 on top, then 2...
+-- Each stack number gets a band of frame levels as tall as its tallest parent needs (12 per
+-- layer, see BuildOne), counted over every registered design, so it works across designs.
+local stackCache
+function R.StackLevel(p)
+    local n = tonumber(p and p.stack)
+    if not n or n < 1 then return nil end
+    n = math.floor(n)
+    if not stackCache or stackCache.count ~= #S.layouts then
+        local plainTop, spans = 0, {}
+        for _, layout in ipairs(S.layouts) do
+            for _, q in ipairs(type(layout.parents) == "table" and layout.parents or {}) do
+                local span = (type(q.layers) == "table" and #q.layers or 0) * 12 + 60
+                local k = tonumber(q.stack)
+                if k and k >= 1 then
+                    k = math.floor(k)
+                    spans[k] = math.max(spans[k] or 0, span)
+                else
+                    plainTop = math.max(plainTop, span)
+                end
+            end
+        end
+        local keys = {}
+        for k in pairs(spans) do keys[#keys + 1] = k end
+        table.sort(keys, function(a, b) return a > b end)
+        local levels, level = {}, 20 + plainTop
+        for _, k in ipairs(keys) do
+            levels[k] = level
+            level = level + spans[k]
+        end
+        if level > 9900 then
+            S.Debug("Stacked parents need frame levels up to " .. level .. "; the game allows 10000.")
+        end
+        stackCache = { count = #S.layouts, levels = levels }
+    end
+    local level = stackCache.levels[n]
+    if level and level > 9000 then level = 9000 end
+    return level
+end
+
+-- When Raid Frames show: the setting raid.when once the player has chosen it, else the design's `when`.
+function R.RaidWhen(p)
+    if S.Config and S.Config.IsSet and S.Config.Get then
+        local ok, set = pcall(S.Config.IsSet, "raid.when")
+        if ok and set then return tostring(S.Config.Get("raid.when") or "raid"):lower() end
+    end
+    return tostring(p and p.when or "raid"):lower()
+end
+
 local function BuildOne(layout, p, index, unit, cell, cellX, cellY, remap, holder)
     local key = layout.key .. "/" .. tostring(p.id or p.name or index)
     local root = S.RootFor(layout)
@@ -974,6 +1433,9 @@ local function BuildOne(layout, p, index, unit, cell, cellX, cellY, remap, holde
             f = btn
             f:SetAttribute("type1", "target")
             f:SetAttribute("type2", "togglemenu")
+            -- Release only: SecureUnitButton_OnClick runs its action on EVERY click it gets (it has
+            -- no ActionButtonUseKeyDown logic), so "AnyDown" too would target twice and open and
+            -- close the menu again. (This is what Blizzard's own unit frames register.)
             f:RegisterForClicks("AnyUp")
         end
     end
@@ -983,6 +1445,10 @@ local function BuildOne(layout, p, index, unit, cell, cellX, cellY, remap, holde
     f.sUIteSkin = skin or nil
     f.sUIteCell, f.sUIteCellX, f.sUIteCellY = cell, cellX, cellY
     f.sUIteSections = SectionsFor(p)
+    if R.ShowWhenOf(p) ~= "always" or tostring(p.type or ""):lower() == "threat meter" then
+        f.sUIteShowWhen = true
+        R.conditional[#R.conditional + 1] = f
+    end
     f.sUIteLayerFrames = {}
     pcall(f.SetFrameStrata, f, p.strata or (p.settings and "DIALOG") or "MEDIUM")
     f:SetSize(p.w or 100, p.h or 100)
@@ -990,6 +1456,12 @@ local function BuildOne(layout, p, index, unit, cell, cellX, cellY, remap, holde
     f:SetClampedToScreen(true)
     if p.alpha then f:SetAlpha(p.alpha) end
     R.Position(f)
+    -- draw order (parent field `stack`, 1 = on top of everything else)
+    local stackLevel = R.StackLevel(p)
+    if stackLevel then
+        pcall(f.SetFrameLevel, f, stackLevel)
+        f.sUIteStack = math.floor(tonumber(p.stack))
+    end
 
     local layers = type(p.layers) == "table" and p.layers or {}
     local base = f:GetFrameLevel()
@@ -1011,6 +1483,12 @@ local function BuildOne(layout, p, index, unit, cell, cellX, cellY, remap, holde
         end
     end
     f.sUIteTopLevel = base + #layers * 12 + 12
+    -- designed controls (toggles, sliders, tabs, scroll areas...) work in any parent
+    if S.Controls and S.Controls.HasControls and S.Controls.HasControls(p) then
+        local ok, err = pcall(S.Controls.Attach, f, layout, p)
+        if not ok then S.Warn("controls:" .. key, "Could not set up the controls of '" .. tostring(p.name or p.id)
+            .. "': " .. tostring(err)) end
+    end
 
     -- (a window skin keeps the Blizzard window's own close button)
     if p.offscreen and not p.settings and not skin then
@@ -1073,7 +1551,8 @@ function R.Parent(layout, p, index)
             end
         end
         -- Raid frames that are also used in a party: the player and party1-4 in the first column.
-        if group == "raid" and tostring(p.when or "raid"):lower() == "always" then
+        -- (Always built: the setting raid.when may turn them on later; R.GroupDriver hides them.)
+        if group == "raid" then
             local partyHolder = GroupContainer(layout, p, "partyAsRaid")
             for i = 1, math.min(5, count) do
                 local as = i == 1 and "player" or ("party" .. (i - 1))
@@ -1206,7 +1685,52 @@ function R.SetUnlocked(on, quiet)
         if S.IsActive(layout) then R.ApplyGroupDrivers(layout) end
     end
     if not on then pcall(S.Bindings.RefreshAll) end   -- idle cast bars hide again
+    pcall(R.ApplyAllShowWhen)                         -- parents with a show condition
     if quiet then return end
     S.Print(on and "Frames unlocked. Drag them with the left mouse button, then type /suite lock."
                 or "Frames locked.")
 end
+
+---------------------------------------------------------------------------
+-- Settings this file owns: names, unit frame / cast bar / XP toggles, threat visibility.
+---------------------------------------------------------------------------
+-- combat = true: only values and texts change, nothing protected (safe to set in combat)
+local function Bool(key, label, section, combat)
+    R.DefineSetting(key, { kind = "bool", default = true, label = label, section = section, combat = combat })
+end
+R.DefineSetting("names.format", { kind = "choice", default = "full", label = "Names shown as", section = "names", combat = true,
+    choices = { { value = "full", label = "Full name" }, { value = "first", label = "First name" },
+        { value = "last", label = "Last name" } } })
+Bool("unitframes.incomingheal", "Incoming heals", "unitframes", true)
+Bool("unitframes.shield", "Shields", "unitframes", true)
+Bool("unitframes.emptybehind", "Empty part shown behind", "unitframes")
+Bool("unitframes.classcolors", "Class colours", "unitframes", true)
+Bool("unitframes.portraits", "Portraits", "unitframes")
+Bool("unitframes.elite", "Elite and rare icons", "unitframes")
+Bool("unitframes.guild", "Guild names", "unitframes", true)
+Bool("castbar.lag", "Lag bar", "castbar", true)
+Bool("castbar.spark", "Spark", "castbar", true)
+Bool("castbar.icon", "Spell icon", "castbar")
+Bool("xp.rested", "Rested XP", "xp", true)
+Bool("xp.text", "XP text", "xp")
+R.DefineSetting("xp.segments", { kind = "number", default = 0, min = 0, max = 20, step = 1, label = "Segments (0 = off)",
+    section = "xp", combat = true })
+R.DefineSetting("threat.show", { kind = "choice", default = "target", label = "Threat shown", section = "threat",
+    choices = { { value = "always", label = "Always Visible" }, { value = "target", label = "Target Visible" } } })
+
+local function RefreshValues()
+    if S.Bindings and S.built then pcall(S.Bindings.RefreshAll) end
+end
+for _, key in ipairs({ "names.format", "unitframes.incomingheal", "unitframes.shield", "unitframes.classcolors",
+                       "unitframes.guild", "castbar.lag", "castbar.spark", "xp.rested" }) do
+    R.OnSetting(key, RefreshValues)
+end
+for _, key in ipairs({ "unitframes.portraits", "unitframes.elite", "unitframes.emptybehind", "castbar.icon", "xp.text" }) do
+    R.OnSetting(key, function() R.ApplyToggles() end)
+end
+R.OnSetting("xp.segments", function()
+    for _, t in ipairs(R.ticks) do
+        if t.xp then pcall(R.DrawTicks, t) end
+    end
+end)
+R.OnSetting("threat.show", function() R.ApplyAllShowWhen() end)

@@ -1,0 +1,9 @@
+kind=dropdown
+area=right.properties
+label=Lists
+id=control_bind_list
+prop=control.bind
+options=Frames (every parent of the designs in use)=frames;Profiles=profiles
+scope=visual,action
+when=control.kind=list
+order=35

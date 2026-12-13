@@ -1,0 +1,8 @@
+kind=textfield
+area=right.properties
+label=Profile name
+id=button_profile
+prop=button.profile
+scope=visual
+when=role=button;button.action=profile
+order=11

@@ -1,0 +1,6 @@
+kind=heading
+area=right.properties
+label=Control (works in game)
+id=control_heading
+scope=visual,action
+order=33
