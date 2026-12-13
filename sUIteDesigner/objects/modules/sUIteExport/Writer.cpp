@@ -166,21 +166,6 @@ std::wstring Num3(double v) {   // 0..1 values with up to 4 decimals
     return out;
 }
 
-std::vector<std::wstring> ReplacedFrames(const OutParent& p) {
-    if (p.settingsWindow) return {};
-    if (p.group == L"party") return {L"PartyFrame", L"PartyMemberFrame1", L"PartyMemberFrame2", L"PartyMemberFrame3", L"PartyMemberFrame4"};
-    if (p.group == L"boss") return {L"BossTargetFrameContainer", L"Boss1TargetFrame", L"Boss2TargetFrame", L"Boss3TargetFrame", L"Boss4TargetFrame", L"Boss5TargetFrame"};
-    if (p.group == L"arena") return {L"ArenaEnemyFramesContainer", L"ArenaEnemyFrames"};
-    if (p.group == L"raid") return {L"CompactRaidFrameContainer"};
-    if (p.unit == L"player") return {L"PlayerFrame"};
-    if (p.unit == L"target") return {L"TargetFrame"};
-    if (p.unit == L"focus") return {L"FocusFrame"};
-    if (p.unit == L"pet") return {L"PetFrame"};
-    if (p.unit == L"targettarget") return {L"TargetFrameToT"};
-    if (p.unit == L"focustarget") return {L"FocusFrameToT"};
-    return {};
-}
-
 std::wstring List(const std::vector<std::wstring>& v) {
     std::wstring s = L"{";
     for (size_t i = 0; i < v.size(); ++i) s += (i ? L", " : L" ") + LuaString(v[i]);
@@ -331,15 +316,39 @@ std::wstring LayerLua(const OutParent& p, const OutLayer& l) {
             s += L"kind = \"minimap\", shape = " + LuaString(l.mapShape) + L"," + ind + box() + file(L"svg", l.svg) +
                  file(L"line", l.lineSvg);
             break;
-        case Role::ActionBar:
-            s += L"kind = \"actionbar\", count = " + I(p.actionbarCount) + L", buttons = " + I(p.actionbarButtons) +
-                 L"," + ind + box() + file(L"svg", l.svg);
+        case Role::ActionBar: {
+            // one layer = one Blizzard bar; the parent's actionbar.count is not passed on any more
+            const bool named = l.bar == L"pet" || l.bar == L"stance";
+            s += L"kind = \"actionbar\", bar = " + (named ? LuaString(l.bar) : l.bar) + L", buttons = " + I(l.buttons) +
+                 L", rows = " + I(l.rows) + L"," + ind + box() + file(L"svg", l.svg);
             break;
+        }
         case Role::Aura:
-            s += L"kind = \"aura\", unit = " + LuaString(l.unit) + L"," + ind + box() + file(L"svg", l.svg);
+            s += L"kind = \"aura\", filter = " + LuaString(l.filter) + L", count = " + I(l.count) + L", unit = " +
+                 LuaString(l.unit) + L"," + ind + box() + file(L"svg", l.svg);
             break;
         case Role::Meter:
-            s += L"kind = \"meter\"," + ind + box() + file(L"svg", l.svg);
+            s += L"kind = \"meter\", mode = " + LuaString(l.mode) + L", rows = " + I(l.meterRows) + L"," + ind + box() +
+                 file(L"svg", l.svg);
+            break;
+        case Role::Chat:
+            s += L"kind = \"chat\"," + ind + box() + file(L"svg", l.svg);
+            break;
+        case Role::ChatInput:
+            s += L"kind = \"chatinput\"," + ind + box() + file(L"svg", l.svg);
+            break;
+        case Role::QuestList:
+            s += L"kind = \"questlist\", size = " + Num(l.size) + L", color = " + LuaString(l.color) + L"," + ind + box() +
+                 file(L"svg", l.svg);
+            break;
+        case Role::Button:
+            s += L"kind = \"button\", action = " + LuaString(l.action) + L"," + ind + box() + file(L"svg", l.svg);
+            break;
+        case Role::MicroMenu:
+            s += L"kind = \"micromenu\"," + ind + box() + file(L"svg", l.svg);
+            break;
+        case Role::Bags:
+            s += L"kind = \"bags\"," + ind + box() + file(L"svg", l.svg);
             break;
         case Role::Custom:
             s += L"kind = \"custom\"," + ind + box() + file(L"svg", l.svg) + L"," + ind + L"code = " + LuaString(l.code);
@@ -349,6 +358,7 @@ std::wstring LayerLua(const OutParent& p, const OutLayer& l) {
             break;
     }
     if (l.alpha < 1) s += L", alpha = " + Num3(std::max(0.0, l.alpha));
+    if (l.disabled) s += L", disabled = true";
     return s + L" },\n";
 }
 
@@ -374,18 +384,16 @@ std::wstring LayoutLua(const Design& d, const std::wstring& stamp, long long uni
             s += L"           ";
             if (!p.unit.empty()) s += L" unit = " + LuaString(p.unit) + L",";
             if (!p.group.empty()) s += L" group = " + LuaString(p.group) + L", count = " + I(p.groupCount) + L",";
+            if (!p.when.empty()) s += L" when = " + LuaString(p.when) + L",";
             s += L"\n";
         }
-        std::vector<std::wstring> rep = ReplacedFrames(p);
-        for (const OutLayer& l : p.layers) {
-            if (l.role == Role::ActionBar) {
-                rep.push_back(L"MainMenuBar");
-                rep.push_back(L"MainActionBar");
-                break;
-            }
-        }
-        if (!rep.empty()) s += L"            replaces = " + List(rep) + L",\n";
+        s += L"            hideOthers = " + std::wstring(p.hideOthers ? L"true" : L"false") + L",\n";
+        if (p.hideOthers && !p.replaces.empty()) s += L"            replaces = " + List(p.replaces) + L",\n";
         s += L"            slots = " + List(p.slots) + L",\n";
+        if (p.disabled) s += L"            disabled = true,   -- hidden in the designer: built but off until turned on in the settings\n";
+        if (!p.skinFrames.empty()) {
+            s += L"            skin = { frames = " + List(p.skinFrames) + L", strip = " + (p.skinStrip ? L"true" : L"false") + L" },\n";
+        }
         if (p.settingsWindow) {
             s += L"            settings = { links = " + List(p.links) + L", sections = " + List(p.sections) + L" },\n";
         }

@@ -95,7 +95,10 @@ struct Doc {
 
 // ---------------------------------------------------------------- the design to write
 
-enum class Role { Picture, Bar, Text, Portrait, Elite, Map, ActionBar, Aura, Meter, Custom, CastIcon };
+enum class Role {
+    Picture, Bar, Text, Portrait, Elite, Map, ActionBar, Aura, Meter, Custom, CastIcon,
+    Chat, ChatInput, QuestList, Button, MicroMenu, Bags   // 2.2.0 (sUIte 0.4.0)
+};
 
 struct Slice {
     std::vector<std::pair<size_t, Poly>> pieces;   // region shape index -> polygon piece
@@ -136,6 +139,24 @@ struct OutLayer {
     // Custom code
     std::wstring code;
 
+    // Hidden in the designer (eye closed) and the person chose to switch it off in game too
+    bool disabled = false;
+
+    // Action bar (one layer = one Blizzard bar): "1".."8", "pet" or "stance"
+    std::wstring bar;
+    int buttons = 12, rows = 1;
+
+    // Auras: HELPFUL or HARMFUL, how many icons at most (unit is above)
+    std::wstring filter;
+    int count = 0;
+
+    // Button: settings, menu, character, ..., close, open:<parent id>
+    std::wstring action;
+
+    // Meter: damage, healing, dps, hps, taken, threat; rows of bars
+    std::wstring mode;
+    int meterRows = 8;
+
     // Files (relative to the design folder)
     std::wstring healSvg, absorbSvg, lagSvg, restedSvg;   // overlays of a bar without slices
     std::wstring svg, bgSvg, lineSvg, slicePattern, healPattern, absorbPattern, lagPattern, restedPattern;
@@ -148,8 +169,14 @@ struct OutParent {
     int groupCount = 0;
     bool settingsWindow = false;
     std::vector<std::wstring> links, sections;
-    int actionbarCount = 1, actionbarButtons = 12;
+    int actionbarButtons = 12;          // the parent's "Buttons per bar": default for its action bar layers
     std::vector<std::wstring> slots;
+    bool disabled = false;              // eye closed in the designer + "Yes" in the export question
+    bool hideOthers = true;             // hide.others: hide the Blizzard frames in `replaces`, win slot conflicts
+    std::vector<std::wstring> replaces; // Blizzard frames hidden in game (only when hideOthers)
+    std::vector<std::wstring> skinFrames;   // window skin: Blizzard frame names, the first that exists wins
+    bool skinStrip = true;
+    std::wstring when;                  // Raid Frames: "raid" or "always"
     std::vector<OutLayer> layers;
     int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
     bool any = false;
@@ -188,6 +215,7 @@ struct ExportJob {
     std::wstring addonPath;      // ...\Interface\AddOns\sUIte, found inside wowFolder
     std::wstring designName;
     bool silent = false;
+    bool disableHidden = false;  // the answer to the hidden-elements question (silent mode: No, or --disable-hidden)
     AddonPlan plan;
     Doc doc;
     std::wstring docSource;      // where the document came from (for messages)
@@ -227,7 +255,14 @@ bool SliceAlongPath(const std::vector<const Shape*>& regions, const Shape& path,
                     double& length, std::wstring& note);
 
 // ---------------------------------------------------------------- Build.cpp
-Design BuildDesign(const Doc& doc, const std::wstring& name);
+// disableHidden: parents and layers whose eye is closed get disabled = true; otherwise they are exported as normal.
+Design BuildDesign(const Doc& doc, const std::wstring& name, bool disableHidden = false);
+// Names of the parents and layers whose eye is closed (a layer inside a hidden parent is not listed).
+std::vector<std::wstring> HiddenElements(const Doc& doc);
+// "<A> is hidden here. Do you want to deactivate it in-game too?" (empty when nothing is hidden)
+std::wstring HiddenQuestion(const std::vector<std::wstring>& names);
+// Default skin frames of a window type ("Character Window" -> CharacterFrame), empty for other types.
+std::vector<std::wstring> DefaultSkinFrames(const std::wstring& type);
 std::wstring SafeName(const std::wstring& name);
 // Returns an empty string when the code is allowed, otherwise the reason (naming the line).
 std::wstring CheckCustomCode(const std::wstring& code);

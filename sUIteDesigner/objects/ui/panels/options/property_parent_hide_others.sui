@@ -1,0 +1,8 @@
+kind=checkbox
+area=right.properties
+label=Hide other elements like this
+id=parent_hide_others
+prop=hide.others
+default=1
+scope=parent
+order=7

@@ -1,0 +1,10 @@
+kind=dropdown
+area=right.properties
+label=Show raid frames
+id=parent_group_when
+prop=group.when
+options=Only in a raid=raid;In a party and in a raid=always
+default=raid
+scope=parent
+when=type=Raid Frames
+order=8

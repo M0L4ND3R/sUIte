@@ -15,7 +15,7 @@ local ADDON_NAME = ...
 sUIte = sUIte or {}
 local S = sUIte
 
-S.VERSION = "0.3.0"
+S.VERSION = "0.4.0"
 S.FORMAT = 2                      -- newest export format this addon understands
 S.DESIGN_W, S.DESIGN_H = 1920, 1080   -- the page size when a layout doesn't give one (design = { width, height })
 S.roots = {}                      -- one "design screen" per page size ("2560x1080" -> frame), see S.RootFor
@@ -202,8 +202,17 @@ function S.SlotLabel(slot)
         return un .. " " .. (SLOT_STATS[stat] or stat) .. " bar"
     end
     if slot == "actionbar" then return "Action bars" end
+    local bar = slot:match("^actionbar%.(.+)$")
+    if bar == "pet" then return "Pet bar" end
+    if bar == "stance" then return "Stance bar" end
+    if bar then return "Action bar " .. bar end
     if slot == "minimap" then return "Minimap" end
     if slot == "settings" then return "Settings window" end
+    if slot == "chat" then return "Chat" end
+    if slot == "micromenu" then return "Micro menu" end
+    if slot == "bags" then return "Bag buttons" end
+    local skin = slot:match("^skin%.(.+)$")
+    if skin then return "Window skin (" .. skin .. ")" end
     return slot
 end
 
@@ -212,6 +221,18 @@ function S.SlotsOf(p)
     local set = {}
     if type(p.slots) == "table" then
         for _, s in ipairs(p.slots) do set[s] = true end
+        -- "actionbar" is split per Blizzard bar: two designs with bar 1 conflict, bar 1 and bar 2 don't
+        if set.actionbar and S.ActionBars then
+            set.actionbar = nil
+            local index = 0
+            for _, l in ipairs(type(p.layers) == "table" and p.layers or {}) do
+                if tostring(l.kind or ""):lower() == "actionbar" then
+                    index = index + 1
+                    set["actionbar." .. tostring(S.ActionBars.ResolveBar(l, index))] = true
+                end
+            end
+            if index == 0 then set.actionbar = true end
+        end
     else
         local unit = type(p.unit) == "string" and p.unit:lower() or nil
         if unit then set["frame." .. unit] = true end
@@ -237,7 +258,9 @@ function S.ComputeConflicts()
         end
         if S.IsActive(layout) and type(layout.parents) == "table" then
             for _, p in ipairs(layout.parents) do
-                for slot in pairs(S.SlotsOf(p)) do
+                -- a parent that is turned off (disabled in the designer) provides nothing
+                local off = p.disabled and S.IsParentOff(layout.key .. "/" .. tostring(p.id or p.name), p)
+                for slot in pairs(off and {} or S.SlotsOf(p)) do
                     owners[slot] = owners[slot] or {}
                     table.insert(owners[slot], { layout = layout, p = p })
                 end
@@ -273,6 +296,11 @@ function S.ComputeConflicts()
             local w = sUIteDB.winner[slot]
             if w == c.a.layout.key then winner = c.a elseif w == c.b.layout.key then winner = c.b end
         end
+        -- a parent that hides others like it wins against one that doesn't (no window needed)
+        if not winner then
+            local ha, hb = c.a.p.hideOthers == true, c.b.p.hideOthers == true
+            if ha ~= hb then winner = ha and c.a or c.b end
+        end
         c.resolved = winner ~= nil
         if not winner then
             unresolved = unresolved + 1
@@ -299,10 +327,43 @@ end
 ---------------------------------------------------------------------------
 -- Per-frame settings (Settings window): hidden and scale
 ---------------------------------------------------------------------------
+-- Is a parent turned off: hidden in the settings window, or disabled in the designer
+-- (exported with disabled = true) and not turned on in the settings window since.
+function S.IsParentOff(key, def)
+    if sUIteDB.parentHidden[key] then return true end
+    if type(def) == "table" and def.disabled and not (sUIteDB.parentShown and sUIteDB.parentShown[key]) then return true end
+    return false
+end
+
+-- Turns a parent on or off (saved per character).
+function S.SetParentShown(key, def, on)
+    sUIteDB.parentShown = sUIteDB.parentShown or {}
+    if on then
+        sUIteDB.parentHidden[key] = nil
+        if type(def) == "table" and def.disabled then sUIteDB.parentShown[key] = true end
+    else
+        sUIteDB.parentHidden[key] = true
+        sUIteDB.parentShown[key] = nil
+    end
+end
+
+-- The parent table for a frame key ("<layout key>/<parent id>"), or nil.
+function S.DefByKey(key)
+    for _, layout in ipairs(S.layouts) do
+        for _, f in ipairs(layout.frames or {}) do
+            if f.sUIteKey == key then return f.sUIteDef end
+        end
+    end
+    return nil
+end
+
 function S.FrameHidden(f)
     -- A parent drawn outside the page is hidden until something opens it (S.SetOpened).
-    if f.sUIteDef and f.sUIteDef.offscreen and not f.sUIteSettings and not S.opened[f.sUIteKey] then return true end
-    if sUIteDB.parentHidden[f.sUIteKey] then return true end
+    -- (A window skin shows with its Blizzard window instead.)
+    if f.sUIteDef and f.sUIteDef.offscreen and not f.sUIteSkin and not f.sUIteSettings and not S.opened[f.sUIteKey] then
+        return true
+    end
+    if S.IsParentOff(f.sUIteKey, f.sUIteDef) then return true end
     for _, sec in ipairs(f.sUIteSections or {}) do
         if sUIteDB.sectionHidden[sec] then return true end
     end
@@ -326,7 +387,7 @@ function S.SetOpened(key, on)
         return false
     end
     S.opened[key] = on and true or nil
-    if on then sUIteDB.parentHidden[key] = nil end
+    if on then S.SetParentShown(key, S.DefByKey(key), true) end
     return S.ApplyActive(true)
 end
 
@@ -409,7 +470,9 @@ function S.ApplyActive(quietConflicts)
             S.BuildLayout(layout)
             S.Render.ShowLayout(layout)
             for _, f in ipairs(layout.frames or {}) do
-                if f.sUIteOn and not f.sUIteSettings then S.parents[#S.parents + 1] = f end
+                if f.sUIteOn and not f.sUIteSettings and not f.sUIteSkin and not f.sUItePartyCell then
+                    S.parents[#S.parents + 1] = f
+                end
             end
             S.Render.HideReplaced(layout)
         elseif layout.built then
@@ -496,6 +559,18 @@ events:RegisterEvent("PLAYER_LOGIN")
 events:RegisterEvent("PLAYER_REGEN_ENABLED")
 events:RegisterEvent("UI_SCALE_CHANGED")
 events:RegisterEvent("DISPLAY_SIZE_CHANGED")
+events:RegisterEvent("PLAYER_ENTERING_WORLD")
+pcall(events.RegisterEvent, events, "EDIT_MODE_LAYOUTS_UPDATED")
+
+-- Blizzard may move or show frames a design replaces after login (Edit Mode layouts,
+-- the classic action bar code): look again a little later.
+local function ReHideSoon()
+    if not S.built then return end
+    for _, delay in ipairs({ 0.2, 1.5, 4 }) do
+        S.After(delay, function() if S.Render and S.Render.ReHide then pcall(S.Render.ReHide) end end)
+    end
+end
+
 events:SetScript("OnEvent", function(_, event, arg1)
     if event == "ADDON_LOADED" then
         if arg1 == ADDON_NAME then
@@ -504,6 +579,7 @@ events:SetScript("OnEvent", function(_, event, arg1)
             sUIteDB.activeOrder = sUIteDB.activeOrder or {}
             sUIteDB.winner = sUIteDB.winner or {}
             sUIteDB.parentHidden = sUIteDB.parentHidden or {}
+            sUIteDB.parentShown = sUIteDB.parentShown or {}
             sUIteDB.parentScale = sUIteDB.parentScale or {}
             sUIteDB.sectionHidden = sUIteDB.sectionHidden or {}
             sUIteDB.sectionScale = sUIteDB.sectionScale or {}
@@ -511,9 +587,12 @@ events:SetScript("OnEvent", function(_, event, arg1)
         end
     elseif event == "PLAYER_LOGIN" then
         S.TryBuild()
+    elseif event == "PLAYER_ENTERING_WORLD" or event == "EDIT_MODE_LAYOUTS_UPDATED" then
+        ReHideSoon()
     elseif event == "PLAYER_REGEN_ENABLED" then
         if S.pendingBuild then S.TryBuild() end
         if S.pendingApply then S.ApplyActive() end
+        if S.Render and S.Render.ReHide then pcall(S.Render.ReHide) end
         if S.pendingScale then
             S.pendingScale = false
             S.UpdateRootScale()

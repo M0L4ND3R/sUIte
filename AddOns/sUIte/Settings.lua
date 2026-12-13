@@ -21,7 +21,7 @@ local fallback
 
 local CATEGORY = {
     ["unit.frames"] = "Unit Frames", maps = "Maps", general = "General", bars = "Bars", widgets = "Widgets",
-    chat = "Chat", quests = "Quests", combat = "Combat", social = "Social",
+    chat = "Chat", quests = "Quests", combat = "Combat", social = "Social", windows = "Windows",
 }
 
 local function TitleCase(s)
@@ -66,7 +66,7 @@ end
 
 local function GetHidden(e)
     if e.kind == "parent" and e.offscreen then return not S.IsOpened(e.key) end
-    if e.kind == "parent" then return sUIteDB.parentHidden[e.key] == true end
+    if e.kind == "parent" then return S.IsParentOff(e.key, e.def or S.DefByKey(e.key)) end
     if e.kind == "section" then return sUIteDB.sectionHidden[e.key] == true end
     return false
 end
@@ -84,8 +84,11 @@ local function SetHidden(e, hide)
         return
     end
     Change(function()
-        local t = e.kind == "parent" and sUIteDB.parentHidden or sUIteDB.sectionHidden
-        t[e.key] = hide or nil
+        if e.kind == "parent" then
+            S.SetParentShown(e.key, e.def or S.DefByKey(e.key), not hide)
+        else
+            sUIteDB.sectionHidden[e.key] = hide or nil
+        end
     end)
 end
 
@@ -233,15 +236,41 @@ function T.Attach(f, layout, p)
         if other.id ~= nil then byId[tostring(other.id)] = other end
     end
     local links = type(cfg.links) == "table" and cfg.links or {}
+    local linked = {}
     if #links > 0 then
         entries[#entries + 1] = { kind = "heading", label = "Frames" }
         for _, id in ipairs(links) do
             local other = byId[tostring(id)]
             if other and other ~= p then
-                entries[#entries + 1] = { kind = "parent", label = tostring(other.name or id),
-                    key = layout.key .. "/" .. tostring(other.id), offscreen = other.offscreen == true }
+                local skin = type(other.skin) == "table"
+                entries[#entries + 1] = { kind = "parent", label = tostring(other.name or id) .. (skin and "  |cff8b9aa6(skin)|r" or ""),
+                    key = layout.key .. "/" .. tostring(other.id), offscreen = other.offscreen == true and not skin, def = other }
+                linked[other] = true
             end
         end
+    end
+    -- parents turned off in the designer, and window skins, can always be turned on and off here
+    local extra = { off = {}, skins = {} }
+    for _, other in ipairs(layout.parents or {}) do
+        if other ~= p and not linked[other] and not other.settings then
+            local e = { kind = "parent", label = tostring(other.name or other.id), key = layout.key .. "/" .. tostring(other.id or other.name),
+                def = other }
+            if type(other.skin) == "table" then
+                e.label = e.label .. "  |cff8b9aa6(skin)|r"
+                table.insert(extra.skins, e)
+            elseif other.disabled then
+                e.offscreen = other.offscreen == true
+                table.insert(extra.off, e)
+            end
+        end
+    end
+    if #extra.off > 0 then
+        entries[#entries + 1] = { kind = "heading", label = "Turned off in the design" }
+        for _, e in ipairs(extra.off) do entries[#entries + 1] = e end
+    end
+    if #extra.skins > 0 then
+        entries[#entries + 1] = { kind = "heading", label = "Window skins" }
+        for _, e in ipairs(extra.skins) do entries[#entries + 1] = e end
     end
     local sections = type(cfg.sections) == "table" and cfg.sections or {}
     if #sections > 0 then
@@ -369,6 +398,20 @@ local function ShowFallback()
                     seen[f.sUIteKey] = true
                     entries[#entries + 1] = { kind = "parent", offscreen = true, label = tostring(def.name or def.id)
                         .. "  |cff8b9aa6(" .. tostring(layout.name or "") .. ")|r", key = f.sUIteKey }
+                end
+            end
+        end
+    end
+    -- parents turned off in the designer (Show unticked) and window skins
+    for _, layout in ipairs(S.layouts) do
+        if S.IsActive(layout) then
+            for _, f in ipairs(layout.frames or {}) do
+                local def = f.sUIteDef
+                if not seen[f.sUIteKey] and not f.sUIteSettings and not def.sUIteSuppressed and (def.disabled or f.sUIteSkin) then
+                    seen[f.sUIteKey] = true
+                    entries[#entries + 1] = { kind = "parent", def = def, offscreen = def.offscreen == true and not f.sUIteSkin,
+                        label = tostring(def.name or def.id) .. (f.sUIteSkin and "  |cff8b9aa6(skin)|r" or "")
+                            .. "  |cff8b9aa6(" .. tostring(layout.name or "") .. ")|r", key = f.sUIteKey }
                 end
             end
         end

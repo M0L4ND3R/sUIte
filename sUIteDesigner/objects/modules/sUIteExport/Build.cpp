@@ -156,6 +156,8 @@ bool Has(const std::wstring& lowerText, std::initializer_list<const wchar_t*> pa
 std::wstring UnitForType(const std::wstring& type, std::wstring& group) {
     std::wstring t = Lower(type);
     group.clear();
+    // Bars and windows follow no unit ("Pet Bar" is the pet's action bar, not the Pet Frame).
+    if (Has(t, {L" bar", L"window", L"meter", L"menu"})) return L"";
     if (Has(t, {L"party"})) { group = L"party"; return L"party1"; }
     if (Has(t, {L"raid"})) { group = L"raid"; return L"raid1"; }
     if (Has(t, {L"boss"})) { group = L"boss"; return L"boss1"; }
@@ -242,6 +244,12 @@ Role RoleFrom(const std::wstring& r) {
     if (s == L"custom") return Role::Custom;
     if (s == L"bar") return Role::Bar;
     if (s == L"casticon") return Role::CastIcon;
+    if (s == L"chat") return Role::Chat;
+    if (s == L"chatinput") return Role::ChatInput;
+    if (s == L"questlist") return Role::QuestList;
+    if (s == L"button") return Role::Button;
+    if (s == L"micromenu") return Role::MicroMenu;
+    if (s == L"bags") return Role::Bags;
     return Role::Picture;
 }
 
@@ -257,8 +265,179 @@ const wchar_t* RoleLabel(Role r) {
         case Role::Meter: return L"meter";
         case Role::Custom: return L"custom code";
         case Role::CastIcon: return L"cast icon";
+        case Role::Chat: return L"chat (the real chat moves here)";
+        case Role::ChatInput: return L"chat input line";
+        case Role::QuestList: return L"quest list";
+        case Role::Button: return L"button";
+        case Role::MicroMenu: return L"micro menu (the real micro buttons move here)";
+        case Role::Bags: return L"bag buttons (the real bag buttons move here)";
         default: return L"picture";
     }
+}
+
+// ---- 2.2.0 (sUIte 0.4.0): window skins, replaced Blizzard frames, buttons
+
+struct SkinDefault {
+    const wchar_t* type;
+    const wchar_t* frames;   // ';'-separated, the first that exists in game wins
+};
+const SkinDefault kSkinDefaults[] = {
+    {L"Game Menu", L"GameMenuFrame"},
+    {L"Character Window", L"CharacterFrame"},
+    {L"Spellbook", L"PlayerSpellsFrame;SpellBookFrame"},
+    {L"Talents", L"PlayerSpellsFrame;ClassTalentFrame;PlayerTalentFrame;TalentFrame"},
+    {L"Quest Log", L"QuestLogFrame;QuestMapFrame;WorldMapFrame"},
+    {L"Social Window", L"FriendsFrame"},
+    {L"Guild Window", L"CommunitiesFrame;GuildFrame"},
+    {L"Group Finder", L"PVEFrame;LFGParentFrame;LFDParentFrame"},
+    {L"PvP Window", L"PVPUIFrame;PVPFrame;PVPParentFrame"},
+    {L"Collections", L"CollectionsJournal"},
+    {L"Achievements", L"AchievementFrame"},
+    {L"Calendar", L"CalendarFrame"},
+    {L"Bag Window", L"ContainerFrameCombinedBags;ContainerFrame1"},
+    {L"Bank", L"BankFrame"},
+    {L"Mail", L"MailFrame"},
+    {L"Merchant", L"MerchantFrame"},
+    {L"Auction House", L"AuctionHouseFrame;AuctionFrame"},
+    {L"Trade", L"TradeFrame"},
+    {L"Gossip", L"GossipFrame"},
+    {L"Quest Dialog", L"QuestFrame"},
+    {L"Loot Window", L"LootFrame"},
+    {L"Professions", L"ProfessionsFrame;TradeSkillFrame"},
+    {L"Macros", L"MacroFrame"},
+    {L"Game Settings", L"SettingsPanel;InterfaceOptionsFrame"},
+    {L"Dungeon Journal", L"EncounterJournal"},
+    {L"Dressing Room", L"DressUpFrame"},
+    {L"Inspect", L"InspectFrame"},
+    {L"Help", L"HelpFrame"},
+    {L"Stable", L"StableFrame;PetStableFrame"},
+    {L"Trainer", L"ClassTrainerFrame"},
+    {L"Map", L"WorldMapFrame"},
+};
+
+const std::set<std::wstring>& ButtonActions() {
+    static const std::set<std::wstring> a = {
+        L"settings", L"menu", L"character", L"spellbook", L"talents", L"questlog", L"worldmap", L"social", L"guild",
+        L"lfg", L"pvp", L"collections", L"achievements", L"calendar", L"bags", L"macros", L"keybinds", L"help",
+        L"shop", L"close",
+    };
+    return a;
+}
+
+// A button without button.action: a guess from its name ("Close", "Bag", "Map"...), else the sUIte settings.
+std::wstring ButtonActionFromName(const std::wstring& name) {
+    std::wstring n = Lower(name);
+    struct Hint { const wchar_t* word; const wchar_t* action; };
+    static const Hint hints[] = {
+        {L"close", L"close"}, {L"settings", L"settings"}, {L"gear", L"settings"}, {L"option", L"settings"},
+        {L"game menu", L"menu"}, {L"menu", L"menu"}, {L"character", L"character"}, {L"spellbook", L"spellbook"},
+        {L"spell", L"spellbook"}, {L"talent", L"talents"}, {L"quest", L"questlog"}, {L"map", L"worldmap"},
+        {L"social", L"social"}, {L"friend", L"social"}, {L"guild", L"guild"}, {L"group finder", L"lfg"},
+        {L"lfg", L"lfg"}, {L"dungeon", L"lfg"}, {L"pvp", L"pvp"}, {L"collection", L"collections"},
+        {L"mount", L"collections"}, {L"achievement", L"achievements"}, {L"calendar", L"calendar"}, {L"bag", L"bags"},
+        {L"macro", L"macros"}, {L"keybind", L"keybinds"}, {L"binding", L"keybinds"}, {L"help", L"help"},
+        {L"shop", L"shop"}, {L"store", L"shop"},
+    };
+    for (const Hint& h : hints) {
+        if (n.find(h.word) != std::wstring::npos) return h.action;
+    }
+    return L"settings";
+}
+
+void AddUnique(std::vector<std::wstring>& list, std::initializer_list<const wchar_t*> names) {
+    for (const wchar_t* n : names) {
+        if (std::find(list.begin(), list.end(), std::wstring(n)) == list.end()) list.push_back(n);
+    }
+}
+
+// The Blizzard frames a parent replaces (EXPORT_FORMAT.md, "replaces"; only written when hide.others is on).
+// Every name is listed; the addon skips names that don't exist on the client.
+std::vector<std::wstring> ReplacedFrames(const OutParent& p) {
+    std::vector<std::wstring> out;
+    if (p.settingsWindow || !p.skinFrames.empty()) return out;
+    const std::wstring t = Lower(p.type);
+    auto hasRole = [&](Role r) {
+        for (const OutLayer& l : p.layers) {
+            if (l.role == r) return true;
+        }
+        return false;
+    };
+    auto hasSource = [&](const wchar_t* source) {
+        for (const OutLayer& l : p.layers) {
+            if (l.role == Role::Bar && l.source == source) return true;
+        }
+        return false;
+    };
+    if (p.group == L"party") {
+        AddUnique(out, {L"PartyFrame", L"PartyMemberFrame1", L"PartyMemberFrame2", L"PartyMemberFrame3",
+                        L"PartyMemberFrame4", L"CompactPartyFrame"});
+    } else if (p.group == L"raid") {
+        AddUnique(out, {L"CompactRaidFrameContainer", L"CompactRaidFrameManager"});
+    } else if (p.group == L"boss") {
+        AddUnique(out, {L"BossTargetFrameContainer", L"Boss1TargetFrame", L"Boss2TargetFrame", L"Boss3TargetFrame",
+                        L"Boss4TargetFrame", L"Boss5TargetFrame"});
+    } else if (p.group == L"arena") {
+        AddUnique(out, {L"ArenaEnemyFramesContainer", L"ArenaEnemyFrames"});
+    } else if (p.unit == L"player") {
+        AddUnique(out, {L"PlayerFrame"});
+        if (hasSource(L"uf.player.cast")) AddUnique(out, {L"PlayerCastingBarFrame", L"CastingBarFrame"});
+    } else if (p.unit == L"target") {
+        AddUnique(out, {L"TargetFrame", L"ComboFrame"});
+        if (hasSource(L"uf.target.cast")) AddUnique(out, {L"TargetFrameSpellBar"});
+    } else if (p.unit == L"targettarget") {
+        AddUnique(out, {L"TargetFrameToT"});
+    } else if (p.unit == L"focus") {
+        AddUnique(out, {L"FocusFrame"});
+    } else if (p.unit == L"focustarget") {
+        AddUnique(out, {L"FocusFrameToT"});
+    } else if (p.unit == L"pet") {
+        AddUnique(out, {L"PetFrame"});
+    }
+    const bool actionBars = t == L"action bars";
+    if (actionBars) {
+        AddUnique(out, {L"MainMenuBar", L"MainActionBar", L"MainMenuBarArtFrame", L"MultiBarBottomLeft",
+                        L"MultiBarBottomRight", L"MultiBarRight", L"MultiBarLeft", L"MultiBar5", L"MultiBar6",
+                        L"MultiBar7", L"StanceBar", L"StanceBarFrame", L"PetActionBar", L"PetActionBarFrame",
+                        L"PossessBar", L"PossessBarFrame"});
+    } else {
+        // action bar layers in another parent: the Blizzard bars they take over
+        for (const OutLayer& l : p.layers) {
+            if (l.role != Role::ActionBar) continue;
+            if (l.bar == L"1") AddUnique(out, {L"MainMenuBar", L"MainActionBar", L"MainMenuBarArtFrame"});
+            else if (l.bar == L"2") AddUnique(out, {L"MultiBarBottomLeft"});
+            else if (l.bar == L"3") AddUnique(out, {L"MultiBarBottomRight"});
+            else if (l.bar == L"4") AddUnique(out, {L"MultiBarRight"});
+            else if (l.bar == L"5") AddUnique(out, {L"MultiBarLeft"});
+            else if (l.bar == L"6") AddUnique(out, {L"MultiBar5"});
+            else if (l.bar == L"7") AddUnique(out, {L"MultiBar6"});
+            else if (l.bar == L"8") AddUnique(out, {L"MultiBar7"});
+            else if (l.bar == L"pet") AddUnique(out, {L"PetActionBar", L"PetActionBarFrame"});
+            else if (l.bar == L"stance") AddUnique(out, {L"StanceBar", L"StanceBarFrame"});
+        }
+    }
+    if (t == L"pet bar") AddUnique(out, {L"PetActionBar", L"PetActionBarFrame"});
+    if (t == L"stance bar") AddUnique(out, {L"StanceBar", L"StanceBarFrame"});
+    if (t == L"micro menu" || hasRole(Role::MicroMenu)) AddUnique(out, {L"MicroMenuContainer", L"MicroMenu", L"MicroButtonAndBagsBar"});
+    if (hasRole(Role::Bags)) AddUnique(out, {L"BagsBar"});
+    if (t == L"cast bar") AddUnique(out, {L"PlayerCastingBarFrame", L"CastingBarFrame"});
+    if (t == L"xp bar") {
+        AddUnique(out, {L"MainStatusTrackingBarContainer", L"SecondaryStatusTrackingBarContainer",
+                        L"StatusTrackingBarManager", L"MainMenuExpBar", L"ReputationWatchBar", L"MainMenuBarMaxLevelBar"});
+    }
+    if (t == L"reputation bar") AddUnique(out, {L"ReputationWatchBar", L"SecondaryStatusTrackingBarContainer"});
+    if (t == L"mini map") {
+        AddUnique(out, {L"MinimapBorder", L"MinimapBorderTop", L"MinimapZoneTextButton", L"MinimapCluster.BorderTop",
+                        L"MiniMapWorldMapButton", L"MinimapToggleButton", L"MinimapZoomIn", L"MinimapZoomOut",
+                        L"GameTimeFrame"});
+    }
+    if (t == L"chat widget" || hasRole(Role::Chat)) {
+        // the real chat is moved in; only its side buttons are hidden
+        AddUnique(out, {L"ChatFrameMenuButton", L"ChatFrameChannelButton", L"QuickJoinToastButton", L"ChatFrame1ButtonFrame"});
+    }
+    if (t == L"quest tracker") AddUnique(out, {L"ObjectiveTrackerFrame", L"QuestWatchFrame", L"WatchFrame"});
+    if (t == L"buff bar") AddUnique(out, {L"BuffFrame"});
+    if (t == L"debuff bar") AddUnique(out, {L"DebuffFrame"});
+    return out;
 }
 
 // Replaces {id} tokens with the catalogue's sample values; collects unknown ids.
@@ -437,9 +616,69 @@ std::wstring CheckCustomCode(const std::wstring& code) {
     return L"";
 }
 
+// ---------------------------------------------------------------- window skins and hidden elements
+
+std::vector<std::wstring> DefaultSkinFrames(const std::wstring& type) {
+    std::wstring t = Lower(Trim(type));
+    for (const SkinDefault& s : kSkinDefaults) {
+        if (Lower(s.type) == t) return Split(s.frames, L';');
+    }
+    return {};
+}
+
+std::vector<std::wstring> HiddenElements(const Doc& doc) {
+    std::set<uint64_t> withShapes;
+    for (const Shape& s : doc.objects) {
+        if (s.visible && s.nodes.size() >= 2) withShapes.insert(s.layerId);
+    }
+    std::map<uint64_t, const TreeItem*> parents;
+    for (const TreeItem& it : doc.tree) {
+        if (it.kind == 1) parents[it.id] = &it;
+    }
+    // something of it would be exported: a shape, or custom code
+    auto exportable = [&](const TreeItem& layer) {
+        return withShapes.count(layer.id) > 0 || Lower(Trim(layer.Prop(L"role"))) == L"custom";
+    };
+    std::vector<std::wstring> names;
+    for (const TreeItem& pt : doc.tree) {
+        if (pt.kind != 1 || pt.visible) continue;
+        bool any = false;
+        for (const TreeItem& l : doc.tree) {
+            if (l.kind != 1 && l.parent == pt.id && exportable(l)) any = true;
+        }
+        if (any) names.push_back(pt.name.empty() ? (pt.type.empty() ? L"Frame" : pt.type) : pt.name);
+    }
+    for (const TreeItem& l : doc.tree) {
+        if (l.kind == 1 || l.visible || !exportable(l)) continue;
+        auto p = parents.find(l.parent);
+        if (p == parents.end() || !p->second->visible) continue;   // covered by its hidden parent
+        names.push_back(l.name.empty() ? (l.kind == 4 ? L"Action Layer" : L"Visual Layer") : l.name);
+    }
+    return names;
+}
+
+std::wstring HiddenQuestion(const std::vector<std::wstring>& names) {
+    if (names.empty()) return L"";
+    std::vector<std::wstring> shown = names;
+    std::wstring more;
+    if (names.size() > 6) {
+        shown.resize(5);
+        more = std::to_wstring(names.size() - 5) + L" more";
+    }
+    std::wstring list;
+    std::vector<std::wstring> parts = shown;
+    if (!more.empty()) parts.push_back(more);
+    for (size_t i = 0; i < parts.size(); ++i) {
+        if (i > 0) list += i + 1 == parts.size() ? L" and " : L", ";
+        list += parts[i];
+    }
+    if (names.size() == 1) return list + L" is hidden here. Do you want to deactivate it in-game too?";
+    return list + L" are hidden here. Do you want to deactivate them in-game too?";
+}
+
 // ---------------------------------------------------------------- the design
 
-Design BuildDesign(const Doc& doc, const std::wstring& name) {
+Design BuildDesign(const Doc& doc, const std::wstring& name, bool disableHidden) {
     Design d;
     d.name = Trim(name).empty() ? L"My Design" : Trim(name);
     d.safe = SafeName(d.name);
@@ -460,11 +699,9 @@ Design BuildDesign(const Doc& doc, const std::wstring& name) {
     for (const TreeItem& pt : doc.tree) {
         if (pt.kind != 1) continue;
         std::wstring pname = pt.name.empty() ? (pt.type.empty() ? L"Frame" : pt.type) : pt.name;
-        if (!pt.visible) {
-            d.summary.push_back(L"Frame '" + pname + L"' is hidden, so it is not exported.");
-            continue;
-        }
         OutParent p;
+        // Eye closed in the designer: exported switched off (disabled) or as normal, as the person chose.
+        p.disabled = !pt.visible && disableHidden;
         p.item = &pt;
         p.name = pname;
         p.type = pt.type.empty() ? L"Custom" : pt.type;
@@ -484,7 +721,7 @@ Design BuildDesign(const Doc& doc, const std::wstring& name) {
             p.groupCount = std::max(1, std::min(hi, static_cast<int>(ToNumber(pt.Prop(L"group.count"), def))));
         }
         std::wstring lt = Lower(p.type);
-        p.settingsWindow = lt.find(L"settings") != std::wstring::npos;
+        p.settingsWindow = lt.find(L"settings") != std::wstring::npos && lt != L"game settings";   // Game Settings is a window skin
         if (p.settingsWindow) {
             p.unit.clear();
             p.links = Split(pt.Prop(L"settings.links"), L';');
@@ -495,8 +732,27 @@ Design BuildDesign(const Doc& doc, const std::wstring& name) {
                 }
             }
         }
-        p.actionbarCount = std::max(1, std::min(8, static_cast<int>(ToNumber(pt.Prop(L"actionbar.count"), 1))));
+        // actionbar.count on the parent is no longer used: every action bar layer is one Blizzard bar.
         p.actionbarButtons = std::max(1, std::min(12, static_cast<int>(ToNumber(pt.Prop(L"actionbar.buttons"), 12))));
+        p.hideOthers = Trim(pt.Prop(L"hide.others", L"1")) != L"0";
+        // Window skin: skin.frame, or the type's default frames.
+        p.skinFrames = Split(pt.Prop(L"skin.frame"), L';');
+        if (p.skinFrames.empty() && !p.settingsWindow) p.skinFrames = DefaultSkinFrames(p.type);
+        for (std::wstring& f : p.skinFrames) {
+            std::wstring clean;
+            for (wchar_t c : f) {
+                if (std::iswalnum(c) || c == L'_' || c == L'.') clean.push_back(c);
+            }
+            if (clean != f) d.warnings.push_back(L"Frame '" + pname + L"': the window name '" + f + L"' may only hold letters, digits, _ and '.'; it was read as '" + clean + L"'.");
+            f = clean;
+        }
+        p.skinFrames.erase(std::remove(p.skinFrames.begin(), p.skinFrames.end(), std::wstring()), p.skinFrames.end());
+        if (!p.skinFrames.empty()) {
+            p.unit.clear();
+            p.group.clear();
+            p.skinStrip = Trim(pt.Prop(L"skin.strip", L"1")) != L"0";
+        }
+        if (p.group == L"raid") p.when = Lower(Trim(pt.Prop(L"group.when"))) == L"always" ? L"always" : L"raid";
         const double parentAlpha = Opacity(pt);
 
         // Layers in drawing order (the order their shapes appear in the document).
@@ -513,17 +769,15 @@ Design BuildDesign(const Doc& doc, const std::wstring& name) {
                          [&](const TreeItem* a, const TreeItem* b) { return firstOrder(a) < firstOrder(b); });
 
         std::vector<std::wstring> lines;
+        std::vector<std::pair<size_t, size_t>> barLines;   // action bar layer index -> its summary line
         std::set<std::wstring> layerIds;
         const std::wstring partUnit = p.unit.empty() ? L"player" : p.unit;
         for (const TreeItem* lt2 : layerItems) {
             const TreeItem& li = *lt2;
             std::wstring lname = li.name.empty() ? (li.kind == 4 ? L"Action Layer" : L"Visual Layer") : li.name;
             std::wstring label = L"'" + lname + L"' in '" + pname + L"'";
-            if (!li.visible) {
-                lines.push_back(L"  " + lname + L": hidden, not exported");
-                continue;
-            }
             OutLayer l;
+            l.disabled = !li.visible && disableHidden;
             l.item = &li;
             l.name = lname;
             l.id = Unique(IdFrom(lname, L"layer"), layerIds);
@@ -716,12 +970,86 @@ Design BuildDesign(const Doc& doc, const std::wstring& name) {
                     line += L" (" + l.mapShape + L")";
                     break;
                 }
-                case Role::ActionBar:
-                    line += L" (" + std::to_wstring(p.actionbarCount) + L" x " + std::to_wstring(p.actionbarButtons) + L" buttons)";
+                case Role::ActionBar: {
+                    // bar: 1-8, pet or stance; an empty one gets its number after all layers are read
+                    std::wstring bar = Lower(Trim(li.Prop(L"actionbar.bar")));
+                    if (bar == L"pet" || bar == L"stance") {
+                        l.bar = bar;
+                    } else if (!bar.empty()) {
+                        int n = static_cast<int>(ToNumber(bar, 0));
+                        if (n >= 1 && n <= 8) l.bar = std::to_wstring(n);
+                        else d.warnings.push_back(label + L" uses action bar '" + bar + L"', which does not exist (1-8, pet or stance); it gets the next free bar.");
+                    }
+                    l.buttons = std::max(1, std::min(12, static_cast<int>(ToNumber(li.Prop(L"actionbar.buttons"), p.actionbarButtons))));
+                    l.rows = std::max(1, std::min(l.buttons, static_cast<int>(ToNumber(li.Prop(L"actionbar.rows"), 1))));
                     break;
-                case Role::Aura:
-                    l.unit = p.unit.empty() ? L"player" : p.unit;
-                    line += L" of " + l.unit;
+                }
+                case Role::Aura: {
+                    std::wstring f = Lower(Trim(li.Prop(L"aura.filter")));
+                    if (f == L"harmful" || f == L"debuffs" || f == L"debuff") l.filter = L"HARMFUL";
+                    else if (f == L"helpful" || f == L"buffs" || f == L"buff") l.filter = L"HELPFUL";
+                    else l.filter = (Lower(p.type) == L"debuff bar" || Lower(lname).find(L"debuff") != std::wstring::npos) ? L"HARMFUL" : L"HELPFUL";
+                    l.unit = Lower(Trim(li.Prop(L"aura.unit")));
+                    if (!l.unit.empty() && !KnownUnit(l.unit)) {
+                        d.warnings.push_back(label + L" shows the auras of an unknown unit '" + l.unit + L"'; it shows the frame's unit instead.");
+                        l.unit.clear();
+                    }
+                    if (l.unit.empty()) l.unit = p.unit.empty() ? L"player" : p.unit;
+                    // aura.count, or as many square icons (box height) as fit in the box with a 2 px gap
+                    const int w = l.x1 - l.x0, h = std::max(1, l.y1 - l.y0);
+                    const int fits = std::max(1, std::min(40, (w + 2) / (h + 2)));
+                    l.count = std::max(1, std::min(40, static_cast<int>(ToNumber(li.Prop(L"aura.count"), fits))));
+                    line += std::wstring(l.filter == L"HARMFUL" ? L" (debuffs" : L" (buffs") + L" of " + l.unit + L", up to " +
+                            std::to_wstring(l.count) + L")";
+                    break;
+                }
+                case Role::Meter: {
+                    std::wstring m = Lower(Trim(li.Prop(L"meter.mode")));
+                    static const std::set<std::wstring> modes = {L"damage", L"healing", L"dps", L"hps", L"taken", L"threat"};
+                    if (!m.empty() && !modes.count(m)) {
+                        d.warnings.push_back(label + L" uses an unknown meter mode '" + m + L"'; it shows damage.");
+                        m.clear();
+                    }
+                    if (m.empty()) {
+                        std::wstring t = Lower(p.type);
+                        m = t == L"healing meter" ? L"healing" : t == L"threat meter" ? L"threat" : L"damage";
+                    }
+                    l.mode = m;
+                    l.meterRows = std::max(1, std::min(40, static_cast<int>(ToNumber(li.Prop(L"meter.rows"), 8))));
+                    line += L" (" + l.mode + L", " + std::to_wstring(l.meterRows) + L" rows)";
+                    break;
+                }
+                case Role::QuestList: {
+                    l.size = std::max(6.0, std::min(72.0, ToNumber(li.Prop(L"text.size"), 12)));
+                    std::wstring col = li.Prop(L"text.color");
+                    l.color = IsColor(col) ? col : L"#E6EDF3";
+                    line += L" (" + Num(l.size) + L" px)";
+                    break;
+                }
+                case Role::Button: {
+                    std::wstring a = Trim(li.Prop(L"button.action"));
+                    std::wstring low = Lower(a);
+                    if (low == L"open") {
+                        a = L"open:" + Trim(li.Prop(L"button.open"));   // picked in the "Opens" dropdown
+                        low = Lower(a);
+                    }
+                    if (low.compare(0, 5, L"open:") == 0) {
+                        l.action = L"open:" + Trim(a.substr(5));   // the parent is looked up after every parent is read
+                    } else if (low.empty()) {
+                        l.action = ButtonActionFromName(lname);
+                    } else if (ButtonActions().count(low)) {
+                        l.action = low;
+                    } else {
+                        d.warnings.push_back(label + L" does '" + a + L"', which is not a known button action; it opens the sUIte settings instead.");
+                        l.action = L"settings";
+                    }
+                    line += L" (" + l.action + L")";
+                    break;
+                }
+                case Role::Chat:
+                case Role::ChatInput:
+                case Role::MicroMenu:
+                case Role::Bags:
                     break;
                 case Role::Custom: {
                     l.code = li.Prop(L"code");
@@ -739,8 +1067,51 @@ Design BuildDesign(const Doc& doc, const std::wstring& name) {
                     break;
             }
             if (l.alpha < 1) line += L", opacity " + Percent(l.alpha) + (l.alpha <= 0 ? L" (invisible)" : L"");
+            if (!li.visible && pt.visible) line += l.disabled ? L", hidden: switched off in game" : L", hidden here but shown in game";
             lines.push_back(line);
+            if (l.role == Role::ActionBar) barLines.push_back({p.layers.size(), lines.size() - 1});
             p.layers.push_back(std::move(l));
+        }
+
+        // Action bars: a layer without actionbar.bar gets the next free bar, by drawing order: 1 for the first,
+        // 2 for the second... (pet or stance in a Pet Bar / Stance Bar parent).
+        {
+            const std::wstring t = Lower(p.type);
+            std::set<std::wstring> used;
+            for (const OutLayer& l : p.layers) {
+                if (l.role != Role::ActionBar || l.bar.empty()) continue;
+                if (used.count(l.bar)) d.warnings.push_back(L"Frame '" + pname + L"' has two action bar layers on bar " + l.bar + L"; they show the same buttons.");
+                used.insert(l.bar);
+            }
+            int index = 0;
+            for (OutLayer& l : p.layers) {
+                if (l.role != Role::ActionBar) continue;
+                ++index;
+                if (!l.bar.empty()) continue;
+                if (t == L"pet bar" && !used.count(L"pet")) l.bar = L"pet";
+                else if (t == L"stance bar" && !used.count(L"stance")) l.bar = L"stance";
+                else {
+                    for (int n = index; n <= 8 && l.bar.empty(); ++n) {
+                        if (!used.count(std::to_wstring(n))) l.bar = std::to_wstring(n);
+                    }
+                    for (int n = 1; n <= 8 && l.bar.empty(); ++n) {
+                        if (!used.count(std::to_wstring(n))) l.bar = std::to_wstring(n);
+                    }
+                    if (l.bar.empty()) {
+                        l.bar = L"8";
+                        d.warnings.push_back(L"'" + l.name + L"' in '" + pname + L"': every action bar 1-8 is already used; it shows bar 8 again.");
+                    }
+                }
+                used.insert(l.bar);
+            }
+            for (const auto& at : barLines) {   // the summary says which bar each layer became
+                const OutLayer& l = p.layers[at.first];
+                std::wstring& line = lines[at.second];
+                const std::wstring head = L"  " + l.name + L": " + RoleLabel(Role::ActionBar);
+                std::wstring what = L" (bar " + l.bar + L", " + std::to_wstring(l.buttons) + L" buttons";
+                if (l.rows > 1) what += L" in " + std::to_wstring(l.rows) + L" rows";
+                if (line.compare(0, head.size(), head) == 0) line.insert(head.size(), what + L")");
+            }
         }
 
         for (OutLayer& l : p.layers) {
@@ -788,15 +1159,31 @@ Design BuildDesign(const Doc& doc, const std::wstring& name) {
         else if (!p.unit.empty()) slots.insert(L"frame." + p.unit);
         for (const OutLayer& l : p.layers) {
             if (l.role == Role::Bar) slots.insert(l.source);
-            if (l.role == Role::ActionBar) slots.insert(L"actionbar");
+            if (l.role == Role::ActionBar) slots.insert(l.bar == L"pet" || l.bar == L"stance" ? L"actionbar." + l.bar : L"actionbar");
             if (l.role == Role::Map) slots.insert(L"minimap");
+            // the real Blizzard chat, micro buttons and bag buttons can only be in one place
+            if (l.role == Role::Chat) slots.insert(L"chat");
+            if (l.role == Role::MicroMenu) slots.insert(L"micromenu");
+            if (l.role == Role::Bags) slots.insert(L"bags");
         }
+        if (!p.skinFrames.empty()) slots.insert(L"skin." + p.skinFrames.front());
         p.slots.assign(slots.begin(), slots.end());
+        if (p.hideOthers) p.replaces = ReplacedFrames(p);
 
         std::wstring head = L"Frame '" + pname + L"' (" + p.type;
         if (!p.unit.empty() && p.group.empty()) head += L", follows " + p.unit;
         if (!p.group.empty()) head += L", " + std::to_wstring(p.groupCount) + L" " + p.group + L" cells";
-        if (p.offscreen) head += L", outside the page: hidden until opened, then centred";
+        if (!p.when.empty()) head += p.when == L"always" ? L", in party and raid" : L", only in a raid";
+        if (!p.skinFrames.empty()) {
+            head += L", skins " + p.skinFrames.front();
+            for (size_t i = 1; i < p.skinFrames.size(); ++i) head += L" / " + p.skinFrames[i];
+            head += p.skinStrip ? L" (its own art hidden)" : L" (keeps its own art)";
+        } else if (p.offscreen) {
+            head += L", outside the page: hidden until opened, then centred";
+        }
+        if (!p.hideOthers) head += L", Blizzard's own frames stay";
+        else if (!p.replaces.empty()) head += L", hides " + std::to_wstring(p.replaces.size()) + (p.replaces.size() == 1 ? L" Blizzard frame" : L" Blizzard frames");
+        if (!pt.visible) head += p.disabled ? L", hidden: switched off in game (can be turned on in the settings)" : L", hidden here but shown in game";
         head += L")";
         d.summary.push_back(head);
         d.summary.insert(d.summary.end(), lines.begin(), lines.end());
@@ -828,20 +1215,58 @@ Design BuildDesign(const Doc& doc, const std::wstring& name) {
         }
         p.links = mapped;
     }
+    // Buttons that open a parent: open:<tree id, id or name> becomes open:<exported parent id>.
+    for (OutParent& p : d.parents) {
+        for (OutLayer& l : p.layers) {
+            if (l.role != Role::Button || l.action.compare(0, 5, L"open:") != 0) continue;
+            const std::wstring target = l.action.substr(5);
+            const OutParent* found = nullptr;
+            uint64_t id = 0;
+            bool numeric = !target.empty();
+            for (wchar_t c : target) {
+                if (c < L'0' || c > L'9') { numeric = false; break; }
+                id = id * 10 + static_cast<uint64_t>(c - L'0');
+            }
+            if (numeric) {
+                auto it = parentIndexByTree.find(id);
+                if (it != parentIndexByTree.end()) found = &d.parents[it->second];
+            }
+            for (const OutParent& o : d.parents) {
+                if (!found && (o.id == target || Lower(o.name) == Lower(target))) found = &o;
+            }
+            if (found) {
+                // the summary line says which parent it opens
+                const std::wstring before = L"  " + l.name + L": " + RoleLabel(Role::Button) + L" (" + l.action + L")";
+                l.action = L"open:" + found->id;
+                for (std::wstring& s : d.summary) {
+                    if (s.compare(0, before.size(), before) == 0) {
+                        s.replace(0, before.size(), L"  " + l.name + L": button (opens '" + found->name + L"')");
+                        break;
+                    }
+                }
+            } else {
+                d.warnings.push_back(L"Button '" + l.name + L"' in '" + p.name + L"' opens '" + target +
+                                     L"', which is not an exported parent; it does nothing in game.");
+            }
+        }
+    }
     // A parent outside the page only appears when something opens it.
     for (const OutParent& p : d.parents) {
-        if (!p.offscreen || p.settingsWindow) continue;
+        if (!p.offscreen || p.settingsWindow || !p.skinFrames.empty()) continue;   // skins open with their Blizzard window
         bool linked = false;
         for (const OutParent& o : d.parents) {
             if (o.settingsWindow && std::find(o.links.begin(), o.links.end(), p.id) != o.links.end()) linked = true;
+            for (const OutLayer& l : o.layers) {
+                if (l.role == Role::Button && l.action == L"open:" + p.id) linked = true;
+            }
         }
         if (!linked) {
             d.warnings.push_back(L"Frame '" + p.name + L"' lies outside the page, so it is hidden until opened, but no "
-                                 L"Settings Window in this design links it. Link it in a Settings Window (settings.links) "
-                                 L"or move it onto the page.");
+                                 L"Settings Window or button in this design opens it. Link it in a Settings Window "
+                                 L"(settings.links), give a button the action open:<frame>, or move it onto the page.");
         }
     }
-    if (d.parents.empty()) d.errors.push_back(L"There is nothing to export: no visible frame has a visible shape.");
+    if (d.parents.empty()) d.errors.push_back(L"There is nothing to export: no frame has a visible shape.");
     return d;
 }
 

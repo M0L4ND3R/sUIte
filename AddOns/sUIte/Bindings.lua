@@ -510,8 +510,19 @@ local TOKENS = {
     end },
     ["clock.time"] = { poll = "slow", fn = function() return "%s", date and date("%H:%M") or "" end },
     ["clock.date"] = { poll = "slow", fn = function() return "%s", date and date("%d %b") or "" end },
-    ["meter.dps"] = { fn = function() return "" end },      -- no damage meter in this addon yet
-    ["meter.top"] = { fn = function() return "" end },
+    -- meters (Meter.lua)
+    ["meter.dps"] = { events = { "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }, poll = "slow", fn = function()
+        if S.Meter then return S.Meter.TextDps() end
+        return ""
+    end },
+    ["meter.top"] = { events = { "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }, poll = "slow", fn = function()
+        if S.Meter then return S.Meter.TextTop() end
+        return ""
+    end },
+    ["meter.title"] = { poll = "slow", fn = function()
+        if S.Meter then return S.Meter.TextTitle() end
+        return "%s", "Damage - Current"
+    end },
     ["threat.percent"] = { events = UNIT_EVENTS_THREAT, poll = "slow", fn = function()
         if not UnitExists("target") then return "" end
         local t = Threat("target")

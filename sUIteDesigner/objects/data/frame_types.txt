@@ -18,15 +18,49 @@ Bars/XP Bar|XP Bar|
 Bars/Reputation Bar|Reputation Bar|
 Bars/Buff Bar|Buff Bar|
 Bars/Debuff Bar|Debuff Bar|
+Bars/Micro Menu|Micro Menu|
+Bars/Bag Bar|Bag Bar|
 Widgets/Mini Map|Mini Map|
 Widgets/Detached Mini Map|Detached Mini Map|
 Widgets/Map|Map|
 Widgets/Quest Tracker|Quest Tracker|
 Widgets/Chat Widget|Chat Widget|
 Widgets/Damage Meter|Damage Meter|
+Widgets/Healing Meter|Healing Meter|
 Widgets/Threat Meter|Threat Meter|
 Widgets/Bags|Bags|
 Widgets/Clock|Clock|
 Widgets/Custom Element|Custom Element|
 Windows/Settings Window|Settings Window|
 Windows/Custom Window|Custom Window|
+Windows/Legacy Window|Legacy Window|
+Windows/Game Menu|Game Menu|
+Windows/Character Window|Character Window|
+Windows/Spellbook|Spellbook|
+Windows/Talents|Talents|
+Windows/Quest Log|Quest Log|
+Windows/Social Window|Social Window|
+Windows/Guild Window|Guild Window|
+Windows/Group Finder|Group Finder|
+Windows/PvP Window|PvP Window|
+Windows/Collections|Collections|
+Windows/Achievements|Achievements|
+Windows/Calendar|Calendar|
+Windows/Bag Window|Bag Window|
+Windows/Bank|Bank|
+Windows/Mail|Mail|
+Windows/Merchant|Merchant|
+Windows/Auction House|Auction House|
+Windows/Trade|Trade|
+Windows/Gossip|Gossip|
+Windows/Quest Dialog|Quest Dialog|
+Windows/Loot Window|Loot Window|
+Windows/Professions|Professions|
+Windows/Macros|Macros|
+Windows/Game Settings|Game Settings|
+Windows/Dungeon Journal|Dungeon Journal|
+Windows/Dressing Room|Dressing Room|
+Windows/Inspect|Inspect|
+Windows/Help|Help|
+Windows/Stable|Stable|
+Windows/Trainer|Trainer|

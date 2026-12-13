@@ -3,6 +3,6 @@ area=right.properties
 label=Use as
 id=layer_role
 prop=role
-options=Picture (plain shape)=;Text=text;Portrait=portrait;Elite / rare icon=elite;Cast icon (spell being cast)=casticon;Map=map;Mini map=minimap;Action bar row=actionbar;Buffs / auras row=aura;Custom Element (code)=custom
+options=Picture (plain shape)=;Text=text;Portrait=portrait;Elite / rare icon=elite;Cast icon (spell being cast)=casticon;Map=map;Mini map=minimap;Action bar row=actionbar;Buffs / auras row=aura;Chat messages=chat;Chat input line=chatinput;Quest list=questlist;Button=button;Micro menu=micromenu;Bag buttons=bags;Meter=meter;Custom Element (code)=custom
 scope=visual
 order=6

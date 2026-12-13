@@ -1,0 +1,6 @@
+kind=heading
+area=right.properties
+label=In game
+id=parent_ingame_heading
+scope=parent
+order=6

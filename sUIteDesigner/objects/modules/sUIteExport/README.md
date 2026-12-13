@@ -2,7 +2,21 @@
 
 Exports your design into the WoW Forever **sUIte** addon. In the game, you choose designs with `/suite designs`.
 
-**Status:** version 2.1.0, compiled to **`sUIteExport.suiplugin.dll`** in this folder. Restart the designer to load a new build. It was tested on 2026-12-12 with a stand-in host (silent mode, v6 and v7 snapshots, fake WoW folders with no addon, an older addon and an up-to-date one). It has not yet been run inside the real designer or checked in game.
+**Status:** version 2.2.0 (for sUIte 0.4.0), compiled to **`sUIteExport.suiplugin.dll`** in this folder. Restart the designer to load a new build. 2.2.0 was tested on 2026-12-13 with the stand-in host (silent mode, a format 7 test design with every new property, the four complete UIs from `presets/store`, older v4 and v6 files, the hidden-elements answer both ways); every `layout.lua` passed a Lua syntax check. It has not yet been run inside the real designer or checked in game.
+
+## New in 2.2.0
+
+Everything is added to format 2 (the format number stays 2; see `AddOns/sUIte/EXPORT_FORMAT.md` and `docs/props_v6.md`, "sUIte 0.4.0").
+
+- **Hidden elements**: frames and layers whose eye is closed are no longer left out. Before the Export window, the module asks "*A* and *B* are hidden here. Do you want to deactivate them in-game too?". Yes: they are written with `disabled = true` (built but off). No: they are exported as normal. Silent mode asks nothing and answers No; `--disable-hidden` answers Yes.
+- **Hide other elements like this** (`hide.others`, default on): `hideOthers = true/false` on every parent, and `replaces = {...}` only when it is on. The list of Blizzard frames per frame type follows the contract (Player Frame: PlayerFrame, plus the cast bar frames when the parent has a player cast bar; Action Bars: every Blizzard bar; Micro Menu, Bag Bar, XP Bar, Mini Map decorations, Quest Tracker, Buff Bar, Debuff Bar...). Action bar, micro menu, bag and chat layers in any parent add the frames they take over.
+- **Window skins**: `skin = { frames = {...}, strip = true/false }` for parents with `skin.frame`, or of a window type with a default (Character Window → CharacterFrame, Spellbook → PlayerSpellsFrame / SpellBookFrame, Map → WorldMapFrame, ...; the table is `kSkinDefaults` in `Build.cpp`). Such parents follow no unit, replace nothing, keep `offscreen = true` when drawn outside the page, and get the slot `skin.<first frame>`.
+- **Raid Frames**: `when = "raid"` or `"always"` (`group.when`).
+- **Action bars**: one layer = one Blizzard bar: `bar = 1..8 | "pet" | "stance"`, `buttons`, `rows`. Without `actionbar.bar` the layers get bars 1, 2, 3... in drawing order (`pet` / `stance` in a Pet Bar / Stance Bar parent). The parent's `actionbar.count` is not passed on any more; its `actionbar.buttons` is the layers' default.
+- **Auras**: `filter` (HARMFUL by default in a Debuff Bar parent or a layer named *debuff*), `count` (default: as many icons as fit in the box), `unit`.
+- **New layer kinds**: `chat`, `chatinput`, `questlist` (`size`, `color`), `button` (`action`; `open:<parent>` is written with the exported parent id), `micromenu`, `bags`; `meter` now has `mode` and `rows`.
+- **Slots** added: `chat`, `micromenu`, `bags`, `actionbar.pet`, `actionbar.stance`, `skin.<frame>`.
+- A Pet Bar parent no longer counts as the pet's unit frame (it used to replace PetFrame), and a Game Settings window is not a sUIte Settings Window.
 
 ## New in 2.1.0
 
@@ -18,6 +32,7 @@ Exports your design into the WoW Forever **sUIte** addon. In the game, you choos
 
 1. **The designer saves a snapshot.** The host writes the whole open design to `objects/cache/export_snapshot.suiDoc` and calls `suite.export` with two arguments: the snapshot path, and the design's saved file path (empty if it was never saved).
 2. **Read the snapshot.** The module reads every shape and the whole Frames/Layers tree from it: frame types, layer kinds, names and the properties you set in the designer (`bar.source`, `text.value`, `role`, `code`, `group.count`, `opacity`...), and the page size (format 7). It reads `.suiDoc` versions 4 to 7. No more guessing and no more questions per layer. If there is no snapshot (an older designer), it falls back to the shapes the plugin API reports, one picture layer each.
+   If any frame or layer has its eye closed, a Yes/No question comes first: switch them off in game too (`disabled = true`), or export them as normal.
 3. **The Export window** asks only two things:
    - **WoW Forever folder**: the game folder (Browse...). The module searches it for `Interface\AddOns\sUIte` by itself, in any sub-folder (for example `World of Warcraft\_forever_\`), ignoring upper/lower case. It skips big folders like `Data`, `Cache`, `Logs` and `WTF`, and stops after 7 levels. The status line says what it found and what Export will do with the addon: "sUIte is not installed in ... Export will install sUIte 0.3.0 there", "Found sUIte 0.2.0 ... Export will update it to 0.3.0", or "sUIte 0.3.0 is up to date".
    - **Design name**: the saved file's name to start with. The last name used for this file is remembered.
@@ -52,7 +67,7 @@ Nothing is deleted. Inside the installed `Designs\` folder nothing is overwritte
 
 ## What the module works out
 
-- **Parents** are the top-level frames of the tree. Hidden frames and layers are not exported. The parent's type gives its unit (Player Frame → `player`, Target of Target → `targettarget`, Party Frame → a group of `party1`–`4`...) and the Blizzard frames it replaces.
+- **Parents** are the top-level frames of the tree. Hidden frames and layers are exported switched off (`disabled = true`) or as normal, as answered in the question before the Export window. The parent's type gives its unit (Player Frame → `player`, Target of Target → `targettarget`, Party Frame → a group of `party1`–`4`...) and the Blizzard frames it replaces.
 - **Layers** are Visual Layers and Action Layers in their drawing order. A layer's role (`role` property, or the old name/type hints for older files) makes it a picture, bar, text, portrait, elite marker, minimap, action bar, aura, meter or custom code.
 - **Bars**: the closed shapes are the bar, and the open line in the Action Layer is the **Pathing line**. The bar is cut into 24–64 slices along that line (each slice is the bar clipped by lines at right angles to the path, and at corners by the angle's bisector), so the game can fill it along any curve. Without a Pathing line, it fills in one direction.
 - **Texts**: `text.value` templates with `{id}` tokens. Ids that aren't in `objects/data/text_sources.txt` give a warning (they show nothing in game).
@@ -64,7 +79,7 @@ Nothing is deleted. Inside the installed `Designs\` folder nothing is overwritte
 
 ## Silent test mode
 
-`suite.export <snapshot> <document> --silent --wow=<folder> --name=<name>` exports without any window and writes everything, including the report, to the host log (`logs/runtime.log`). It installs or updates the addon in `<folder>` like a normal export, and doesn't change the remembered settings in `sUIteExport.ini`. Used for automated tests: run them against fake WoW folders, never the real game. The 2026-12-12 test used a small stand-in host (a console program that loads the DLL, passes `get_app_root` and `log`, and calls `on_command("suite.export", ...)`) with a copy of the DLL outside the module folder.
+`suite.export <snapshot> <document> --silent --wow=<folder> --name=<name> [--disable-hidden]` exports without any window or question (hidden frames and layers are exported as normal, or with `disabled = true` with `--disable-hidden`) and writes everything, including the report, to the host log (`logs/runtime.log`). It installs or updates the addon in `<folder>` like a normal export, and doesn't change the remembered settings in `sUIteExport.ini`. Used for automated tests: run them against fake WoW folders, never the real game. The 2026-12-12 test used a small stand-in host (a console program that loads the DLL, passes `get_app_root` and `log`, and calls `on_command("suite.export", ...)`) with a copy of the DLL outside the module folder.
 
 ## Files
 

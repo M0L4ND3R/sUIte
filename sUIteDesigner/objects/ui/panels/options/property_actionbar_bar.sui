@@ -1,0 +1,9 @@
+kind=dropdown
+area=right.properties
+label=Action bar
+id=layer_actionbar_bar
+prop=actionbar.bar
+options=Next free bar (1, 2, 3 in order)=;Bar 1 (main bar)=1;Bar 2 (bottom left)=2;Bar 3 (bottom right)=3;Bar 4 (right)=4;Bar 5 (right 2)=5;Bar 6=6;Bar 7=7;Bar 8=8;Pet bar=pet;Stance bar=stance
+scope=visual
+when=role=actionbar
+order=9

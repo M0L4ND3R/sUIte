@@ -320,8 +320,10 @@ def obj_blob(oid, pid, lid, o):
 # white names, blue-grey guild lines and a gold level. Target frames are the player frames mirrored.
 def tok(unit, what): return "{uf.%s.%s}" % (unit, what)
 def health_texts(unit):
-    return (tok(unit, "health.current") + " " + tok(unit, "heal") + " " + tok(unit, "absorb") + " / " + tok(unit, "health.max"),
-            tok(unit, "health.percent"))
+    """The frames' health texts: "current / max" and the percent (incoming heal and shields are drawn on the bar)."""
+    return tok(unit, "health.current") + " / " + tok(unit, "health.max"), tok(unit, "health.percent")
+def health_heal_text(unit):
+    return tok(unit, "health.current") + " " + tok(unit, "heal") + " " + tok(unit, "absorb") + " / " + tok(unit, "health.max")
 
 def portrait(name, kind, l, t, r, b, unit, ring=True, ring_w=5.0):
     """A portrait (role=portrait) with a steel ring behind it (a slightly larger copy of the same shape)."""
@@ -640,10 +642,11 @@ def circled_frame(unit="player", elite=False, mode="full", xp=False):
         L.append(text("Level Text", cx + 56, cy - 18, xe - 10, cy + 4, tok(unit, "level") + " " + tok(unit, "class"), 17, "LEFT", LEVEL))
         if elite: L.append(elite_crest("Elite Icon", cx - 66, cy - 66, 13, unit))
         return L
-    L.append(text("Health Percent", cx + 6, ty0 + 1, cx + 80, ty1 - 1, hp, 14, "LEFT"))
-    L.append(text("Health Text", cx + 80, ty0 + 1, xe - 14, ty1 - 1, ht, 13, "RIGHT"))
-    L.append(text("Resource Percent", cx + 6, ry0, cx + 70, ry1, rp, 10, "LEFT", RES_TXT))
-    L.append(text("Resource Text", cx + 70, ry0, xe - 44, ry1, rt, 10, "RIGHT", RES_TXT))
+    # the numbers start past the top of the rings, on the straight runs, so they never sit on the bends
+    L.append(text("Health Percent", cx + 30, ty0 + 1, cx + 104, ty1 - 1, hp, 14, "LEFT"))
+    L.append(text("Health Text", cx + 104, ty0 + 1, xe - 14, ty1 - 1, ht, 13, "RIGHT"))
+    L.append(text("Resource Percent", cx + 30, ry0, cx + 94, ry1, rp, 10, "LEFT", RES_TXT))
+    L.append(text("Resource Text", cx + 94, ry0, xe - 44, ry1, rt, 10, "RIGHT", RES_TXT))
     nx = cx + 58
     L.append(text("Name Text", nx, cy - 44, xe - 60, cy - 22, tok(unit, "name"), 16, "LEFT"))
     if mode == "full": L.append(text("Guild Text", nx, cy - 23, xe - 60, cy - 9, tok(unit, "guild"), 11, "LEFT", SUB))
@@ -720,13 +723,13 @@ def party_frames():
     return L
 
 CLASS = [rgb("#FF7D0A"), rgb("#C79C6E"), rgb("#69CCF0"), rgb("#F0F0F0"), rgb("#FFF569"), rgb("#ABD473"), rgb("#9482C9"), rgb("#F58CBA"), rgb("#0070DE")]
-def raid_frames(cols=5, rows=5):
+def raid_frames(cols=5, rows=5, title=True):
     L = []
     W, H, G = 86, 42, 5
     tw, th = cols * (W + G) - G, rows * (H + G) - G
-    L.append(shape("Raid Plate", make_shape("rounded", -8, -26, tw + 8, th + 8, radius=8), PANEL_BOT, PANEL_EDGE, 1.2,
+    if title: L.append(shape("Raid Plate", make_shape("rounded", -8, -26, tw + 8, th + 8, radius=8), PANEL_BOT, PANEL_EDGE, 1.2,
                    props={"shape.kind": "rounded", "shape.radius": "8"}, grad=panel_grad(-26, th + 8)))
-    L.append(text("Raid Title", 0, -24, tw, -6, "Raid", 12, "LEFT", SUB))
+    if title: L.append(text("Raid Title", 0, -24, tw, -6, "Raid", 12, "LEFT", SUB))
     for r in range(rows):
         for c in range(cols):
             x, y = c * (W + G), r * (H + G); k = r * cols + c + 1
@@ -769,6 +772,92 @@ def arena_frames(n=3):
     L = []
     for i in range(1, n + 1): L += arena_cell(i, 0, (i - 1) * 70)
     return L
+
+# ---- compact raid cells, one per family. A group parent holds ONE cell: the addon builds the parent once per unit
+# (raid: count cells in columns of 5, 4 px apart) and swaps uf.raid.* for uf.raid1.* ... in each copy.
+RAID_W, RAID_H = 72, 36
+def raid_cell_blade(unit="raid", w=RAID_W, h=RAID_H):
+    """Blade raid cell: a Grid2-style cell with Blade cuts (top-right and bottom-left chamfers), a health blade with
+    the name and percent on it, a thin resource strip and the lit edge. No portrait."""
+    c = 7; L = []
+    L.append(shape("Plate", poly((0, 0), (w - c, 0), (w, c), (w, h), (c, h), (0, h - c)), PANEL_BOT, PANEL_EDGE, 1.2, grad=panel_grad(0, h)))
+    L.append(bar("Health Bar", poly((3, 3), (w - c - 1, 3), (w - 3, c + 1), (w - 3, h - 10), (3, h - 10)), (3, (h - 7) / 2), (w - 3, (h - 7) / 2),
+                 "uf.%s.health" % unit, HEALTH, props=dict(HP_PROPS)))
+    L.append(bar("Resource Bar", poly((3, h - 7), (w - 3, h - 7), (w - 3, h - 3), (7, h - 3)), (5, h - 5), (w - 3, h - 5), "uf.%s.power" % unit, MANA, props=dict(POWER_PROPS)))
+    L.append(stroke("Edge", Path().pt(16, 0).pt(w - c, 0).pt(w, c).nodes(closed=False), ACCENT, 1.5, cap=1))
+    L.append(text("Name Text", 4, 3, w - 6, 15, tok(unit, "name"), 10, "CENTER"))
+    L.append(text("Health Percent", 4, 14, w - 6, 26, tok(unit, "health.percent"), 10, "CENTER", rgb("#DDF5E2")))
+    return L
+
+def raid_cell_skewed(unit="raid", w=RAID_W, h=RAID_H):
+    """Skewed raid cell: the Blade cell on the Skewed slant: a parallelogram plate with a gold fin, parallelogram
+    health and resource bars, name and percent. No portrait."""
+    s = 9.0
+    def S(x, y): return (x + s * (h - y) / h, y)
+    def sr(x0, y0, x1, y1): return poly(S(x0, y0), S(x1, y0), S(x1, y1), S(x0, y1))
+    def st(name, x0, y0, x1, y1, value, size, align="CENTER", color=WHITE):
+        d = s * (h - (y0 + y1) / 2) / h; return text(name, x0 + d, y0, x1 + d, y1, value, size, align, color)
+    GOLDC = rgb("#E2B04A"); L = []
+    L.append(shape("Plate", sr(0, 0, w - s, h), PANEL_BOT, PANEL_EDGE, 1.2, grad=panel_grad(0, h)))
+    L.append(shape("Gold Fin", sr(2, 2, 5, h - 2), GOLDC, GOLD_D, 1.0, grad=grad_v(lighter(GOLDC, 0.3), GOLD_D, 2, h - 2)))
+    ym = (3 + h - 10) / 2
+    L.append(bar("Health Bar", sr(8, 3, w - s - 3, h - 10), S(8, ym), S(w - s - 3, ym), "uf.%s.health" % unit, HEALTH, props=dict(HP_PROPS)))
+    L.append(bar("Resource Bar", sr(8, h - 7, w - s - 3, h - 3), S(8, h - 5), S(w - s - 3, h - 5), "uf.%s.power" % unit, MANA, props=dict(POWER_PROPS)))
+    L.append(stroke("Edge", Path().pt(*S(14, 0)).pt(*S(w - s, 0)).nodes(closed=False), ACCENT, 1.5, cap=1))
+    L.append(st("Name Text", 8, 3, w - s - 4, 15, tok(unit, "name"), 10))
+    L.append(st("Health Percent", 8, 14, w - s - 4, 26, tok(unit, "health.percent"), 10, "CENTER", rgb("#DDF5E2")))
+    return L
+
+def raid_cell_arc(unit="raid", d=40):
+    """Arc raid cell: only a round portrait, the resource arc on its left and the health arc on its right
+    (both fill from the bottom up). No name, no level."""
+    r = d / 2; cx = cy = r; L = []
+    L.append(param("Ring Channel", "circle", 0, 0, d, d, rgb("#0A0E13"), PANEL_EDGE, 1.0, grad=panel_grad(0, d, 0.95)))
+    n, s0, e0 = arc_band(cx, cy, r - 5.5, r - 1.5, 105, 255, "round", "round")
+    L.append(bar("Resource Arc", n, s0, e0, "uf.%s.power" % unit, MANA, grad=radial(MANA, cx, cy, r - 5.5, r - 1.5), props=dict(POWER_PROPS)))
+    n, s0, e0 = arc_band(cx, cy, r - 6, r - 1.5, 75, -75, "round", "round")
+    L.append(bar("Health Arc", n, s0, e0, "uf.%s.health" % unit, HEALTH, grad=radial(HEALTH, cx, cy, r - 6, r - 1.5), props=dict(HP_PROPS)))
+    L.append(stroke("Edge", Path().arc(cx, cy, r + 1.5, r + 1.5, 248, 292).nodes(closed=False), ACCENT, 1.5, cap=0))
+    L += portrait("Portrait", "circle", cx - (r - 8), cy - (r - 8), cx + (r - 8), cy + (r - 8), unit, ring_w=1.5)
+    return L
+
+def raid_cell_circled(unit="raid", w=RAID_W, h=RAID_H):
+    """Circled raid cell: a round portrait with the resource ring and the health ring wrapped (almost) all the way
+    round it, nearly meeting themselves at the bottom; name and percent beside it on a pill plate."""
+    r = h / 2; cx = cy = r; L = []
+    L.append(param("Plate", "recle", 0, 0, w, h, PANEL_BOT, PANEL_EDGE, 1.2, grad=panel_grad(0, h)))
+    L.append(stroke("Edge", Path().pt(r, 0).pt(w - r, 0).nodes(closed=False), ACCENT, 1.5, cap=1))
+    L.append(param("Ring Channel", "circle", 0.5, 0.5, h - 0.5, h - 0.5, rgb("#0A0E13"), rgb("#1C2530"), 1.0))
+    def ring(name, r0, r1, a0, a1, source, color, props):
+        # the ends nearly meet, so the Pathing line follows the ring (start cap -> round -> end cap), not a short chord
+        n, s0, e0 = arc_band(cx, cy, r0, r1, a0, a1, "round", "round")
+        B = bar(name, n, s0, e0, source, color, grad=wrap_grad(color, cx, cy, r0, r1), props=props)
+        rm = (r0 + r1) / 2
+        B["line"] = [s0] + [arc_point(cx, cy, rm, a0 + (a1 - a0) * k / 24) for k in range(25)] + [e0]
+        return B
+    L.append(ring("Health Ring", r - 4.5, r - 1, 102, 438, "uf.%s.health" % unit, HEALTH, dict(HP_PROPS)))
+    L.append(ring("Resource Ring", r - 8, r - 5.5, 106, 434, "uf.%s.power" % unit, MANA, dict(POWER_PROPS)))
+    L += portrait("Portrait", "circle", cx - (r - 9.5), cy - (r - 9.5), cx + (r - 9.5), cy + (r - 9.5), unit, ring_w=1.0)
+    L.append(text("Name Text", h + 1, 4, w - 6, 17, tok(unit, "name"), 10, "LEFT"))
+    L.append(text("Health Percent", h + 1, 18, w - 6, 31, tok(unit, "health.percent"), 10, "LEFT", rgb("#DDF5E2")))
+    return L
+
+RAID_CELLS = {"Blade": raid_cell_blade, "Arc": raid_cell_arc, "Skewed": raid_cell_skewed, "Circled": raid_cell_circled}
+
+def gear_nodes(cx, cy, r, teeth=8):
+    """A gear (cog) outline: teeth trapezoids round a root circle."""
+    p = 360.0 / teeth; pts = []
+    for i in range(teeth):
+        a = i * p - 90
+        for rad, da in ((r * 0.72, -0.30), (r, -0.15), (r, 0.15), (r * 0.72, 0.30)):
+            pts.append(arc_point(cx, cy, rad, a + da * p))
+    return poly(*pts)
+
+def settings_gear(cx, cy, r, edge=ACCENT, name="Settings Button"):
+    """The settings button: a gear (role=button, button.action=settings) with a dark hub on top."""
+    return [shape(name, gear_nodes(cx, cy, r), STEEL_A, edge, 1.2, props={"role": "button", "button.action": "settings"},
+                  grad=grad_v(lighter(STEEL_A, 0.25), STEEL_B, cy - r, cy + r)),
+            param(name + " Hub", "circle", cx - r * 0.36, cy - r * 0.36, cx + r * 0.36, cy + r * 0.36, rgb("#141A22"), INK, 1.0)]
 
 # ================================================================== bars on their own (Bars menu)
 def bar_shape(kind, W, H):
@@ -858,17 +947,21 @@ def world_map(x=510, y=170, w=900, h=640):
     L.append(text("Coordinates Text", x + 16, y + h - 36, x + w - 16, y + h - 8, "{map.coords}", 13, "RIGHT", SUB))
     return L
 
-def quest_tracker(x=1600, y=330, w=300):
-    L = [plate("Backdrop", poly((x, y), (x + w, y), (x + w, y + 132), (x + 16, y + 132), (x, y + 116)), y, y + 132, o=0.80)]
+def quest_tracker(x=1600, y=300, w=260, h=420):
+    L = [plate("Backdrop", poly((x, y), (x + w, y), (x + w, y + h), (x + 16, y + h), (x, y + h - 16)), y, y + h, o=0.80)]
     L.append(shape("Header Plate", poly((x, y), (x + w, y), (x + w, y + 30), (x + 22, y + 30)), rgb("#1B2531"), PANEL_EDGE, 1.2,
                    grad=grad_h(darker(GOLD, 0.55), rgb("#18212B"), x, x + w)))
-    L.append(stroke("Gold Edge", Path().pt(x + 2, y + 36).pt(x + 2, y + 112).nodes(closed=False), GOLD, 3.0, cap=1))
+    L.append(stroke("Gold Edge", Path().pt(x + 2, y + 36).pt(x + 2, y + h - 20).nodes(closed=False), GOLD, 3.0, cap=1))
     L.append(text("Header Text", x + 26, y + 3, x + 200, y + 27, "Quests", 14, "LEFT", LEVEL))
     L.append(text("Quest Count Text", x + 180, y + 3, x + w - 10, y + 27, "{quest.count}", 12, "RIGHT", SUB))
-    L.append(text("Quest Name Text", x + 14, y + 40, x + w - 10, y + 62, "{quest.title}", 14, "LEFT", LEVEL))
-    L.append(text("Objective Text", x + 24, y + 64, x + w - 10, y + 84, "- {quest.objective}", 12, "LEFT", rgb("#E6EDF3")))
-    L.append(text("Zone Text", x + 14, y + 92, x + w - 10, y + 110, "{map.zone}", 11, "LEFT", DIM))
+    L.append(quest_list("Quest List", x + 10, y + 36, x + w - 4, y + h - 6))
     return L
+
+def quest_list(name, x0, y0, x1, y1, size=12):
+    """role=questlist: the scrollable list of every quest in the log (grouped by zone, objectives under each title)."""
+    return shape(name, rect(x0, y0, x1, y1), rgb("#0A0D11"), rgb("#1E2834"), 1.0,
+                 props={"role": "questlist", "text.size": str(size), "text.color": "#E6EDF3"},
+                 grad=grad_v(rgb("#0A0D11"), rgb("#0A0D11"), y0, y1, o0=0.15, o1=0.45))
 
 def chat(x=16, y=742, w=470, h=250):
     L = []
@@ -876,38 +969,36 @@ def chat(x=16, y=742, w=470, h=250):
     L.append(stroke("Edge Light", Path().pt(x, y + 30).pt(x + w - 24, y + 30).pt(x + w, y + 54).nodes(closed=False), ACCENT, 1.5, cap=1))
     L.append(shape("Tab", poly((x, y + 4), (x + 118, y + 4), (x + 140, y + 30), (x, y + 30)), rgb("#1B2531"), PANEL_EDGE, 1.2,
                    grad=grad_v(rgb("#34506B"), rgb("#1A2532"), y + 4, y + 30)))
-    L.append(text("Tab Text", x + 10, y + 6, x + 118, y + 29, "{chat.tab}", 13, "LEFT", WHITE))
-    L.append(shape("Message Area", rect(x + 8, y + 40, x + w - 8, y + h - 44), rgb("#0A0D11"), rgb("#1E2834"), 1.0,
+    L.append(shape("Chat", rect(x + 8, y + 40, x + w - 8, y + h - 44), rgb("#0A0D11"), rgb("#1E2834"), 1.0, props={"role": "chat"},
                    grad=grad_v(rgb("#0A0D11"), rgb("#0A0D11"), y + 40, y + h - 44, o0=0.35, o1=0.7)))
-    L.append(text("Last Message Text", x + 14, y + h - 72, x + w - 14, y + h - 50, "{chat.channel} {chat.last}", 13, "LEFT", rgb("#FFD7A0")))
-    L.append(param("Input Line", "recle", x + 8, y + h - 36, x + w - 8, y + h - 8, rgb("#18212B"), PANEL_EDGE, 1.2,
+    L.append(param("Input Line", "recle", x + 8, y + h - 36, x + w - 8, y + h - 8, rgb("#18212B"), PANEL_EDGE, 1.2, props={"role": "chatinput"},
                    grad=grad_v(rgb("#202B37"), rgb("#141A22"), y + h - 36, y + h - 8)))
     return L
 
 def aura_row(name, x, y, count, size=34, debuff=False):
-    w = count * (size + 3) + 3
-    L = [shape(name, rect(x, y, x + w, y + size + 6), rgb("#10151B"), rgb("#7A2A2A") if debuff else PANEL_EDGE, 1.2,
-               props={"role": "aura", "aura.count": str(count)}, grad=panel_grad(y, y + size + 6, 0.75))]
+    """role=aura: one row of icons, box height = icon size. aura.filter HELPFUL (buffs) or HARMFUL (debuffs)."""
+    w = count * (size + 3) - 3
+    L = [shape(name, rect(x, y, x + w, y + size), rgb("#10151B"), rgb("#7A2A2A") if debuff else PANEL_EDGE, 1.2,
+               props={"role": "aura", "aura.filter": "HARMFUL" if debuff else "HELPFUL", "aura.count": str(count)}, grad=panel_grad(y, y + size, 0.75))]
     return L
 
-def damage_meter(x=1560, y=790, w=340):
-    rows = [("1. Aileena", "1234.5", 1.0), ("2. Brakka", "1102.8", 0.89), ("3. Ilyra", "968.0", 0.78), ("4. Thaelis", "811.4", 0.66), ("5. Durn", "640.2", 0.52), ("6. Nightpaw", "402.9", 0.33)]
-    rh, gap = 22, 4; h = 40 + len(rows) * (rh + gap) + 8
+METER_COLOR = {"damage": THREAT, "healing": HEALTH, "dps": rgb("#E8853F"), "hps": rgb("#3CC8A0"), "taken": rgb("#B03A68"), "threat": rgb("#D9423A")}
+def meter_layer(name, x0, y0, x1, y1, mode="damage", rows=8):
+    """role=meter: the addon draws the rows (class-coloured bars, name left, value right) in this box."""
+    return shape(name, rect(x0, y0, x1, y1), rgb("#0A0D11"), rgb("#1E2834"), 1.0, props={"role": "meter", "meter.mode": mode, "meter.rows": str(rows)},
+                 grad=grad_v(rgb("#0A0D11"), rgb("#0A0D11"), y0, y1, o0=0.35, o1=0.6))
+
+def damage_meter(x=1560, y=790, w=340, mode="damage", rows=8):
+    h = 40 + rows * 22 + 8
     L = [plate("Backdrop", poly((x, y), (x + w, y), (x + w, y + h), (x + 18, y + h), (x, y + h - 18)), y, y + h, o=0.85)]
     L.append(shape("Header Plate", poly((x, y), (x + w, y), (x + w, y + 30), (x + 18, y + 30)), rgb("#1B2531"), PANEL_EDGE, 1.2,
-                   grad=grad_h(darker(THREAT, 0.5), rgb("#18212B"), x, x + w)))
-    L.append(text("Title Text", x + 22, y + 3, x + 200, y + 27, "Damage Done", 14, "LEFT"))
-    L.append(text("My DPS Text", x + 180, y + 3, x + w - 10, y + 27, "{meter.dps}", 12, "RIGHT", SUB))
-    for i, (who, val, v) in enumerate(rows):
-        yy = y + 38 + i * (rh + gap)
-        col = mix(rgb("#E8553F"), rgb("#B03A68"), i / 5)
-        L.append(bar("Row %d" % (i + 1), poly((x + 10, yy), (x + w - 10, yy), (x + w - 16, yy + rh), (x + 10, yy + rh)), (x + 10, yy + rh / 2), (x + w - 13, yy + rh / 2),
-                     "meter.row", col, preview=v, props={"bar.heal": "0", "bar.absorb": "0"}))
-        L.append(text("Row %d Name" % (i + 1), x + 16, yy + 1, x + 220, yy + rh - 1, who, 12, "LEFT"))
-        L.append(text("Row %d Value" % (i + 1), x + 200, yy + 1, x + w - 20, yy + rh - 1, val, 12, "RIGHT"))
+                   grad=grad_h(darker(METER_COLOR.get(mode, THREAT), 0.5), rgb("#18212B"), x, x + w)))
+    L.append(text("Title Text", x + 22, y + 3, x + 220, y + 27, "{meter.title}", 14, "LEFT"))
+    if mode in ("damage", "dps"): L.append(text("My DPS Text", x + 200, y + 3, x + w - 10, y + 27, "{meter.dps}", 12, "RIGHT", SUB))
+    L.append(meter_layer("Meter", x + 8, y + 36, x + w - 8, y + h - 8, mode, rows))
     return L
 
-def threat_meter(cx=1260, cy=640):
+def threat_gauge(cx=1260, cy=640):
     L = [param("Backdrop", "circle", cx - 62, cy - 62, cx + 62, cy + 62, PANEL_BOT, PANEL_EDGE, 1.5, grad=panel_grad(cy - 62, cy + 62, 0.9))]
     n, s, e = arc_band(cx, cy, 44, 56, 135, 405)
     L.append(bar("Threat Gauge", n, s, e, "threat.percent", THREAT, grad=radial(THREAT, cx, cy, 44, 56)))
@@ -916,13 +1007,28 @@ def threat_meter(cx=1260, cy=640):
     L.append(text("Label Text", cx - 40, cy + 36, cx + 40, cy + 54, "THREAT", 10, "CENTER", DIM))
     return L
 
-def action_bars(count=1, x=684, y=1020, w=552, h=48, buttons=12, name="Action Bar"):
+def actionbar_layer(name, x0, y0, x1, y1, bar_id, buttons=12, rows=1, radius=6):
+    """role=actionbar: ONE Blizzard bar (actionbar.bar 1-8, pet or stance); the buttons are laid out in the box
+    (rows x ceil(buttons/rows), square, size from the box). The slots take the shape's fill colour in the preview."""
+    return param(name, "rounded", x0, y0, x1, y1, rgb("#7A93AE"), PANEL_EDGE, 1.2, radius=radius,
+                 props={"role": "actionbar", "actionbar.bar": str(bar_id), "actionbar.buttons": str(buttons), "actionbar.rows": str(rows)},
+                 grad=panel_grad(y0, y1, 0.9))
+
+def action_bars(count=1, x=684, y=1030, w=552, h=46, buttons=12, name="Action Bar", bars=None):
+    """count bars stacked upwards from y; bars = the Blizzard bar of each (default 1, 2, 3, ...)."""
     L = []
+    bars = bars or list(range(1, count + 1))
     for i in range(count):
         yy = y - i * (h + 6)
-        # the plate is drawn with the dark gradient; the button slots take the shape's own (fill) colour
-        L.append(param("%s %d" % (name, i + 1), "rounded", x, yy, x + w, yy + h, rgb("#7A93AE"), PANEL_EDGE, 1.2, radius=8,
-                       props={"role": "actionbar", "actionbar.buttons": str(buttons)}, grad=panel_grad(yy, yy + h, 0.9)))
+        L.append(actionbar_layer("%s %s" % (name, bars[i]) if name == "Action Bar" else name, x, yy, x + w, yy + h, bars[i], buttons))
+    return L
+
+def micro_menu(x=930, y=1032, w=300, h=44):
+    """role=micromenu: the real micro buttons are moved into the box in one row."""
+    L = [plate("Plate", make_shape("rounded", x - 4, y - 3, x + w + 4, y + h + 3, radius=8), y - 3, y + h + 3)]
+    L[-1]["props"].update({"shape.kind": "rounded", "shape.radius": "8"})
+    L.append(shape("Micro Menu", rect(x + 2, y + 2, x + w - 2, y + h - 2), rgb("#10151B"), PANEL_EDGE, 1.0, props={"role": "micromenu"},
+                   grad=panel_grad(y, y + h, 0.6)))
     return L
 
 def xp_bar(x=560, y=1056, w=800, h=18):
@@ -953,13 +1059,12 @@ def clock(x=1716, y=290):
     L.append(text("Date Text", x + 70, y + 3, x + 124, y + 33, "{clock.date}", 11, "CENTER", SUB))
     return L
 
-def bags(x=1640, y=1018):
-    L = [plate("Bag Plate", poly((x + 14, y), (x + 268, y), (x + 268, y + 52), (x, y + 52), (x, y + 14)), y, y + 52)]
-    for i in range(5):
-        bx = x + 10 + i * 44
-        L.append(param("Bag %d" % (i + 1), "squircle", bx, y + 8, bx + 38, y + 44, rgb("#3B3127"), rgb("#8C7046"), 1.5,
-                       grad=grad_v(rgb("#6A5236"), rgb("#2A2118"), y + 8, y + 44)))
-    L.append(text("Free Slots Text", x + 226, y + 6, x + 266, y + 46, "{bags.free}", 11, "CENTER", SUB))
+def bags(x=1250, y=1030):
+    """Bag Bar: role=bags (the real bag buttons in one row, backpack last) and the free slots."""
+    L = [plate("Bag Plate", poly((x + 14, y), (x + 296, y), (x + 296, y + 48), (x, y + 48), (x, y + 14)), y, y + 48)]
+    L.append(shape("Bags", rect(x + 6, y + 3, x + 252, y + 45), rgb("#3B3127"), rgb("#8C7046"), 1.0, props={"role": "bags"},
+                   grad=grad_v(rgb("#4A3A28"), rgb("#1E1812"), y + 3, y + 45, o0=0.6, o1=0.6)))
+    L.append(text("Free Slots Text", x + 252, y + 6, x + 294, y + 42, "{bags.free}", 10, "CENTER", SUB))
     return L
 
 CUSTOM_CODE = ("-- Custom Element. 'frame' is this element's frame (the size of its shape).\n"
@@ -1000,6 +1105,38 @@ def window(x, y, w, h, title, settings=False):
         L += button("Cancel Button", x + w - 120, y + h - 50, x + w - 14, y + h - 16, rgb("#4A5260"), "Cancel", 13)
     else:
         L.append(shape("Content Panel", rect(x + 12, y + 58, x + w - 12, y + h - 12), rgb("#0E131A"), rgb("#222C38"), 1.0, grad=panel_grad(y + 58, y + h - 12, 0.8)))
+    return L
+
+# Blizzard windows a skin parent can cover (contract 0.4, section 3): type, title, usual Blizzard size (w, h).
+# The addon stretches the skin over the Blizzard window, so the aspect is what matters. skin.frame stays empty:
+# the exporter fills the default frame names for the type.
+WINDOW_SKINS = [
+    ("Game Menu", "Game Menu", 200, 300), ("Character Window", "Character", 338, 424), ("Spellbook", "Spellbook", 338, 424),
+    ("Talents", "Talents", 384, 512), ("Legacy Window", "Legacy", 400, 300), ("Quest Log", "Quest Log", 384, 512),
+    ("Social Window", "Social", 338, 424), ("Guild Window", "Guild & Communities", 814, 426), ("Group Finder", "Group Finder", 563, 428),
+    ("PvP Window", "Player vs. Player", 563, 428), ("Collections", "Collections", 703, 606), ("Achievements", "Achievements", 768, 500),
+    ("Calendar", "Calendar", 680, 520), ("Bag Window", "Bags", 360, 400), ("Bank", "Bank", 386, 434), ("Mail", "Mail", 338, 424),
+    ("Merchant", "Merchant", 338, 424), ("Auction House", "Auction House", 800, 538), ("Trade", "Trade", 338, 424),
+    ("Gossip", "Gossip", 338, 424), ("Quest Dialog", "Quest", 338, 424), ("Loot Window", "Loot", 200, 250),
+    ("Professions", "Professions", 384, 512), ("Macros", "Macros", 338, 424), ("Game Settings", "Options", 1000, 700),
+    ("Dungeon Journal", "Dungeon Journal", 800, 496), ("Dressing Room", "Dressing Room", 338, 424), ("Inspect", "Inspect", 338, 424),
+    ("Help", "Help", 640, 512), ("Stable", "Stable", 338, 424), ("Trainer", "Trainer", 338, 424),
+]
+
+def window_skin(x, y, w, h, title):
+    """A window skin (drawn outside the page): the plate, a title bar with the title, a lit edge, a "Close"
+    decoration (the Blizzard close button stays on top of it) and the inset where the Blizzard content sits."""
+    th = 22 if h < 320 else 26
+    L = [plate("Background", make_shape("rounded", x, y, x + w, y + h, radius=10), y, y + h, o=0.97)]
+    L[-1]["props"].update({"shape.kind": "rounded", "shape.radius": "10"})
+    L.append(shape("Title Bar", poly((x + 6, y + 5), (x + w - 6, y + 5), (x + w - 6, y + 5 + th), (x + 24, y + 5 + th), (x + 6, y + 5 + th - 12)),
+                   rgb("#1B2531"), PANEL_EDGE, 1.2, grad=grad_h(rgb("#2D4560"), rgb("#18212B"), x, x + w)))
+    L.append(stroke("Title Light", Path().pt(x + 24, y + 5 + th).pt(x + w - 6, y + 5 + th).nodes(closed=False), ACCENT, 1.5))
+    L.append(text("Title Text", x + 28, y + 6, x + w - 34, y + 4 + th, title, 13, "LEFT"))
+    L.append(param("Close", "circle", x + w - 27, y + 8, x + w - 9, y + 26, rgb("#A83A3A"), darker(rgb("#A83A3A"), 0.5), 1.2,
+                   grad=grad_v(lighter(rgb("#A83A3A"), 0.25), darker(rgb("#A83A3A"), 0.25), y + 8, y + 26)))
+    L.append(shape("Content Inset", rect(x + 8, y + th + 12, x + w - 8, y + h - 8), rgb("#0E131A"), rgb("#222C38"), 1.0,
+                   grad=panel_grad(y + th + 12, y + h - 8, 0.7)))
     return L
 
 # ================================================================== icons
@@ -1048,10 +1185,14 @@ def catalogue():
     add(F + "11 Focus Target", "Focus Target", "Focus Target Frame", at(shard_frame("focustarget", elite=True), 330, 560))
     add(F + "12 Pet Frame", "Pet Frame", "Pet Frame", at(pet_frame("pet"), 430, 900))
     G = "1 Frames/2 Group Frames/"
-    add(G + "1 Party Frames (5 cells)", "Party Frames", "Party Frames", at(party_frames(), 20, 300), group_count="4")
-    add(G + "2 Raid Frames (5 x 5)", "Raid Frames", "Raid Frames", at(raid_frames(5, 5), 20, 520), group_count="25")
-    add(G + "3 Boss Frames (4)", "Boss Frames", "Boss Frames", at(boss_frames(4), 1560, 250), group_count="4")
-    add(G + "4 Arena Frames (3)", "Arena Frames", "Arena Frames", at(arena_frames(3), 1600, 560), group_count="3")
+    # A group parent is ONE cell: the addon builds it once per unit (party/boss/arena in a column, raid in columns of 5).
+    add(G + "1 Party Frames (one cell, 4 members)", "Party Frames", "Party Frames", at(party_cell("party1", 0, 0), 20, 300), group_count="4")
+    add(G + "2 Raid Frames (one cell, 40 members)", "Raid Frames", "Raid Frames", at(raid_frames(1, 1, title=False), 20, 520), group_count="40", group_when="raid")
+    for k, style in enumerate(["Blade", "Arc", "Skewed", "Circled"]):
+        add(G + "%d Raid Frames - %s (compact cell)" % (k + 3, style), "Raid Frames", "Raid Frames", at(RAID_CELLS[style](), 20, 520),
+            group_count="40", group_when="raid")
+    add(G + "7 Boss Frames (one cell, 4 bosses)", "Boss Frames", "Boss Frames", at(boss_cell(1, 0, 0), 1560, 250), group_count="4")
+    add(G + "8 Arena Frames (one cell, 3 enemies)", "Arena Frames", "Arena Frames", at(arena_cell(1, 0, 0), 1600, 560), group_count="3")
 
     # ---- 2 Bars (layers into the selected parent)
     sizes = {"Health": (260, 26), "Resource": (260, 16), "Cast": (260, 18), "Threat": (160, 10), "XP": (400, 10), "Rested XP": (400, 10), "Reputation": (400, 8)}
@@ -1101,7 +1242,7 @@ def catalogue():
     t(T + "05 Health # Text", "Health Text", tok(u, "health"), 160, 20, 13, "RIGHT")
     t(T + "06 Health % Text", "Health Percent", tok(u, "health.percent"), 60, 20, 13, "CENTER")
     t(T + "07 Health # and % Text", "Health Text", tok(u, "health.full"), 200, 20, 13, "RIGHT")
-    t(T + "08 Health with Heal and Shield Text", "Health Text", health_texts(u)[0], 220, 20, 13, "RIGHT")
+    t(T + "08 Health with Heal and Shield Text", "Health Text", health_heal_text(u), 220, 20, 13, "RIGHT")
     t(T + "09 Health % with Heal and Shield Text", "Health Percent", tok(u, "health.percent") + " ( " + tok(u, "heal.percent") + " " + tok(u, "absorb.percent") + " )", 160, 20, 13, "CENTER")
     t(T + "10 Health Missing Text", "Health Missing", tok(u, "health.deficit"), 80, 20, 13, "RIGHT", rgb("#FF6B6B"))
     t(T + "11 Resource # Text", "Resource Text", tok(u, "power"), 140, 18, 12, "RIGHT", rgb("#CFE0FF"))
@@ -1152,28 +1293,41 @@ def catalogue():
     add(W + "2 Quest Tracker", "Quest Tracker", "Quest Tracker", quest_tracker())
     add(W + "3 Chat", "Chat", "Chat Widget", chat())
     B = W + "4 Bars/"
-    add(B + "1 Action Bars (1 bar)", "Action Bars", "Action Bars", action_bars(1), actionbar_count="1", actionbar_buttons="12")
-    add(B + "2 Action Bars (3 bars)", "Action Bars", "Action Bars", action_bars(3), actionbar_count="3", actionbar_buttons="12")
-    add(B + "3 Pet Bar", "Pet Bar", "Pet Bar", action_bars(1, 750, 900, 356, 38, 10, "Pet Bar"), actionbar_count="1", actionbar_buttons="10")
-    add(B + "4 Stance Bar", "Stance Bar", "Stance Bar", action_bars(1, 684, 948, 146, 38, 4, "Stance Bar"), actionbar_count="1", actionbar_buttons="4")
-    add(B + "5 Cast Bar", "Cast Bar", "Cast Bar", cast_bar())
-    add(B + "6 XP Bar (with rested XP)", "XP Bar", "XP Bar", xp_bar())
-    add(B + "7 Reputation Bar", "Reputation Bar", "Reputation Bar", rep_bar())
-    add(B + "8 Buffs (row of 12)", "Buffs", "Buff Bar", aura_row("Buffs", 1180, 16, 12))
-    add(B + "9 Buffs (two rows)", "Buffs", "Buff Bar", aura_row("Buffs Row 1", 1180, 16, 12) + aura_row("Buffs Row 2", 1180, 60, 12))
-    add(B + "10 Debuffs (row of 8)", "Debuffs", "Debuff Bar", aura_row("Debuffs", 1180, 110, 8, 40, debuff=True))
-    add(W + "5 Damage Meter", "Damage Meter", "Damage Meter", damage_meter())
-    add(W + "6 Threat Meter", "Threat Meter", "Threat Meter", threat_meter())
-    add(W + "7 Clock", "Clock", "Clock", clock())
-    add(W + "8 Bags", "Bags", "Bags", bags())
+    # one actionbar layer per Blizzard bar (actionbar.bar), no parent-level actionbar.count
+    add(B + "01 Action Bars (bar 1)", "Action Bars", "Action Bars", action_bars(1))
+    add(B + "02 Action Bars (bars 1, 2, 3)", "Action Bars", "Action Bars", action_bars(3))
+    add(B + "03 Side Action Bars (bars 4 and 5)", "Side Action Bars", "Action Bars",
+        [actionbar_layer("Action Bar 5", 1818, 300, 1864, 852, 5, 12, 12), actionbar_layer("Action Bar 4", 1868, 300, 1914, 852, 4, 12, 12)])
+    add(B + "04 Pet Bar", "Pet Bar", "Pet Bar", [actionbar_layer("Pet Bar", 684, 940, 995, 972, "pet", 10)])
+    add(B + "05 Stance Bar", "Stance Bar", "Stance Bar", [actionbar_layer("Stance Bar", 1010, 940, 1259, 972, "stance", 8)])
+    add(B + "06 Micro Menu", "Micro Menu", "Micro Menu", micro_menu())
+    add(B + "07 Bag Bar", "Bag Bar", "Bag Bar", bags())
+    add(B + "08 Cast Bar", "Cast Bar", "Cast Bar", cast_bar())
+    add(B + "09 XP Bar (with rested XP)", "XP Bar", "XP Bar", xp_bar())
+    add(B + "10 Reputation Bar", "Reputation Bar", "Reputation Bar", rep_bar())
+    add(B + "11 Buffs (row of 12)", "Buffs", "Buff Bar", aura_row("Buffs", 1380, 10, 12, 24))
+    add(B + "12 Debuffs (row of 8)", "Debuffs", "Debuff Bar", aura_row("Debuffs", 1456, 56, 8, 28, debuff=True))
+    MT = W + "5 Meters/"
+    add(MT + "1 Damage Meter", "Damage Meter", "Damage Meter", damage_meter(1560, 790, 340, "damage"))
+    add(MT + "2 Healing Meter", "Healing Meter", "Healing Meter", damage_meter(1560, 790, 340, "healing"))
+    add(MT + "3 DPS Meter", "DPS Meter", "Damage Meter", damage_meter(1560, 790, 340, "dps"))
+    add(MT + "4 HPS Meter", "HPS Meter", "Healing Meter", damage_meter(1560, 790, 340, "hps"))
+    add(MT + "5 Damage Taken Meter", "Damage Taken", "Damage Meter", damage_meter(1560, 790, 340, "taken"))
+    add(MT + "6 Threat Meter", "Threat Meter", "Threat Meter", damage_meter(1560, 560, 300, "threat", 5))
+    add(MT + "7 Threat Gauge", "Threat Gauge", "Threat Meter", threat_gauge())
+    add(W + "6 Clock", "Clock", "Clock", clock())
 
     # ---- 6 Windows
     add("6 Windows/1 Settings Window", "Settings Window", "Settings Window", window(660, 220, 620, 600, "sUIte Settings", settings=True),
         settings_sections=";".join(["settings.unit.frames.player.frame", "settings.unit.frames.target.frame", "settings.unit.frames.focus.frame",
                                     "settings.unit.frames.party.frames", "settings.bars.action.bars", "settings.bars.cast.bar", "settings.maps.mini.map",
-                                    "settings.widgets.chat", "settings.widgets.quest.tracker", "settings.general.scale", "settings.general.profiles"]),
+                                    "settings.widgets.chat", "settings.widgets.quest.tracker", "settings.widgets.damage.meter", "settings.widgets.healing.meter",
+                                    "settings.bars.micro.menu", "settings.bars.bag.bar", "settings.windows.skins", "settings.general.scale", "settings.general.profiles"]),
         settings_links="")
     add("6 Windows/2 Custom Window", "Custom Window", "Custom Window", window(710, 300, 500, 380, "Window"))
+    # window skins: drawn outside the page (hidden until the Blizzard window opens; the addon stretches them over it)
+    for k, (wtype, title, ww, wh) in enumerate(WINDOW_SKINS):
+        add("6 Windows/3 Window Skins/%02d %s" % (k + 1, wtype), wtype, wtype, window_skin(2000, 100, ww, wh, title))
 
     # ---- 7 Shapes (layers)
     SH = "7 Shapes/"

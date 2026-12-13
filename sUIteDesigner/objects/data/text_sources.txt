@@ -522,6 +522,7 @@ Minimap/Zone Text|minimap.zone|Dolanaar
 Minimap/Clock|clock.time|21:37
 Damage Meter/My DPS|meter.dps|1234.5
 Damage Meter/Top Player|meter.top|Aileena 1234.5
+Damage Meter/Meter Title|meter.title|Damage - Current
 Threat Meter/My Threat %|threat.percent|87%
 Threat Meter/Tank Name|threat.tank|Brakka
 System/FPS|system.fps|60 fps

@@ -10,10 +10,14 @@
 1 Frames/1 Unit Frames/10 Focus Frame.suiDoc
 1 Frames/1 Unit Frames/11 Focus Target.suiDoc
 1 Frames/1 Unit Frames/12 Pet Frame.suiDoc
-1 Frames/2 Group Frames/1 Party Frames (5 cells).suiDoc
-1 Frames/2 Group Frames/2 Raid Frames (5 x 5).suiDoc
-1 Frames/2 Group Frames/3 Boss Frames (4).suiDoc
-1 Frames/2 Group Frames/4 Arena Frames (3).suiDoc
+1 Frames/2 Group Frames/1 Party Frames (one cell, 4 members).suiDoc
+1 Frames/2 Group Frames/2 Raid Frames (one cell, 40 members).suiDoc
+1 Frames/2 Group Frames/3 Raid Frames - Blade (compact cell).suiDoc
+1 Frames/2 Group Frames/4 Raid Frames - Arc (compact cell).suiDoc
+1 Frames/2 Group Frames/5 Raid Frames - Skewed (compact cell).suiDoc
+1 Frames/2 Group Frames/6 Raid Frames - Circled (compact cell).suiDoc
+1 Frames/2 Group Frames/7 Boss Frames (one cell, 4 bosses).suiDoc
+1 Frames/2 Group Frames/8 Arena Frames (one cell, 3 enemies).suiDoc
 2 Bars/1 Player/01 Health - Straight.suiDoc
 2 Bars/1 Player/02 Health - Skewed.suiDoc
 2 Bars/1 Player/03 Health - Chevron.suiDoc
@@ -131,22 +135,59 @@
 5 Widgets/1 Maps/6 World Map.suiDoc
 5 Widgets/2 Quest Tracker.suiDoc
 5 Widgets/3 Chat.suiDoc
-5 Widgets/4 Bars/1 Action Bars (1 bar).suiDoc
-5 Widgets/4 Bars/2 Action Bars (3 bars).suiDoc
-5 Widgets/4 Bars/3 Pet Bar.suiDoc
-5 Widgets/4 Bars/4 Stance Bar.suiDoc
-5 Widgets/4 Bars/5 Cast Bar.suiDoc
-5 Widgets/4 Bars/6 XP Bar (with rested XP).suiDoc
-5 Widgets/4 Bars/7 Reputation Bar.suiDoc
-5 Widgets/4 Bars/8 Buffs (row of 12).suiDoc
-5 Widgets/4 Bars/9 Buffs (two rows).suiDoc
-5 Widgets/4 Bars/10 Debuffs (row of 8).suiDoc
-5 Widgets/5 Damage Meter.suiDoc
-5 Widgets/6 Threat Meter.suiDoc
-5 Widgets/7 Clock.suiDoc
-5 Widgets/8 Bags.suiDoc
+5 Widgets/4 Bars/01 Action Bars (bar 1).suiDoc
+5 Widgets/4 Bars/02 Action Bars (bars 1, 2, 3).suiDoc
+5 Widgets/4 Bars/03 Side Action Bars (bars 4 and 5).suiDoc
+5 Widgets/4 Bars/04 Pet Bar.suiDoc
+5 Widgets/4 Bars/05 Stance Bar.suiDoc
+5 Widgets/4 Bars/06 Micro Menu.suiDoc
+5 Widgets/4 Bars/07 Bag Bar.suiDoc
+5 Widgets/4 Bars/08 Cast Bar.suiDoc
+5 Widgets/4 Bars/09 XP Bar (with rested XP).suiDoc
+5 Widgets/4 Bars/10 Reputation Bar.suiDoc
+5 Widgets/4 Bars/11 Buffs (row of 12).suiDoc
+5 Widgets/4 Bars/12 Debuffs (row of 8).suiDoc
+5 Widgets/5 Meters/1 Damage Meter.suiDoc
+5 Widgets/5 Meters/2 Healing Meter.suiDoc
+5 Widgets/5 Meters/3 DPS Meter.suiDoc
+5 Widgets/5 Meters/4 HPS Meter.suiDoc
+5 Widgets/5 Meters/5 Damage Taken Meter.suiDoc
+5 Widgets/5 Meters/6 Threat Meter.suiDoc
+5 Widgets/5 Meters/7 Threat Gauge.suiDoc
+5 Widgets/6 Clock.suiDoc
 6 Windows/1 Settings Window.suiDoc
 6 Windows/2 Custom Window.suiDoc
+6 Windows/3 Window Skins/01 Game Menu.suiDoc
+6 Windows/3 Window Skins/02 Character Window.suiDoc
+6 Windows/3 Window Skins/03 Spellbook.suiDoc
+6 Windows/3 Window Skins/04 Talents.suiDoc
+6 Windows/3 Window Skins/05 Legacy Window.suiDoc
+6 Windows/3 Window Skins/06 Quest Log.suiDoc
+6 Windows/3 Window Skins/07 Social Window.suiDoc
+6 Windows/3 Window Skins/08 Guild Window.suiDoc
+6 Windows/3 Window Skins/09 Group Finder.suiDoc
+6 Windows/3 Window Skins/10 PvP Window.suiDoc
+6 Windows/3 Window Skins/11 Collections.suiDoc
+6 Windows/3 Window Skins/12 Achievements.suiDoc
+6 Windows/3 Window Skins/13 Calendar.suiDoc
+6 Windows/3 Window Skins/14 Bag Window.suiDoc
+6 Windows/3 Window Skins/15 Bank.suiDoc
+6 Windows/3 Window Skins/16 Mail.suiDoc
+6 Windows/3 Window Skins/17 Merchant.suiDoc
+6 Windows/3 Window Skins/18 Auction House.suiDoc
+6 Windows/3 Window Skins/19 Trade.suiDoc
+6 Windows/3 Window Skins/20 Gossip.suiDoc
+6 Windows/3 Window Skins/21 Quest Dialog.suiDoc
+6 Windows/3 Window Skins/22 Loot Window.suiDoc
+6 Windows/3 Window Skins/23 Professions.suiDoc
+6 Windows/3 Window Skins/24 Macros.suiDoc
+6 Windows/3 Window Skins/25 Game Settings.suiDoc
+6 Windows/3 Window Skins/26 Dungeon Journal.suiDoc
+6 Windows/3 Window Skins/27 Dressing Room.suiDoc
+6 Windows/3 Window Skins/28 Inspect.suiDoc
+6 Windows/3 Window Skins/29 Help.suiDoc
+6 Windows/3 Window Skins/30 Stable.suiDoc
+6 Windows/3 Window Skins/31 Trainer.suiDoc
 7 Shapes/01 Square.suiDoc
 7 Shapes/02 Rectangle.suiDoc
 7 Shapes/03 Rounded Rectangle.suiDoc

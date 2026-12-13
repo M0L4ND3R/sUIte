@@ -1,0 +1,12 @@
+kind=slider
+area=right.properties
+label=Rows
+id=meter_rows
+prop=meter.rows
+min=1
+max=40
+step=1
+default=8
+scope=visual
+when=role=meter
+order=11

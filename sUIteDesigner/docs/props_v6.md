@@ -27,7 +27,7 @@ Keys and values are text. An unknown key is kept as it is: it is saved again and
 
 | Key | Values | Meaning |
 |---|---|---|
-| `role` | `text`, `portrait`, `elite`, `map`, `minimap`, `actionbar`, `aura`, `meter`, `custom`, or empty | What the layer is beyond its shape. Empty means a plain picture (Visual Layer) or a bar (Action Layer). |
+| `role` | `text`, `portrait`, `elite`, `casticon`, `map`, `minimap`, `actionbar`, `aura`, `chat`, `chatinput`, `questlist`, `button`, `micromenu`, `bags`, `meter`, `custom`, or empty | What the layer is beyond its shape. Empty means a plain picture (Visual Layer) or a bar (Action Layer). The 0.4.0 roles are described under [sUIte 0.4.0](#suite-040--export-220-2026-12-13). |
 
 ### Text (`role=text`, a Visual Layer)
 
@@ -98,8 +98,8 @@ Blocked names: `loadstring`, `load`, `dofile`, `require`, `getfenv`, `setfenv`, 
 | `unit` | The unit the parent follows (`player`, `target`, ...). The default comes from the frame type. |
 | `settings.links` | For a Settings Window: the ids of other parents it controls, separated by `;`. |
 | `settings.sections` | For a Settings Window: the ids of the sections it holds (`objects/data/settings_sections.txt`), separated by `;`. |
-| `actionbar.count` | For Action Bars: 1–8 bars. |
-| `actionbar.buttons` | Buttons per bar, 1–12. Default 12. |
+| `actionbar.count` | Not used since Export 2.2.0 (each action bar layer is one bar; see `actionbar.bar`). Old files keep it; the exporter ignores it. |
+| `actionbar.buttons` | Buttons per bar, 1–12. Default 12. Since 2.2.0 it is the default of the parent's action bar layers. |
 | `group.count` | For Party, Raid, Boss and Arena frames: how many unit cells. |
 
 ## Element folders
@@ -189,7 +189,7 @@ Complete, ready-to-export UIs are packages in `presets/store/<Name>/` (`design.s
 
 ## Designer: Frames / Layers tree and the Canvas title row (2026-12-12)
 
-- **Eye** (right end of every row): shows or hides a parent or layer. Hiding a parent hides all its layers. Hidden items are not exported. One undo step.
+- **Eye** (right end of every row): shows or hides a parent or layer. Hiding a parent hides all its layers. One undo step. Since Export 2.2.0, hidden items are exported too: Export first asks whether to switch them off in game (see [sUIte 0.4.0](#suite-040--export-220-2026-12-13)).
 - **Fold** (the arrow before a parent's name): folds the parent's layers away. A folded parent shows how many layers it holds. Folding is not saved in the file.
 - **Scrolling**: the mouse wheel over the tree scrolls it; a scroll bar appears when the rows don't fit. Selecting something on the canvas scrolls its row into view.
 - **Move a layer**: drag a layer row onto a parent row (it becomes that parent's first layer) or between two layers (upper or lower half of a row). Its shapes go with it and their drawing order follows the tree. A name that is already used in the new parent gets a number. Esc cancels. One undo step.
@@ -203,3 +203,42 @@ Complete, ready-to-export UIs are packages in `presets/store/<Name>/` (`design.s
   - Spark (bars).
   - Rested XP and its colour (XP bars).
   - "Cast icon of" (`role=casticon`).
+
+## sUIte 0.4.0 / Export 2.2.0 (2026-12-13)
+
+The keys below are new. The exporter writes them into `layout.lua` (format 2, `AddOns/sUIte/EXPORT_FORMAT.md`); older addons ignore them.
+
+### Parent keys
+
+| Key | Values | Default | Meaning |
+|---|---|---|---|
+| `hide.others` | `1`/`0` | `1` | **Hide other elements like this** (In game). On: the Blizzard frames this parent replaces are hidden in game (`replaces`), and another sUIte design that provides the same thing gives way to it. Off: Blizzard's frames stay (`hideOthers = false`, no `replaces`). |
+| `skin.frame` | Blizzard frame names separated by `;` | the frame type's | **Window skin**: the parent is drawn behind that Blizzard window whenever it opens (the first name that exists in game wins). Empty: the frame type's default (Character Window → `CharacterFrame`, ...). Picked in **Skins window** or typed in **Frames**. |
+| `skin.strip` | `1`/`0` | `1` | Hide the Blizzard window's own background art (its buttons and content stay). |
+| `group.when` | `raid`, `always` | `raid` | Raid Frames only: show only in a raid, or in a party and in a raid. |
+
+The **Window skin** rows are shown for the window frame types (Game Menu, Character Window, Spellbook, Talents, Legacy Window, Quest Log, Social Window, Guild Window, Group Finder, PvP Window, Collections, Achievements, Calendar, Bag Window, Bank, Mail, Merchant, Auction House, Trade, Gossip, Quest Dialog, Loot Window, Professions, Macros, Game Settings, Dungeon Journal, Dressing Room, Inspect, Help, Stable, Trainer), Map and Custom Window. Windows are drawn outside the page, like the Settings Window. Legacy Window and Custom Window have no default frame: without `skin.frame` they are plain windows that are hidden until opened.
+
+New frame types (`objects/data/frame_types.txt`): Bars/Micro Menu, Bars/Bag Bar, Widgets/Healing Meter and the windows above. New settings sections: `settings.bars.micro.menu`, `settings.bars.bag.bar`, `settings.widgets.healing.meter`, `settings.windows.skins`. New text id: `meter.title` (meter mode and segment, "Damage - Current").
+
+### Layer keys
+
+| Key | Values | Default | Meaning |
+|---|---|---|---|
+| `actionbar.bar` | `1`–`8`, `pet`, `stance` | the next free bar | `role=actionbar`: which Blizzard bar this row is. 1 main, 2 bottom left, 3 bottom right, 4 right, 5 right 2, 6–8 the extra bars. Without it the first action bar layer of the parent is bar 1, the second bar 2, ... (in a Pet Bar or Stance Bar parent: `pet` / `stance`). |
+| `actionbar.buttons` | 1–12 | the parent's `actionbar.buttons`, else 12 | Buttons in this row. |
+| `actionbar.rows` | 1–12 | 1 | Rows the buttons are laid out in. |
+| `aura.filter` | `HELPFUL`, `HARMFUL` | automatic | `role=aura`: buffs or debuffs. Automatic: debuffs in a Debuff Bar parent or a layer whose name contains "debuff", buffs otherwise. |
+| `aura.count` | 1–40 | fills the box | Most icons shown. Default: as many square icons (the box height) as fit in the box with a 2 px gap. |
+| `aura.unit` | a unit | the parent's unit, else `player` | Whose auras. |
+| `button.action` | `settings`, `menu`, `character`, `spellbook`, `talents`, `questlog`, `worldmap`, `social`, `guild`, `lfg`, `pvp`, `collections`, `achievements`, `calendar`, `bags`, `macros`, `keybinds`, `help`, `shop`, `close`, `open:<parent>` or `open` | a guess from the layer name ("Close", "Bag", ...), else `settings` | `role=button`: what clicking the layer does. `close` closes the parent it is in. `open:<parent>` opens a hidden-until-opened parent: the parent's tree id, its name, or picked in **Opens** (`button.action=open` + `button.open=<tree id>`). The exporter writes the exported parent id (`open:old_window`). |
+| `button.open` | a parent's tree id | | The parent **Opens** picks when `button.action=open`. |
+| `meter.mode` | `damage`, `healing`, `dps`, `hps`, `taken`, `threat` | from the frame type | `role=meter`: Healing Meter → `healing`, Threat Meter → `threat`, otherwise `damage`. |
+| `meter.rows` | 1–40 | 8 | Rows of bars. |
+| `text.size`, `text.color` | | 12, `#E6EDF3` | `role=questlist`: font size and objective colour of the quest list. |
+
+Roles without extra keys: `chat` (the real Blizzard chat is moved into the box), `chatinput` (the chat edit box), `questlist` (every quest in the log, grouped by zone), `micromenu` (the real micro buttons), `bags` (the real bag buttons).
+
+### Hidden elements and Export
+
+Before the Export window opens, the exporter lists the parents and layers whose eye is closed (a layer inside a hidden parent is covered by the parent) and asks: "*A* and *B* are hidden here. Do you want to deactivate them in-game too?" (more than six names: the first five and "and N more"). **Yes**: they are exported with `disabled = true` (built but off; a disabled parent can be turned on in the settings window). **No**: they are exported as normal and shown in game. The eye state is the tree item's `visible` byte in the snapshot (`objects/cache/export_snapshot.suiDoc`). Silent test mode asks nothing and answers No (`--disable-hidden` answers Yes).

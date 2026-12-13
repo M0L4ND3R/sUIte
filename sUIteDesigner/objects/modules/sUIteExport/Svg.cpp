@@ -232,6 +232,12 @@ const wchar_t* RoleName(Role r) {
         case Role::Meter: return L"meter";
         case Role::Custom: return L"custom";
         case Role::CastIcon: return L"casticon";
+        case Role::Chat: return L"chat";
+        case Role::ChatInput: return L"chatinput";
+        case Role::QuestList: return L"questlist";
+        case Role::Button: return L"button";
+        case Role::MicroMenu: return L"micromenu";
+        case Role::Bags: return L"bags";
         default: return L"picture";
     }
 }

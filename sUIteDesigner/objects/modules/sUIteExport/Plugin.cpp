@@ -6,11 +6,14 @@
 //   args[1]  the design's own saved path, or empty
 // and optionally, for automated tests (no window at all, messages go to the host log):
 //   --silent  --wow=<WoW Forever folder>  --name=<design name>
+//   --disable-hidden   answer "Yes" to the hidden-elements question (silent mode answers "No" without it)
 //
 // Export flow:
 //   1. Read the snapshot (SuiDoc.cpp). Old hosts without a snapshot: read the shapes
 //      through the plugin API instead (Collect.cpp).
 //   2. Turn it into a design: frames, layers, roles, bindings (Build.cpp).
+//   2b. If any parent or layer has its eye closed, ask whether to switch them off in game
+//       too (Yes: disabled = true; No: exported as normal). Silent mode: no question, No.
 //   3. Ask for the WoW Forever folder and the design's name, show what will be
 //      exported (Dialog.cpp).
 //   4. Find Interface\AddOns\sUIte in that folder (WowFind.cpp). Install the addon
@@ -131,6 +134,7 @@ void RunExport(const wchar_t* const* args, uint32_t argCount) {
     for (uint32_t i = 0; i < argCount; ++i) {
         std::wstring a = args && args[i] ? args[i] : L"";
         if (a == L"--silent") job.silent = true;
+        else if (a == L"--disable-hidden") job.disableHidden = true;
         else if (a.compare(0, 6, L"--wow=") == 0) wowArg = a.substr(6);
         else if (a.compare(0, 7, L"--name=") == 0) nameArg = a.substr(7);
         else positional.push_back(a);
@@ -189,7 +193,21 @@ void RunExport(const wchar_t* const* args, uint32_t argCount) {
     else if (!mem.lastName.empty()) job.designName = mem.lastName;
     else job.designName = L"My Design";
 
-    Design preview = BuildDesign(job.doc, job.designName);
+    // Hidden in the designer (eye closed): switch them off in game too? (EXPORT_FORMAT.md, "disabled")
+    std::vector<std::wstring> hidden = HiddenElements(job.doc);
+    if (!hidden.empty()) {
+        std::wstring question = HiddenQuestion(hidden);
+        if (job.silent) {
+            Log(1, L"Hidden elements: " + question + (job.disableHidden ? L" -> Yes (--disable-hidden)" : L" -> No (silent mode)"));
+        } else {
+            int answer = MessageBoxW(static_cast<HWND>(HostWindow()), question.c_str(), L"Export",
+                                     MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2);
+            job.disableHidden = answer == IDYES;
+            Log(1, L"Hidden elements: " + question + (job.disableHidden ? L" -> Yes" : L" -> No"));
+        }
+    }
+
+    Design preview = BuildDesign(job.doc, job.designName, job.disableHidden);
     if (job.silent) {
         if (!preview.errors.empty()) {
             std::wstring t = L"Export refused:";
@@ -209,7 +227,7 @@ void RunExport(const wchar_t* const* args, uint32_t argCount) {
         return;
     }
 
-    Design design = BuildDesign(job.doc, job.designName);
+    Design design = BuildDesign(job.doc, job.designName, job.disableHidden);
     if (!design.errors.empty()) {
         std::wstring t = L"The design can't be exported:\n";
         for (const std::wstring& e : design.errors) t += L"\n  - " + e;
@@ -287,7 +305,7 @@ SuitePlugin_Entry(uint32_t requestedAbi, const SuiteHostApiV1*) {
     d.abi_version = SUITE_PLUGIN_ABI_VERSION;
     d.id = L"suite.export";
     d.name = L"sUIte Export";
-    d.version = L"2.1.0";
+    d.version = L"2.2.0";
     d.initialize = &sx::Initialize;
     d.shutdown = &sx::Shutdown;
     d.on_command = &sx::OnCommand;

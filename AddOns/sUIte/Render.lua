@@ -421,146 +421,12 @@ local function BuildMinimap(lf, layout, l, preview)
     lf.sUIteMinimap = l
 end
 
--- "actionbar": rows of secure action buttons. Bar 1 also takes the keys bound to
--- the default action bar (override bindings), so the usual keys press these buttons.
-local abCount = 0
-local function BuildActionBar(lf, layout, l, preview)
-    local back = MakeVector(lf, layout, l.svg, "BACKGROUND")
-    if back then back:SetAllPoints(lf) end
-    local rows = math.max(1, math.min(8, tonumber(l.count) or 1))
-    local cols = math.max(1, math.min(12, tonumber(l.buttons) or 12))
-    local w, h = lf:GetWidth(), lf:GetHeight()
-    local gap = 4
-    local size = math.floor(math.min((w - gap * (cols + 1)) / cols, (h - gap * (rows + 1)) / rows))
-    if size < 8 then size = 8 end
-    local buttons = {}
-    for r = 1, rows do
-        for c = 1, cols do
-            local slot = (r - 1) * 12 + c
-            local x = gap + (c - 1) * (size + gap)
-            local y = gap + (r - 1) * (size + gap)
-            local b
-            if preview then
-                b = CreateFrame("Frame", nil, lf)
-                local t = b:CreateTexture(nil, "ARTWORK")
-                t:SetAllPoints()
-                t:SetColorTexture(0.1, 0.12, 0.15, 0.9)
-            else
-                abCount = abCount + 1
-                local name = "sUIteActionButton" .. abCount
-                local ok, made = pcall(CreateFrame, "CheckButton", name, lf, "SecureActionButtonTemplate, ActionButtonTemplate")
-                if not ok then ok, made = pcall(CreateFrame, "CheckButton", name, lf, "SecureActionButtonTemplate") end
-                if ok and made then
-                    b = made
-                    b:SetAttribute("type", "action")
-                    b:SetAttribute("action", slot)
-                    b:RegisterForClicks("AnyUp")
-                    b.sUIteSlot, b.sUIteBarButton = slot, (r == 1) and c or nil
-                    local function part(field, suffix)
-                        local v = b[field]
-                        if type(v) ~= "table" then v = _G[name .. suffix] end
-                        return type(v) == "table" and v or nil
-                    end
-                    b.sUIteIcon = part("icon", "Icon")
-                    if not b.sUIteIcon then
-                        b.sUIteIcon = b:CreateTexture(nil, "ARTWORK")
-                        b.sUIteIcon:SetAllPoints()
-                    end
-                    b.sUIteCooldown = part("cooldown", "Cooldown")
-                    b.sUIteCount = part("Count", "Count")
-                    b.sUIteHotKey = part("HotKey", "HotKey")
-                end
-            end
-            if b then
-                b:SetSize(size, size)
-                b:SetPoint("TOPLEFT", lf, "TOPLEFT", x, -y)
-                buttons[#buttons + 1] = b
-            end
-        end
-    end
-    if preview then return end
-    lf.sUIteActionButtons = buttons
-    S.Bindings.Register({ name = l.name, frame = lf,
-        events = { ACTIONBAR_SLOT_CHANGED = true, ACTIONBAR_UPDATE_COOLDOWN = true, ACTIONBAR_UPDATE_STATE = true,
-                   ACTIONBAR_UPDATE_USABLE = true, UPDATE_BINDINGS = true, SPELL_UPDATE_CHARGES = true,
-                   ACTIONBAR_PAGE_CHANGED = true, PLAYER_ENTERING_WORLD = true },
-        update = function()
-            for _, b in ipairs(buttons) do
-                local slot = b.sUIteSlot
-                local tex = GetActionTexture and GetActionTexture(slot)
-                b.sUIteIcon:SetTexture(tex)
-                b.sUIteIcon:SetShown(tex ~= nil)
-                if b.sUIteCooldown and GetActionCooldown then
-                    local start, dur, enable = GetActionCooldown(slot)
-                    if CooldownFrame_Set then
-                        pcall(CooldownFrame_Set, b.sUIteCooldown, start, dur, enable)
-                    elseif b.sUIteCooldown.SetCooldown then
-                        pcall(b.sUIteCooldown.SetCooldown, b.sUIteCooldown, start or 0, dur or 0)
-                    end
-                end
-                if b.sUIteCount and GetActionCount then
-                    local n = GetActionCount(slot)
-                    b.sUIteCount:SetText((n and n > 1) and n or "")
-                end
-                if b.sUIteHotKey and b.sUIteBarButton and GetBindingKey then
-                    local key = GetBindingKey("ACTIONBUTTON" .. b.sUIteBarButton)
-                    b.sUIteHotKey:SetText(key and (GetBindingText and GetBindingText(key, true) or key) or "")
-                end
-                if b.SetChecked and IsCurrentAction then
-                    b:SetChecked((IsCurrentAction(slot) or (IsAutoRepeatAction and IsAutoRepeatAction(slot))) and true or false)
-                end
-            end
-        end })
-end
-
 -- Bar 1's keys press these buttons while the bar is shown (out of combat only).
+-- (Each action bar layer binds its own bar's keys; see ActionBars.lua.)
 function R.BindActionKeys(f, on)
-    if not (SetOverrideBindingClick and ClearOverrideBindings) or InCombatLockdown() then return end
-    ClearOverrideBindings(f)
-    if not on then return end
     for _, lf in ipairs(f.sUIteLayerFrames or {}) do
-        for _, b in ipairs(lf.sUIteActionButtons or {}) do
-            if b.sUIteBarButton and b:GetName() and GetBindingKey then
-                local k1, k2 = GetBindingKey("ACTIONBUTTON" .. b.sUIteBarButton)
-                if k1 then SetOverrideBindingClick(f, false, k1, b:GetName(), "LeftButton") end
-                if k2 then SetOverrideBindingClick(f, false, k2, b:GetName(), "LeftButton") end
-            end
-        end
+        if lf.sUIteBind then pcall(lf.sUIteBind, on and not lf.sUIteDisabled) end
     end
-end
-
--- "aura": a row of the unit's buff icons (a simple version).
-local function BuildAura(lf, layout, l, unit, preview)
-    local back = MakeVector(lf, layout, l.svg, "BACKGROUND")
-    if back then back:SetAllPoints(lf) end
-    local h = lf:GetHeight()
-    local n = math.max(1, math.floor(lf:GetWidth() / (h + 2)))
-    local icons = {}
-    for i = 1, math.min(n, 40) do
-        local t = lf:CreateTexture(nil, "ARTWORK")
-        t:SetSize(h, h)
-        t:SetPoint("TOPLEFT", lf, "TOPLEFT", (i - 1) * (h + 2), 0)
-        if t.SetTexCoord then t:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
-        if preview then t:SetColorTexture(0.3, 0.3, 0.35, 0.8) else t:Hide() end
-        icons[i] = t
-    end
-    if preview then return end
-    S.Bindings.Register({ name = l.name, unit = unit, units = { [unit] = true }, frame = lf,
-        events = { UNIT_AURA = true },
-        clear = function() for _, t in ipairs(icons) do t:Hide() end end,
-        update = function(w)
-            for i, t in ipairs(icons) do
-                local icon
-                if C_UnitAuras and C_UnitAuras.GetBuffDataByIndex then
-                    local d = C_UnitAuras.GetBuffDataByIndex(w.unit, i)
-                    icon = d and d.icon
-                elseif UnitBuff then
-                    local _, tex = UnitBuff(w.unit, i)
-                    icon = tex
-                end
-                if icon then t:SetTexture(icon); t:Show() else t:Hide() end
-            end
-        end })
 end
 
 ---------------------------------------------------------------------------
@@ -571,6 +437,7 @@ function R.Layer(layout, parentFrame, p, l, level, unit, ctx)
     ctx = ctx or {}
     local w, h = l.w or p.w or 100, l.h or p.h or 100
     local lf = CreateFrame("Frame", nil, parentFrame)
+    lf.sUIteLayerDef = l
     lf:SetFrameLevel(level)
     lf:SetPoint("TOPLEFT", parentFrame, "TOPLEFT", l.x or 0, -(l.y or 0))
     lf:SetSize(w, h)
@@ -633,19 +500,36 @@ function R.Layer(layout, parentFrame, p, l, level, unit, ctx)
         BuildCastIcon(lf, layout, l, remap(l.unit or unit or "player"), preview)
     elseif kind == "minimap" or kind == "map" then
         BuildMinimap(lf, layout, l, preview)
-    elseif kind == "actionbar" then
-        BuildActionBar(lf, layout, l, preview)
-    elseif kind == "aura" then
-        BuildAura(lf, layout, l, remap(l.unit or unit or "player"), preview)
+    elseif kind == "actionbar" and S.ActionBars then
+        S.ActionBars.Build(lf, layout, l, preview, ctx)
+    elseif kind == "aura" and S.Widgets then
+        local au = (type(l.unit) == "string" and l.unit ~= "") and l.unit:lower() or unit or "player"
+        if not S.Bindings.IsUnit(remap(au)) then au = unit or "player" end
+        S.Widgets.BuildAura(lf, layout, l, remap(au), preview, ctx)
+    elseif kind == "questlist" and S.Widgets then
+        S.Widgets.BuildQuestList(lf, layout, l, preview)
+    elseif kind == "chat" and S.Widgets then
+        S.Widgets.BuildChat(lf, layout, l, preview)
+    elseif kind == "chatinput" and S.Widgets then
+        S.Widgets.BuildChatInput(lf, layout, l)
+    elseif kind == "button" and S.Widgets then
+        S.Widgets.BuildButton(lf, layout, l, preview)
+    elseif (kind == "micromenu" or kind == "bags") and S.Widgets then
+        S.Widgets.BuildMover(lf, layout, l, preview, kind)
+    elseif kind == "meter" and S.Meter then
+        S.Meter.Build(lf, layout, l, preview)
     elseif kind == "custom" then
         if l.svg then BuildShape(lf, layout, l) end
         if not preview and S.Sandbox then
             S.Sandbox.Run(lf, l, layout, remap(unit or ""), w, h)
         end
-    else -- "shape", "meter" and anything unknown: the picture
+    else -- "shape" and anything unknown: the picture
         BuildShape(lf, layout, l)
     end
-    if l.hidden then lf:Hide() end
+    -- A layer turned off in the designer (disabled) is built but hidden, and never moves
+    -- Blizzard frames (chat, micro menu, bags) or takes key bindings.
+    if l.disabled and not preview then lf.sUIteDisabled = true end
+    if l.hidden or lf.sUIteDisabled then lf:Hide() end
     return lf
 end
 
@@ -677,60 +561,222 @@ function R.Position(f)
 end
 
 -- Blizzard frames a layout replaces are moved into a hidden frame. They keep
--- their events, so they still work and can be brought back.
-local hidden = {}   -- frame name -> { frame, original parent, was shown }
+-- their events, so they still work and can be brought back. Edit Mode clients
+-- (and some classic code) move or re-show frames later, so every hidden frame is
+-- watched: if it gets a new parent or is shown again, it is hidden again (at once,
+-- or when combat ends for protected frames, which meanwhile get alpha 0).
+local hidden = {}   -- frame name -> { frame, original parent, was shown, alpha }
+local rehideQueue = {}
+R.hidden = hidden
+
+-- The Blizzard frames each parent type replaces, for exports from before sUIte 0.4.0
+-- (which have no `hideOthers`). Newer exports list them in `replaces`. (Action bars
+-- are replaced per layer: only the Blizzard bars the design really shows.)
+local TYPE_REPLACES = {
+    ["pet bar"] = { "PetActionBar", "PetActionBarFrame" },
+    ["stance bar"] = { "StanceBar", "StanceBarFrame" },
+    ["micro menu"] = { "MicroMenuContainer", "MicroMenu", "MicroButtonAndBagsBar" },
+    ["cast bar"] = { "PlayerCastingBarFrame", "CastingBarFrame" },
+    ["xp bar"] = { "MainStatusTrackingBarContainer", "SecondaryStatusTrackingBarContainer", "StatusTrackingBarManager",
+        "MainMenuExpBar", "ReputationWatchBar", "MainMenuBarMaxLevelBar" },
+    ["reputation bar"] = { "ReputationWatchBar", "SecondaryStatusTrackingBarContainer" },
+    ["mini map"] = { "MinimapBorder", "MinimapBorderTop", "MinimapZoneTextButton", "MinimapCluster.BorderTop",
+        "MiniMapWorldMapButton", "MinimapToggleButton", "MinimapZoomIn", "MinimapZoomOut", "GameTimeFrame" },
+    ["chat widget"] = { "ChatFrameMenuButton", "ChatFrameChannelButton", "QuickJoinToastButton", "ChatFrame1ButtonFrame" },
+    ["quest tracker"] = { "ObjectiveTrackerFrame", "QuestWatchFrame", "WatchFrame" },
+    ["buff bar"] = { "BuffFrame" },
+    ["debuff bar"] = { "DebuffFrame" },
+}
+local BAR_REPLACES = {
+    [1] = { "MainMenuBar", "MainActionBar", "MainMenuBarArtFrame" }, [2] = { "MultiBarBottomLeft" },
+    [3] = { "MultiBarBottomRight" }, [4] = { "MultiBarRight" }, [5] = { "MultiBarLeft" }, [6] = { "MultiBar5" },
+    [7] = { "MultiBar6" }, [8] = { "MultiBar7" }, pet = { "PetActionBar", "PetActionBarFrame" },
+    stance = { "StanceBar", "StanceBarFrame" },
+}
+
+-- The names a parent hides: its `replaces` (newer exports, only when hideOthers is on), or
+-- for older exports its `replaces` plus what its type and layers take over.
+function R.ReplacesOf(p)
+    if p.hideOthers == false or p.skin or p.settings then return {} end
+    local list, seen = {}, {}
+    local function add(names)
+        for _, n in ipairs(names or {}) do
+            if type(n) == "string" and not seen[n] then seen[n] = true; list[#list + 1] = n end
+        end
+    end
+    if type(p.replaces) == "table" then add(p.replaces) elseif type(p.replaces) == "string" then add({ p.replaces }) end
+    if p.hideOthers == nil then
+        add(TYPE_REPLACES[tostring(p.type or ""):lower()])
+        local index = 0
+        for _, l in ipairs(type(p.layers) == "table" and p.layers or {}) do
+            local k = tostring(l.kind or ""):lower()
+            if k == "actionbar" and S.ActionBars then
+                index = index + 1
+                add(BAR_REPLACES[S.ActionBars.ResolveBar(l, index)])
+            elseif k == "micromenu" then add(TYPE_REPLACES["micro menu"])
+            elseif k == "bags" then add({ "BagsBar" })
+            elseif k == "chat" then add(TYPE_REPLACES["chat widget"])
+            elseif k == "questlist" then add(TYPE_REPLACES["quest tracker"]) end
+        end
+        if p.group == "raid" then add({ "CompactRaidFrameContainer", "CompactRaidFrameManager" }) end
+        if p.group == "party" then add({ "CompactPartyFrame" }) end
+    end
+    return list
+end
+
+local function Resolve(n)
+    if S.Widgets then return S.Widgets.Resolve(n) end
+    local fr = _G[n]
+    return type(fr) == "table" and fr or nil
+end
+
+local function IsFrame(fr) return fr.GetObjectType ~= nil and fr.HookScript ~= nil end
+
+-- Hides one Blizzard frame (or texture) the way that is safe for it right now.
+local function HideNow(n, h)
+    local fr = h[1]
+    if InCombatLockdown() and fr.IsProtected and fr:IsProtected() then
+        -- protected frames can't be moved or hidden in combat: make them invisible meanwhile
+        pcall(fr.SetAlpha, fr, 0)
+        rehideQueue[n] = true
+        return
+    end
+    if fr.GetParent and fr:GetParent() ~= hiddenParent then pcall(fr.SetParent, fr, hiddenParent) end
+    if fr.HideBase then pcall(fr.HideBase, fr) else pcall(fr.Hide, fr) end
+end
+
+local function Watch(n, fr)
+    if fr.sUIteHideHooked or not hooksecurefunc then return end
+    fr.sUIteHideHooked = true
+    local function again()
+        local h = hidden[n]
+        if not h or h[1] ~= fr or h.busy then return end
+        h.busy = true
+        HideNow(n, h)
+        h.busy = false
+    end
+    if IsFrame(fr) then
+        fr:HookScript("OnShow", again)
+    else
+        hooksecurefunc(fr, "Show", again)
+    end
+    if fr.SetParent then hooksecurefunc(fr, "SetParent", function(_, parent) if parent ~= hiddenParent then again() end end) end
+end
 
 function R.HideBlizzard(names)
     if not sUIteDB.hideBlizzard then return end
     if type(names) == "string" then names = { names } end
     for _, n in ipairs(names) do
-        local fr = _G[n]
+        local fr = Resolve(n)
         if not hidden[n] and type(fr) == "table" and fr.Hide and fr.GetParent then
             local okP, parent = pcall(fr.GetParent, fr)
             local okS, shown = pcall(fr.IsShown, fr)
-            if pcall(fr.SetParent, fr, hiddenParent) then
-                hidden[n] = { fr, okP and parent or UIParent, okS and shown }
-            end
-            pcall(fr.Hide, fr)
+            local okA, alpha = pcall(function() return fr:GetAlpha() end)
+            local h = { fr, okP and parent or UIParent, okS and shown, okA and alpha or 1 }
+            hidden[n] = h
+            Watch(n, fr)
+            h.busy = true
+            HideNow(n, h)
+            h.busy = false
         end
     end
 end
 
 function R.RestoreBlizzard()
     for n, h in pairs(hidden) do
-        local fr, parent, wasShown = h[1], h[2], h[3]
-        pcall(fr.SetParent, fr, parent)
-        if wasShown then pcall(fr.Show, fr) end
+        local fr, parent, wasShown, alpha = h[1], h[2], h[3], h[4]
         hidden[n] = nil
+        rehideQueue[n] = nil
+        if InCombatLockdown() and fr.IsProtected and fr:IsProtected() then
+            pcall(fr.SetAlpha, fr, alpha or 1)
+        else
+            pcall(fr.SetParent, fr, parent)
+            pcall(fr.SetAlpha, fr, alpha or 1)
+            if wasShown then
+                if fr.ShowBase then pcall(fr.ShowBase, fr) else pcall(fr.Show, fr) end
+            end
+        end
     end
+end
+
+-- Checks every hidden frame again (after login, Edit Mode layout changes, combat).
+function R.ReHide()
+    if InCombatLockdown() then return end
+    for n, h in pairs(hidden) do
+        rehideQueue[n] = nil
+        local fr = h[1]
+        if fr:GetParent() ~= hiddenParent or (fr.GetAlpha and fr:GetAlpha() == 0 and h[4] ~= 0) then
+            pcall(fr.SetAlpha, fr, h[4] or 1)
+            HideNow(n, h)
+        end
+    end
+end
+
+-- A parent hides Blizzard frames only while it is in use.
+local function ParentInUse(layout, p)
+    if p.sUIteSuppressed then return false end
+    local key = layout.key .. "/" .. tostring(p.id or p.name)
+    if p.disabled and not S.IsParentOff then return false end
+    if p.disabled and S.IsParentOff(key, p) then return false end
+    return true
 end
 
 -- Hides the Blizzard frames that the layout's shown parents replace.
 function R.HideReplaced(layout)
     for _, p in ipairs(type(layout.parents) == "table" and layout.parents or {}) do
-        if p.replaces and not p.sUIteSuppressed then pcall(R.HideBlizzard, p.replaces) end
+        if ParentInUse(layout, p) then
+            local names = R.ReplacesOf(p)
+            if #names > 0 then pcall(R.HideBlizzard, names) end
+        end
+    end
+end
+
+-- Things a layer does while its parent is in use (move the chat in, take key bindings...).
+local function Activate(f, on)
+    for _, lf in ipairs(f.sUIteLayerFrames or {}) do
+        if lf.sUIteActivate then
+            local ok, err = pcall(lf.sUIteActivate, on and not lf.sUIteDisabled)
+            if not ok then S.Debug("Layer activation failed: " .. tostring(err)) end
+        end
     end
 end
 
 local function TurnOff(f)
     f.sUIteOn = false
+    if f.sUIteSkin then
+        if S.Skins then S.Skins.Disable(f) end
+        Activate(f, false)
+        return
+    end
     if f.sUIteMover then f.sUIteMover:Hide() end
     if f.sUIteWatched and UnregisterUnitWatch then UnregisterUnitWatch(f) end
     f:Hide()
     if f.sUIteHasActionBar then R.BindActionKeys(f, false) end
     if f.sUIteHasMinimap and R.minimapOwner and R.minimapOwner:GetParent() == f then R.RestoreMinimap() end
+    Activate(f, false)
 end
 
 -- Hides a layout that is no longer in use. Its frames are kept (the game can't
 -- delete frames); turning it on again shows them.
 function R.HideLayout(layout)
     for _, f in ipairs(layout.frames or {}) do TurnOff(f) end
+    for _, c in ipairs(layout.groupContainers or {}) do
+        if UnregisterStateDriver then pcall(UnregisterStateDriver, c, "visibility") end
+        c:Hide()
+    end
 end
 
 function R.ShowLayout(layout)
     for _, f in ipairs(layout.frames or {}) do
         local def = f.sUIteDef
-        if def.sUIteSuppressed or f.sUIteSettings or S.FrameHidden(f) then
+        if f.sUIteSkin then
+            if def.sUIteSuppressed or S.FrameHidden(f) then
+                TurnOff(f)
+            else
+                if S.Skins then S.Skins.Enable(f) end
+                Activate(f, true)
+            end
+        elseif def.sUIteSuppressed or f.sUIteSettings or S.FrameHidden(f) then
             if f.sUIteSettings and not def.sUIteSuppressed and f:IsShown() then
                 R.Position(f)   -- an open settings window stays open
             else
@@ -747,20 +793,71 @@ function R.ShowLayout(layout)
             if f.sUIteHasActionBar then R.BindActionKeys(f, true) end
             if f.sUIteHasMinimap then
                 for _, lf in ipairs(f.sUIteLayerFrames or {}) do
-                    if lf.sUIteMinimap then R.PlaceMinimap(lf, lf.sUIteMinimap) end
+                    if lf.sUIteMinimap and not lf.sUIteDisabled then R.PlaceMinimap(lf, lf.sUIteMinimap) end
                 end
             end
+            Activate(f, true)
+        end
+    end
+    R.ApplyGroupDrivers(layout)
+end
+
+---------------------------------------------------------------------------
+-- Party and raid frames. Each group parent's cells live in a container whose
+-- visibility a secure state driver sets, so it switches in combat too:
+--   Raid Frames, when = "raid":   shown in a raid
+--   Raid Frames, when = "always": shown in a raid; in a party a second set of cells
+--                                 (player, party1-4) drawn like the raid cells is shown
+--   Party Frames: hidden in a raid when the design has Raid Frames in use, and also in a
+--                 party when those Raid Frames have when = "always"
+---------------------------------------------------------------------------
+local function InUseFrames(layout, p)
+    for _, f in ipairs(layout.frames or {}) do
+        if f.sUIteDef == p and f.sUIteOn then return true end
+    end
+    return false
+end
+
+function R.GroupDriver(layout, c)
+    local p = c.sUIteGroupDef
+    if c.sUIteMode == "raid" then return "[group:raid] show; hide" end
+    if c.sUIteMode == "partyAsRaid" then return "[group:raid] hide; [group:party] show; hide" end
+    -- party frames: look for raid frames in use in the same design
+    for _, other in ipairs(type(layout.parents) == "table" and layout.parents or {}) do
+        if other ~= p and tostring(other.group or ""):lower() == "raid" and InUseFrames(layout, other) then
+            if tostring(other.when or "raid"):lower() == "always" then return "[group] hide; show" end
+            return "[group:raid] hide; show"
+        end
+    end
+    return nil
+end
+
+function R.ApplyGroupDrivers(layout)
+    if InCombatLockdown() then return end
+    for _, c in ipairs(layout.groupContainers or {}) do
+        local driver = R.GroupDriver(layout, c)
+        c.sUIteDriver = driver
+        if UnregisterStateDriver then pcall(UnregisterStateDriver, c, "visibility") end
+        if S.unlocked then
+            -- unlocked: raid and party cells can be moved; the party copy of raid cells stays hidden
+            c:SetShown(c.sUIteMode ~= "partyAsRaid")
+        elseif driver and RegisterStateDriver then
+            pcall(RegisterStateDriver, c, "visibility", driver)
+        else
+            c:Show()
         end
     end
 end
 
 -- Group parents (party, raid, boss, arena) get one cell per unit; the cell
 -- replaces the unit in every id ("uf.party1.health" -> "uf.party3.health").
-local function CellRemap(group, i)
+-- `as` puts another unit in a raid cell (the party version of raid frames).
+local function CellRemap(group, i, as)
     if group == "party" then
         return function(s) return (s:gsub("party%d+", "party" .. i)) end, "party" .. i
     elseif group == "raid" then
-        return function(s) return (s:gsub("uf%.raid%d*%.", "uf.raid" .. i .. "."):gsub("^raid%d*$", "raid" .. i)) end, "raid" .. i
+        local u = as or ("raid" .. i)
+        return function(s) return (s:gsub("uf%.raid%d*%.", "uf." .. u .. "."):gsub("^raid%d*$", u)) end, u
     elseif group == "boss" then
         return function(s) return (s:gsub("boss%d+", "boss" .. i)) end, "boss" .. i
     elseif group == "arena" then
@@ -770,8 +867,22 @@ local function CellRemap(group, i)
 end
 
 -- The sections of a Settings Window that include this parent (see Settings.lua).
+local TYPE_SECTIONS = {
+    ["pet bar"] = "settings.bars.pet.bar", ["stance bar"] = "settings.bars.stance.bar",
+    ["micro menu"] = "settings.bars.micro.menu", ["bag bar"] = "settings.bars.bag.bar", bags = "settings.widgets.bags",
+    ["chat widget"] = "settings.widgets.chat", ["quest tracker"] = "settings.widgets.quest.tracker",
+    ["damage meter"] = "settings.widgets.damage.meter", ["healing meter"] = "settings.widgets.healing.meter",
+    ["threat meter"] = "settings.widgets.threat.meter", ["buff bar"] = "settings.bars.buff.bars",
+    ["debuff bar"] = "settings.bars.debuff.bars", ["mini map"] = "settings.maps.mini.map",
+    ["action bars"] = "settings.bars.action.bars", ["cast bar"] = "settings.bars.cast.bar",
+    ["xp bar"] = "settings.bars.xp.bar", ["reputation bar"] = "settings.bars.reputation.bar",
+}
+local METER_SECTIONS = { healing = "settings.widgets.healing.meter", hps = "settings.widgets.healing.meter",
+    threat = "settings.widgets.threat.meter" }
+
 local function SectionsFor(p)
-    local list = {}
+    local list, seen = {}, {}
+    local function add(id) if id and not seen[id] then seen[id] = true; list[#list + 1] = id end end
     local unit = type(p.unit) == "string" and p.unit or nil
     local map = {
         player = "settings.unit.frames.player.frame", target = "settings.unit.frames.target.frame",
@@ -782,20 +893,39 @@ local function SectionsFor(p)
         party = "settings.unit.frames.party.frames", raid = "settings.unit.frames.raid.frames",
         boss = "settings.unit.frames.boss.frames", arena = "settings.unit.frames.arena.frames",
     }
-    if p.group and groups[p.group] then list[#list + 1] = groups[p.group]
-    elseif unit and map[unit] then list[#list + 1] = map[unit] end
+    if p.group and groups[p.group] then add(groups[p.group])
+    elseif unit and map[unit] then add(map[unit]) end
+    if p.skin then add("settings.windows.skins") end
+    add(TYPE_SECTIONS[tostring(p.type or ""):lower()])
+    local barIndex = 0
     for _, l in ipairs(type(p.layers) == "table" and p.layers or {}) do
-        if l.kind == "actionbar" then list[#list + 1] = "settings.bars.action.bars" end
-        if l.kind == "minimap" or l.kind == "map" then list[#list + 1] = "settings.maps.mini.map" end
-        if l.kind == "custom" then list[#list + 1] = "settings.widgets.custom.elements" end
-        if l.kind == "bar" and type(l.source) == "string" then
-            if l.source:match("%.cast$") then list[#list + 1] = "settings.bars.cast.bar" end
-            if l.source:match("%.xp$") or l.source:match("%.xp%.rested$") then list[#list + 1] = "settings.bars.xp.bar" end
-            if l.source:match("%.reputation$") then list[#list + 1] = "settings.bars.reputation.bar" end
+        local k = tostring(l.kind or ""):lower()
+        if k == "actionbar" then
+            barIndex = barIndex + 1
+            local bar = S.ActionBars and S.ActionBars.ResolveBar(l, barIndex) or 1
+            if bar == "pet" then add("settings.bars.pet.bar")
+            elseif bar == "stance" then add("settings.bars.stance.bar")
+            else add("settings.bars.action.bars") end
+        end
+        if k == "minimap" or k == "map" then add("settings.maps.mini.map") end
+        if k == "custom" then add("settings.widgets.custom.elements") end
+        if k == "micromenu" then add("settings.bars.micro.menu") end
+        if k == "bags" then add("settings.bars.bag.bar"); add("settings.widgets.bags") end
+        if k == "chat" or k == "chatinput" then add("settings.widgets.chat") end
+        if k == "questlist" then add("settings.widgets.quest.tracker") end
+        if k == "meter" then add(METER_SECTIONS[tostring(l.mode or ""):lower()] or "settings.widgets.damage.meter") end
+        if k == "aura" and S.Widgets then
+            add(S.Widgets.AuraFilter(l, p.type) == "HARMFUL" and "settings.bars.debuff.bars" or "settings.bars.buff.bars")
+        end
+        if k == "bar" and type(l.source) == "string" then
+            if l.source:match("%.cast$") then add("settings.bars.cast.bar") end
+            if l.source:match("%.xp$") or l.source:match("%.xp%.rested$") then add("settings.bars.xp.bar") end
+            if l.source:match("%.reputation$") then add("settings.bars.reputation.bar") end
         end
     end
     return list
 end
+R.SectionsFor = SectionsFor
 
 -- A parent that is only a cast bar (cast bars, pictures, texts, cast icons) is hidden
 -- as a whole while its unit isn't casting, so it is a plain frame, not a unit button.
@@ -831,14 +961,15 @@ local function AddCloseButton(f, p)
     end
 end
 
-local function BuildOne(layout, p, index, unit, cell, cellX, cellY, remap)
+local function BuildOne(layout, p, index, unit, cell, cellX, cellY, remap, holder)
     local key = layout.key .. "/" .. tostring(p.id or p.name or index)
     local root = S.RootFor(layout)
     local castParent = IsCastParent(p)
+    local skin = type(p.skin) == "table"
     -- Unit frames are clickable: left-click targets the unit, right-click opens its menu.
     local f
-    if unit and p.click ~= false and not castParent then
-        local ok, btn = pcall(CreateFrame, "Button", nil, root, "SecureUnitButtonTemplate")
+    if unit and p.click ~= false and not castParent and not skin then
+        local ok, btn = pcall(CreateFrame, "Button", nil, holder or root, "SecureUnitButtonTemplate")
         if ok and btn then
             f = btn
             f:SetAttribute("type1", "target")
@@ -846,9 +977,10 @@ local function BuildOne(layout, p, index, unit, cell, cellX, cellY, remap)
             f:RegisterForClicks("AnyUp")
         end
     end
-    f = f or CreateFrame("Frame", nil, root)
+    f = f or CreateFrame("Frame", nil, holder or root)
     f.sUIteDef, f.sUIteKey, f.sUIteLayout, f.sUIteRoot = p, key, layout, root
     f.sUIteCastParent = castParent
+    f.sUIteSkin = skin or nil
     f.sUIteCell, f.sUIteCellX, f.sUIteCellY = cell, cellX, cellY
     f.sUIteSections = SectionsFor(p)
     f.sUIteLayerFrames = {}
@@ -861,15 +993,18 @@ local function BuildOne(layout, p, index, unit, cell, cellX, cellY, remap)
 
     local layers = type(p.layers) == "table" and p.layers or {}
     local base = f:GetFrameLevel()
+    local barIndex = 0
     -- Each layer may use up to 10 frame levels (bar slices, heal, shields, outline),
     -- so space them 12 apart: a later layer always draws above an earlier one.
     for i, l in ipairs(layers) do
+        local kind = tostring(l.kind or ""):lower()
+        if kind == "actionbar" then barIndex = barIndex + 1 end
         local ok, lfOrErr = pcall(R.Layer, layout, f, p, l, base + i * 12, unit,
-            { remap = remap, castParent = castParent and f or nil })
+            { remap = remap, castParent = castParent and f or nil, barIndex = barIndex, parentType = p.type })
         if ok then
             f.sUIteLayerFrames[#f.sUIteLayerFrames + 1] = lfOrErr
-            if l.kind == "actionbar" then f.sUIteHasActionBar = true end
-            if l.kind == "minimap" or l.kind == "map" then f.sUIteHasMinimap = true end
+            if kind == "actionbar" then f.sUIteHasActionBar = true end
+            if kind == "minimap" or kind == "map" then f.sUIteHasMinimap = true end
         else
             S.Warn("layer:" .. key .. i, "Could not build layer '" .. tostring(l.name or l.id or i)
                 .. "' in '" .. tostring(p.name or p.id) .. "': " .. tostring(lfOrErr))
@@ -877,14 +1012,15 @@ local function BuildOne(layout, p, index, unit, cell, cellX, cellY, remap)
     end
     f.sUIteTopLevel = base + #layers * 12 + 12
 
-    if p.offscreen and not p.settings then
+    -- (a window skin keeps the Blizzard window's own close button)
+    if p.offscreen and not p.settings and not skin then
         pcall(AddCloseButton, f, p)
         f:EnableMouse(true)
         f:RegisterForDrag("LeftButton")
         f:SetScript("OnDragStart", function() if not InCombatLockdown() then f:StartMoving() end end)
         f:SetScript("OnDragStop", function() f:StopMovingOrSizing() end)
     end
-    if unit then
+    if unit and not skin then
         f:SetAttribute("unit", unit)
         -- (a cast bar parent shows itself while its unit casts, so it isn't watched)
         if unit ~= "player" and RegisterUnitWatch and not castParent then
@@ -904,8 +1040,19 @@ local function BuildOne(layout, p, index, unit, cell, cellX, cellY, remap)
     return f
 end
 
+-- A container for a party or raid parent's cells (see R.GroupDriver).
+local function GroupContainer(layout, p, mode)
+    local c = CreateFrame("Frame", nil, S.RootFor(layout))
+    c:SetAllPoints(S.RootFor(layout))
+    c.sUIteGroupDef, c.sUIteMode = p, mode
+    layout.groupContainers = layout.groupContainers or {}
+    layout.groupContainers[#layout.groupContainers + 1] = c
+    return c
+end
+
 function R.Parent(layout, p, index)
     local unit = type(p.unit) == "string" and p.unit:lower() or nil
+    if unit == "" then unit = nil end
     if unit and not S.Bindings.IsUnit(unit) then
         S.Warn("unit:" .. layout.key .. tostring(index), "Parent '" .. tostring(p.name or p.id) .. "' has an unknown unit: " .. unit)
         unit = nil
@@ -914,12 +1061,25 @@ function R.Parent(layout, p, index)
     local count = tonumber(p.count) or 0
     if group and count > 0 then
         local gap = 4
+        local holder
+        if group == "raid" then holder = GroupContainer(layout, p, "raid")
+        elseif group == "party" then holder = GroupContainer(layout, p, "party") end
         for i = 1, count do
             local remap, cellUnit = CellRemap(group, i)
             if remap then
                 local col, row = 0, i - 1
                 if group == "raid" then col, row = math.floor((i - 1) / 5), (i - 1) % 5 end
-                BuildOne(layout, p, index, cellUnit, i, col * ((p.w or 100) + gap), row * ((p.h or 100) + gap), remap)
+                BuildOne(layout, p, index, cellUnit, i, col * ((p.w or 100) + gap), row * ((p.h or 100) + gap), remap, holder)
+            end
+        end
+        -- Raid frames that are also used in a party: the player and party1-4 in the first column.
+        if group == "raid" and tostring(p.when or "raid"):lower() == "always" then
+            local partyHolder = GroupContainer(layout, p, "partyAsRaid")
+            for i = 1, math.min(5, count) do
+                local as = i == 1 and "player" or ("party" .. (i - 1))
+                local remap, cellUnit = CellRemap("raid", i, as)
+                local f = BuildOne(layout, p, index, cellUnit, i, 0, (i - 1) * ((p.h or 100) + gap), remap, partyHolder)
+                f.sUItePartyCell = true
             end
         end
         return
@@ -1041,6 +1201,9 @@ function R.SetUnlocked(on, quiet)
             if f.sUIteMover then f.sUIteMover:Hide() end
             if f.sUIteWatched and RegisterUnitWatch then RegisterUnitWatch(f) end
         end
+    end
+    for _, layout in ipairs(S.layouts) do
+        if S.IsActive(layout) then R.ApplyGroupDrivers(layout) end
     end
     if not on then pcall(S.Bindings.RefreshAll) end   -- idle cast bars hide again
     if quiet then return end

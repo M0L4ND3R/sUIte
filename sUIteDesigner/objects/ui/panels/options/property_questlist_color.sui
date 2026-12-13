@@ -1,0 +1,9 @@
+kind=color
+area=right.properties
+label=Objective colour
+id=questlist_color
+prop=text.color
+default=#E6EDF3
+scope=visual
+when=role=questlist
+order=17

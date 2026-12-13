@@ -19,6 +19,8 @@ Bars/XP Bar|settings.bars.xp.bar|
 Bars/Reputation Bar|settings.bars.reputation.bar|
 Bars/Buff Bars|settings.bars.buff.bars|
 Bars/Debuff Bars|settings.bars.debuff.bars|
+Bars/Micro Menu|settings.bars.micro.menu|
+Bars/Bag Bar|settings.bars.bag.bar|
 Maps/Mini Map|settings.maps.mini.map|
 Maps/Detached Mini Map|settings.maps.detached.mini.map|
 Maps/Map|settings.maps.map|
@@ -28,10 +30,12 @@ Maps/Clock|settings.maps.clock|
 Widgets/Chat|settings.widgets.chat|
 Widgets/Quest Tracker|settings.widgets.quest.tracker|
 Widgets/Damage Meter|settings.widgets.damage.meter|
+Widgets/Healing Meter|settings.widgets.healing.meter|
 Widgets/Threat Meter|settings.widgets.threat.meter|
 Widgets/Bags|settings.widgets.bags|
 Widgets/Tooltip|settings.widgets.tooltip|
 Widgets/Custom Elements|settings.widgets.custom.elements|
+Windows/Window Skins|settings.windows.skins|
 General/Scale|settings.general.scale|
 General/Fonts|settings.general.fonts|
 General/Colours|settings.general.colours|

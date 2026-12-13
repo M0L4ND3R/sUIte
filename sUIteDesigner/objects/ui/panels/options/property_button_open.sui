@@ -1,0 +1,9 @@
+kind=dropdown
+area=right.properties
+label=Opens
+id=button_open
+prop=button.open
+catalog=parents
+scope=visual
+when=role=button;button.action=open
+order=11

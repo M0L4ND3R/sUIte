@@ -1,0 +1,9 @@
+kind=dropdown
+area=right.properties
+label=Meter shows
+id=meter_mode
+prop=meter.mode
+options=From the frame type (damage, healing or threat)=;Damage=damage;Healing=healing;Damage per second=dps;Healing per second=hps;Damage taken=taken;Threat=threat
+scope=visual
+when=role=meter
+order=10

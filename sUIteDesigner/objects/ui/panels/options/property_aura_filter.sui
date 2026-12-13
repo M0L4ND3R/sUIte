@@ -1,0 +1,9 @@
+kind=dropdown
+area=right.properties
+label=Shows
+id=aura_filter
+prop=aura.filter
+options=Automatic (debuffs in a Debuff Bar or a layer named debuff)=;Buffs=HELPFUL;Debuffs=HARMFUL
+scope=visual
+when=role=aura
+order=9

@@ -1,0 +1,8 @@
+kind=textfield
+area=right.properties
+label=Action
+id=button_action_text
+prop=button.action
+scope=visual
+when=role=button
+order=12
