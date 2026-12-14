@@ -1,7 +1,8 @@
 name=Blade UI
-format=6
-version=0.5.0
-date=2026-12-13
+format=8
+version=0.6.0
+date=2026-12-14
 author=sUIte
-description=Chamfered steel plates with ice-blue edges: stepped health and resource blades, a chevron cast row with lag bar and spark, the stance buttons and a slim XP blade inside the player frame, Grid2-style chamfered raid cells, buff bars, quest progress blades, one meter, and a Settings Window that styles every window.
+description=Chamfered steel plates with ice-blue edges: stepped health and resource blades, a chevron cast row with lag bar and spark, the stance buttons (only with stances or forms) and the one XP blade (numbers, %, rested) inside the player frame, Grid2-style chamfered raid cells, buff bars, quest progress blades, one meter, and a Settings Window that styles every window.
 parents=Player Frame (Player Frame); Target Frame (Target Frame); Target of Target (Target of Target Frame); Threat (Threat Meter); Pet Bar (Pet Bar); Pet Frame (Pet Frame); Focus Frame (Focus Frame); Party Frames (Party Frames); Raid Frames (Raid Frames); Action Bars (Action Bars); Side Bars (Action Bars); Micro Menu (Micro Menu); Bag Bar (Bag Bar); Mini Map (Mini Map); Buffs (Buff Bar); Debuffs (Debuff Bar); Quest Tracker (Quest Tracker); Chat (Chat Widget); Meter (Damage Meter); Settings Window (Settings Window); Bag Window (Bag Window); World Map (Map); Game Settings (Game Settings); Collections (Collections); Auction House (Auction House); Calendar (Calendar); Help (Help); Talents (Talents); Quest Log (Quest Log); Professions (Professions); Achievements (Achievements); Dungeon Journal (Dungeon Journal); Bank (Bank); Group Finder (Group Finder); PvP Window (PvP Window); Guild Window (Guild Window); Character Window (Character Window); Spellbook (Spellbook); Social Window (Social Window); Mail (Mail); Merchant (Merchant); Trade (Trade); Gossip (Gossip); Quest Dialog (Quest Dialog); Macros (Macros); Dressing Room (Dressing Room); Inspect (Inspect); Stable (Stable); Trainer (Trainer); Legacy Window (Legacy Window); Game Menu (Game Menu); Loot Window (Loot Window)
+packs=Blade UI (UI); UF Pack (UF Pack); Action Bar Pack (Action Bar Pack); Widget Pack (Widget Pack); Map Pack (Map Pack); Chat Pack (Chat Pack); Window Pack (Window Pack)

@@ -58,6 +58,7 @@ A.BARS = BARS
 local function IsSecret(v) return S.Bindings and S.Bindings.IsSecret(v) end
 
 A.bars = {}   -- every action bar layer built (lf with sUIteActionButtons, sUIteBarWidget)
+A.petHeaders = {}   -- pet bar headers (visibility driver, see A.PetDriver)
 
 -- Which bar a layer is. `index` = its place among the parent's action bar layers (1, 2...),
 -- used for exports that have no `bar`.
@@ -252,6 +253,55 @@ local function Border(b, r, g, bl, a, special)
 end
 
 ---------------------------------------------------------------------------
+-- Slot icons (contract 0.6 §3): the icon fills the kit slot's `inner` rectangle (exported in part
+-- coordinates on the `slot` part), cropped (SetTexCoord 0.08-0.92) and masked with the slot's
+-- `mask` when there is one. S.Style.PlaceSlotIcon does it when the style kit has it; otherwise
+-- the rectangle is worked out here. Returns true when the icon was placed. (Also used by Bags.lua.)
+---------------------------------------------------------------------------
+function A.IconInsets(kit, w, h)
+    local Y = S.Style
+    if type(Y) == "table" and Y.SlotIconRect then
+        local ok, l, t, r, b, exported = pcall(Y.SlotIconRect, kit, w, h)
+        if ok and tonumber(l) and tonumber(t) and tonumber(r) and tonumber(b) then return l, t, r, b, exported end
+    end
+    local p = type(kit) == "table" and type(kit.parts) == "table" and kit.parts.slot or nil
+    local i = p and p.inner
+    local pw, ph = p and tonumber(p.w), p and tonumber(p.h)
+    if type(i) == "table" and pw and ph and pw > 0 and ph > 0 then
+        local x, y, iw, ih = tonumber(i.x or i[1]), tonumber(i.y or i[2]), tonumber(i.w or i[3]), tonumber(i.h or i[4])
+        if x and y and iw and ih and iw > 0 and ih > 0 then
+            return math.max(0, x / pw) * w, math.max(0, y / ph) * h,
+                math.max(0, (pw - x - iw) / pw) * w, math.max(0, (ph - y - ih) / ph) * h, true
+        end
+    end
+    return nil
+end
+
+function A.PlaceIcon(icon, button, kit, size, inset)
+    if not kit then return false end
+    local Y = S.Style
+    if type(Y) == "table" and Y.PlaceSlotIcon then
+        local ok = pcall(Y.PlaceSlotIcon, icon, button, kit)
+        if ok then return true end
+    end
+    local l, t, r, b = A.IconInsets(kit, size, size)
+    if not l then return false end
+    icon:ClearAllPoints()
+    icon:SetPoint("TOPLEFT", button, "TOPLEFT", l, -t)
+    icon:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -r, b)
+    local p = kit.parts and kit.parts.slot
+    if p and type(p.mask) == "string" and button.CreateMaskTexture and icon.AddMaskTexture then
+        pcall(function()
+            local m = button:CreateMaskTexture()
+            m:SetTexture(p.mask, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+            m:SetAllPoints(button)
+            icon:AddMaskTexture(m)
+        end)
+    end
+    return true
+end
+
+---------------------------------------------------------------------------
 -- One button
 ---------------------------------------------------------------------------
 local count = 0
@@ -289,8 +339,11 @@ local function MakeButton(holder, size, secure, layout)
     b.sUIteBorder = border
     Border(b, 0, 0, 0, 0.75)
     local icon = b:CreateTexture(nil, "ARTWORK")
-    icon:SetPoint("TOPLEFT", b, "TOPLEFT", inset, -inset)
-    icon:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -inset, inset)
+    -- the icon is scaled into the kit slot's inner rectangle (no overlay faking a clipped icon)
+    if not A.PlaceIcon(icon, b, kit, size, inset) then
+        icon:SetPoint("TOPLEFT", b, "TOPLEFT", inset, -inset)
+        icon:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -inset, inset)
+    end
     if icon.SetTexCoord then icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
     icon:Hide()
     b.sUIteIcon = icon
@@ -655,8 +708,13 @@ function A.Build(lf, layout, l, preview, ctx)
             HotKeys(bar, buttons)
         end
         w.poll = nil
-        if RegisterStateDriver then
-            pcall(RegisterStateDriver, hdr, "visibility", "[@pet,exists] show; hide")
+        -- shown only while there is a pet with an action bar (secure driver: works in combat)
+        A.PetDriver(hdr, true)
+        A.petHeaders[#A.petHeaders + 1] = hdr
+        -- a parent that is only a pet bar takes no space at all without a pet
+        local parent = lf:GetParent()
+        if parent and A.OnlyKind(ctx and ctx.parentDef, "pet") then
+            lf.sUIteActivate = function(on) A.PetDriver(parent, on) end
         end
     elseif def.stance then
         w.events = STANCE_EVENTS
@@ -735,9 +793,18 @@ function A.Build(lf, layout, l, preview, ctx)
     lf.sUIteBind = function(on) A.Bind(lf, on) end
 end
 
--- Override bindings for the bar's keys (out of combat only).
+-- Override bindings for the bar's keys (out of combat only). A bar another design provides
+-- (the per-widget choice, S.BarChosen) takes no keys and is hidden (A.ApplyCollapse).
 function A.Bind(lf, on)
     if not (SetOverrideBindingClick and ClearOverrideBindings) or InCombatLockdown() then return end
+    local f = lf.GetParent and lf:GetParent()
+    local layout = f and rawget(f, "sUIteLayout")
+    if layout and lf.sUIteBar and S.BarChosen and not S.BarChosen(layout, lf.sUIteBar) then
+        lf.sUIteUnchosen = true
+        on = false
+    else
+        lf.sUIteUnchosen = nil
+    end
     ClearOverrideBindings(lf)
     lf.sUIteBound = false
     if not on or not lf.sUIteBar then return end
@@ -752,6 +819,231 @@ function A.Bind(lf, on)
         end
     end
 end
+
+---------------------------------------------------------------------------
+-- Pet bar and stance bar visibility, layer `collapse` (contract 0.6 §5/§6)
+---------------------------------------------------------------------------
+local PET_DRIVER = "[@pet,exists] show; hide"
+local petWanted = setmetatable({}, { __mode = "k" })   -- frame -> true while it follows the pet
+
+-- Has the player a pet with an action bar? (PetHasActionBar when the client has it.)
+function A.HasPetBar()
+    if not (UnitExists and UnitExists("pet")) then return false end
+    if PetHasActionBar then
+        local ok, v = pcall(PetHasActionBar)
+        if ok and not v then return false end
+    end
+    return true
+end
+
+-- A frame shown only while there is a pet with an action bar: a secure state driver (so it
+-- also shows in combat when a pet is summoned); a pet without an action bar hides it out of
+-- combat. on = false: the frame no longer follows the pet (its parent was turned off).
+function A.PetDriver(frame, on)
+    if not frame then return end
+    petWanted[frame] = on and true or nil
+    if InCombatLockdown() then A.petPending = true return end
+    if not on then
+        if UnregisterStateDriver then pcall(UnregisterStateDriver, frame, "visibility") end
+        return
+    end
+    local noBar = UnitExists and UnitExists("pet") and not A.HasPetBar()
+    if RegisterStateDriver and not noBar then
+        pcall(RegisterStateDriver, frame, "visibility", PET_DRIVER)
+    else
+        if UnregisterStateDriver then pcall(UnregisterStateDriver, frame, "visibility") end
+        frame:SetShown(A.HasPetBar())
+    end
+end
+
+function A.RefreshPetDrivers()
+    if InCombatLockdown() then A.petPending = true return end
+    A.petPending = false
+    for frame in pairs(petWanted) do A.PetDriver(frame, true) end
+end
+
+-- Is every functional layer of parent definition p an action bar of this kind ("pet"/"stance")?
+function A.OnlyKind(p, kind)
+    if type(p) ~= "table" or type(p.layers) ~= "table" then return false end
+    local index, found = 0, false
+    for _, l in ipairs(p.layers) do
+        local k = tostring(l.kind or "shape"):lower()
+        if k == "actionbar" then
+            index = index + 1
+            if A.ResolveBar(l, index) ~= kind then return false end
+            found = true
+        elseif k ~= "shape" and k ~= "text" then
+            return false
+        end
+    end
+    return found
+end
+
+local function NumForms()
+    if not GetNumShapeshiftForms then return 0 end
+    local ok, n = pcall(GetNumShapeshiftForms)
+    return ok and tonumber(n) or 0
+end
+
+-- Does an action bar layer have nothing on it (setting `collapse = "empty"`)?
+local function LayerEmpty(lf)
+    local bar = lf.sUIteBar
+    if bar == nil then return false end
+    if bar == "pet" then return not A.HasPetBar() end
+    if bar == "stance" then return NumForms() == 0 end
+    if Setting("actionbars.showgrid", false) then return false end
+    for i, _ in ipairs(lf.sUIteActionButtons or {}) do
+        local slot = A.Slot(bar, lf.sUIteBarHeader, i)
+        if GetActionTexture and type(GetActionTexture(slot)) ~= "nil" then return false end
+    end
+    return true
+end
+
+-- Is this layer removed right now (its `collapse` condition holds)?
+function A.Collapsed(lf)
+    local l = lf.sUIteLayerDef
+    local c = type(l) == "table" and tostring(l.collapse or "none"):lower() or "none"
+    if c == "none" or c == "" then return false end
+    if lf.sUIteUnchosen then return true end   -- (a bar another design provides)
+    if c == "nostance" then return NumForms() == 0 end
+    if c == "nopet" then return not A.HasPetBar() end
+    if c == "empty" then return LayerEmpty(lf) end
+    return false
+end
+
+-- One parent: collapsed layers hidden; every layer whose top is at or below a collapsed layer's
+-- bottom moves up by that layer's height plus the gap to the next layer below it; shapes that
+-- span a collapsed layer (backgrounds) shrink by as much; the parent shrinks by the total.
+-- Out of combat only (unit frames are secure).
+function A.CollapseParent(f)
+    local p = f.sUIteDef
+    if type(p) ~= "table" or f.sUIteSkin or f.sUIteSettings then return end
+    local lfs = f.sUIteLayerFrames or {}
+    local any = false
+    for _, lf in ipairs(lfs) do
+        local l = lf.sUIteLayerDef
+        if lf.sUIteUnchosen or lf.sUIteCollapsed or (type(l) == "table" and l.collapse and l.collapse ~= "none") then any = true end
+    end
+    -- a parent that is only a stance bar: shown only with forms / stances / stealth
+    if A.OnlyKind(p, "stance") then
+        if f.sUIteOn and not S.unlocked then f:SetShown(NumForms() > 0) end
+    end
+    if not any then return end
+    local gone = {}
+    for _, lf in ipairs(lfs) do
+        if A.Collapsed(lf) then gone[#gone + 1] = lf end
+    end
+    -- how much each collapsed layer takes away
+    local cuts = {}
+    for _, c in ipairs(gone) do
+        local l = c.sUIteLayerDef
+        local top, bottom = tonumber(l.y) or 0, (tonumber(l.y) or 0) + (tonumber(l.h) or 0)
+        local gap
+        for _, lf in ipairs(lfs) do
+            local o = lf.sUIteLayerDef
+            local isGone = false
+            for _, g in ipairs(gone) do if g == lf then isGone = true end end
+            if not isGone and type(o) == "table" and (tonumber(o.y) or 0) >= bottom then
+                local d = (tonumber(o.y) or 0) - bottom
+                if not gap or d < gap then gap = d end
+            end
+        end
+        cuts[#cuts + 1] = { top = top, bottom = bottom, amount = (bottom - top) + (gap or 0) }
+    end
+    local total = 0
+    for _, c in ipairs(cuts) do total = total + c.amount end
+    for _, lf in ipairs(lfs) do
+        local l = lf.sUIteLayerDef
+        if type(l) == "table" then
+            local isGone = false
+            for _, g in ipairs(gone) do if g == lf then isGone = true end end
+            local y, h = tonumber(l.y) or 0, tonumber(l.h) or tonumber(p.h) or 0
+            local shift, shrink = 0, 0
+            for _, c in ipairs(cuts) do
+                if y >= c.bottom then shift = shift + c.amount
+                elseif y <= c.top and y + h >= c.bottom and not isGone then shrink = shrink + c.amount end
+            end
+            local kind = tostring(l.kind or "shape"):lower()
+            if kind ~= "shape" then shrink = 0 end
+            if isGone then
+                if lf:IsShown() then lf:Hide() end
+                lf.sUIteCollapsed = true
+            else
+                if lf.sUIteCollapsed or lf.sUIteUnchosenHidden then
+                    lf.sUIteCollapsed = nil
+                    if not (l.hidden or lf.sUIteDisabled or lf.sUIteUnchosen) then lf:Show() end
+                end
+                if shift ~= (lf.sUIteShift or 0) or shrink ~= (lf.sUIteShrink or 0) then
+                    lf.sUIteShift, lf.sUIteShrink = shift, shrink
+                    lf:ClearAllPoints()
+                    lf:SetPoint("TOPLEFT", f, "TOPLEFT", tonumber(l.x) or 0, -(y - shift))
+                    lf:SetSize(tonumber(l.w) or tonumber(p.w) or 1, math.max(1, h - shrink))
+                end
+            end
+        end
+    end
+    f.sUIteCollapse = total
+    f:SetHeight(math.max(1, (tonumber(p.h) or 100) - total))
+    -- every layer collapsed (a pet bar without a pet): the parent takes no space
+    local all = #gone > 0 and #gone == #lfs and not A.OnlyKind(p, "pet")
+    if f.sUIteOn and not S.unlocked and all then
+        if f:IsShown() then f:Hide(); f.sUIteHiddenByCollapse = true end
+    elseif f.sUIteHiddenByCollapse then
+        f.sUIteHiddenByCollapse = nil
+        if f.sUIteOn and not f.sUIteWatched then f:Show() end
+    end
+end
+
+-- Bars another design provides are hidden; then every parent in use collapses what it must.
+function A.ApplyCollapse()
+    if InCombatLockdown() then A.collapsePending = true return end
+    A.collapsePending = false
+    for _, layout in ipairs(S.layouts or {}) do
+        for _, f in ipairs(layout.frames or {}) do
+            if f.sUIteOn then
+                for _, lf in ipairs(f.sUIteLayerFrames or {}) do
+                    if lf.sUIteBar ~= nil and layout and S.BarChosen then
+                        local chosen = S.BarChosen(layout, lf.sUIteBar)
+                        lf.sUIteUnchosen = (not chosen) or nil
+                        if not chosen and lf:IsShown() then
+                            lf:Hide()
+                            lf.sUIteUnchosenHidden = true
+                        elseif chosen and lf.sUIteUnchosenHidden then
+                            lf.sUIteUnchosenHidden = nil
+                            local l = lf.sUIteLayerDef or {}
+                            if not (l.hidden or lf.sUIteDisabled) then lf:Show() end
+                        end
+                    end
+                end
+                local ok, err = pcall(A.CollapseParent, f)
+                if not ok then S.Debug("Collapse: " .. tostring(err)) end
+            end
+        end
+    end
+end
+
+local collapseEvents = CreateFrame("Frame")
+for _, e in ipairs({ "UPDATE_SHAPESHIFT_FORMS", "SPELLS_CHANGED", "PLAYER_LEVEL_UP", "UNIT_PET", "PET_BAR_UPDATE",
+                     "PLAYER_REGEN_ENABLED", "PLAYER_ENTERING_WORLD", "ACTIONBAR_SLOT_CHANGED" }) do
+    pcall(collapseEvents.RegisterEvent, collapseEvents, e)
+end
+local collapseQueued = false
+collapseEvents:SetScript("OnEvent", function(_, event, unit)
+    if event == "UNIT_PET" and unit ~= "player" then return end
+    if not S.built then return end
+    if event == "PET_BAR_UPDATE" or event == "UNIT_PET" or (event == "PLAYER_REGEN_ENABLED" and A.petPending) then
+        A.RefreshPetDrivers()
+    end
+    if InCombatLockdown() then A.collapsePending = true return end
+    if event == "PLAYER_REGEN_ENABLED" and not A.collapsePending then return end
+    -- several of these come at once: work once, a moment later
+    if collapseQueued then return end
+    collapseQueued = true
+    S.After(0.1, function()
+        collapseQueued = false
+        pcall(A.ApplyCollapse)
+    end)
+end)
 
 -- Settings: every bar built follows them.
 local function RefreshBars()

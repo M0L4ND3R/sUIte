@@ -279,6 +279,7 @@ const wchar_t* RoleName(Role r) {
         case Role::BagCurrency: return L"bagcurrency";
         case Role::BagBar: return L"bagbar";
         case Role::BagTools: return L"bagtools";
+        case Role::Cooldowns: return L"cooldowns";
         default: return L"picture";
     }
 }
@@ -299,6 +300,7 @@ std::wstring DesignSvg(const Design& d) {
         if (!p.unit.empty()) body += L" data-suite-unit=\"" + XmlAttr(p.unit) + L"\"";
         if (!p.group.empty()) body += L" data-suite-group=\"" + XmlAttr(p.group) + L"\" data-suite-count=\"" + std::to_wstring(p.groupCount) + L"\"";
         if (p.offscreen) body += L" data-suite-offscreen=\"1\"";
+        if (!p.groupId.empty()) body += L" data-suite-group-id=\"" + XmlAttr(p.groupId) + L"\"";   // 2.4.0
         body += L">\n";
         for (const OutLayer& l : p.layers) {
             body += L"  <g id=\"" + XmlAttr(p.id + L"-" + l.id) + L"\" data-suite-layer=\"" + XmlAttr(l.name) +
@@ -320,6 +322,161 @@ std::wstring DesignSvg(const Design& d) {
                        L" " + h + L"\" data-suite-design=\"" + XmlAttr(d.name) + L"\" data-suite-format=\"2\">\n";
     if (!defs.empty()) svg += L" <defs>" + defs + L"</defs>\n";
     return svg + body + L"</svg>\n";
+}
+
+// ---------------------------------------------------------------- 2.4.0 (sUIte 0.6.0): colour variants, slot inner rectangle and mask
+
+namespace {
+
+void ToHsl(uint32_t c, double& h, double& s, double& l) {
+    double r = (c & 0xFF) / 255.0, g = ((c >> 8) & 0xFF) / 255.0, b = ((c >> 16) & 0xFF) / 255.0;
+    double mx = std::max(r, std::max(g, b)), mn = std::min(r, std::min(g, b));
+    l = (mx + mn) / 2;
+    h = s = 0;
+    if (mx - mn < 1e-9) return;
+    double d = mx - mn;
+    s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+    if (mx == r) h = (g - b) / d + (g < b ? 6 : 0);
+    else if (mx == g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+    h /= 6;
+}
+
+double HueToRgb(double p, double q, double t) {
+    if (t < 0) t += 1;
+    if (t > 1) t -= 1;
+    if (t < 1.0 / 6) return p + (q - p) * 6 * t;
+    if (t < 1.0 / 2) return q;
+    if (t < 2.0 / 3) return p + (q - p) * (2.0 / 3 - t) * 6;
+    return p;
+}
+
+uint32_t FromHsl(double h, double s, double l) {
+    double r = l, g = l, b = l;
+    if (s > 1e-9) {
+        double q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
+        r = HueToRgb(p, q, h + 1.0 / 3);
+        g = HueToRgb(p, q, h);
+        b = HueToRgb(p, q, h - 1.0 / 3);
+    }
+    auto byte = [](double v) { return static_cast<uint32_t>(std::lround(std::max(0.0, std::min(1.0, v)) * 255)); };
+    return byte(r) | (byte(g) << 8) | (byte(b) << 16);
+}
+
+// The target colour's hue and saturation with the original's lightness.
+uint32_t Retint(uint32_t original, uint32_t target) {
+    double h, s, l, th, ts, tl;
+    ToHsl(original, h, s, l);
+    ToHsl(target, th, ts, tl);
+    return FromHsl(th, ts, l);
+}
+
+bool InsidePoly(const Poly& p, double x, double y) {
+    bool in = false;
+    for (size_t i = 0, j = p.size() - 1; i < p.size(); j = i++) {
+        if (((p[i].y > y) != (p[j].y > y)) && x < (p[j].x - p[i].x) * (y - p[i].y) / (p[j].y - p[i].y) + p[i].x) in = !in;
+    }
+    return in;
+}
+
+double SegDist(const Pt& p, const Pt& a, const Pt& b) {
+    double dx = b.x - a.x, dy = b.y - a.y, len = dx * dx + dy * dy;
+    double t = len <= 1e-12 ? 0 : std::max(0.0, std::min(1.0, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len));
+    return std::hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+}
+
+// The closed filled outlines of a layer (union = inside).
+std::vector<Poly> Regions(const OutLayer& l) {
+    std::vector<Poly> out;
+    for (const Shape* s : l.shapes) {
+        bool closed = false;
+        Poly p = Flatten(*s, closed);
+        if (closed && s->filled && p.size() >= 3) out.push_back(std::move(p));
+    }
+    return out;
+}
+
+}  // namespace
+
+Shape RecolorShape(const Shape& s, uint32_t color) {
+    Shape c = s;
+    c.fillColor = Retint(s.fillColor, color);
+    for (GradStop& g : c.fill.stops) g.color = Retint(g.color, color);
+    return c;
+}
+
+std::vector<bool> InsideMask(const OutLayer& l, int w, int h, double inset) {
+    std::vector<bool> cells(static_cast<size_t>(std::max(0, w * h)), false);
+    const std::vector<Poly> regions = Regions(l);
+    if (regions.empty() || w <= 0 || h <= 0) return cells;
+    const double bw = l.x1 - l.x0, bh = l.y1 - l.y0;
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            Pt p{l.x0 + (x + 0.5) * bw / w, l.y0 + (y + 0.5) * bh / h};
+            bool in = false;
+            for (const Poly& r : regions) {
+                if (!InsidePoly(r, p.x, p.y)) continue;
+                bool clear = true;
+                if (inset > 0) {
+                    for (size_t i = 0; i < r.size() && clear; ++i) {
+                        if (SegDist(p, r[i], r[(i + 1) % r.size()]) < inset) clear = false;
+                    }
+                }
+                if (clear) { in = true; break; }
+            }
+            cells[static_cast<size_t>(y * w + x)] = in;
+        }
+    }
+    return cells;
+}
+
+bool LargestRect(const std::vector<bool>& cells, int w, int h, int out[4]) {
+    // the largest rectangle under a histogram, row by row
+    std::vector<int> height(static_cast<size_t>(w), 0);
+    long best = 0;
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) height[static_cast<size_t>(x)] = cells[static_cast<size_t>(y * w + x)] ? height[static_cast<size_t>(x)] + 1 : 0;
+        std::vector<int> stack;
+        for (int x = 0; x <= w; ++x) {
+            int cur = x < w ? height[static_cast<size_t>(x)] : 0;
+            while (!stack.empty() && height[static_cast<size_t>(stack.back())] >= cur) {
+                int hh = height[static_cast<size_t>(stack.back())];
+                stack.pop_back();
+                int left = stack.empty() ? 0 : stack.back() + 1;
+                long area = static_cast<long>(hh) * (x - left);
+                if (hh > 0 && area > best) {
+                    best = area;
+                    out[0] = left; out[1] = y - hh + 1; out[2] = x - left; out[3] = hh;
+                }
+            }
+            if (x < w) stack.push_back(x);
+        }
+    }
+    return best > 0;
+}
+
+std::string MaskTga(const OutLayer& l) {
+    const int n = 64, ss = 4;
+    std::vector<bool> fine = InsideMask(l, n * ss, n * ss, 0);
+    std::string out(18, '\0');
+    out[2] = 2;                                   // uncompressed true colour
+    out[12] = static_cast<char>(n & 0xFF); out[13] = static_cast<char>(n >> 8);
+    out[14] = static_cast<char>(n & 0xFF); out[15] = static_cast<char>(n >> 8);
+    out[16] = 32;                                 // BGRA
+    out[17] = 0x28;                               // 8 alpha bits, top-left origin
+    for (int y = 0; y < n; ++y) {
+        for (int x = 0; x < n; ++x) {
+            int count = 0;
+            for (int sy = 0; sy < ss; ++sy)
+                for (int sx = 0; sx < ss; ++sx) count += fine[static_cast<size_t>((y * ss + sy) * n * ss + x * ss + sx)] ? 1 : 0;
+            unsigned char a = static_cast<unsigned char>(std::lround(255.0 * count / (ss * ss)));
+            out.push_back(static_cast<char>(0xFF));
+            out.push_back(static_cast<char>(0xFF));
+            out.push_back(static_cast<char>(0xFF));
+            out.push_back(static_cast<char>(a));
+        }
+    }
+    return out;
 }
 
 }  // namespace sx

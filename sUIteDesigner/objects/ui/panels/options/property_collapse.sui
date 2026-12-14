@@ -1,0 +1,9 @@
+kind=dropdown
+area=right.properties
+label=Left out
+id=layer_collapse
+prop=collapse
+options=Never=none;Without a stance bar (no forms or stances learned)=nostance;Without a pet=nopet;When it has nothing to show=empty
+default=none
+scope=visual,action
+order=57

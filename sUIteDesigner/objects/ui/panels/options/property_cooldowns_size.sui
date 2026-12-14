@@ -1,0 +1,12 @@
+kind=slider
+area=right.properties
+label=Icon size (0 = automatic)
+id=cooldowns_size
+prop=cooldowns.size
+min=0
+max=128
+step=1
+default=0
+scope=visual
+when=role=cooldowns
+order=10

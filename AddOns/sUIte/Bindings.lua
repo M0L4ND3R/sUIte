@@ -391,10 +391,21 @@ local UNIT_TOKENS = {
         if not cur or not max or max <= 0 then return "" end
         return "%.1f%%", cur / max * 100
     end },
-    ["xp.full"] = { events = { "PLAYER_XP_UPDATE", "PLAYER_LEVEL_UP" }, fn = function()
+    -- "27.4K / 100K (27.4%)  Rested 15K (15%)" (the rested part only while there is rested XP)
+    ["xp.full"] = { events = { "PLAYER_XP_UPDATE", "UPDATE_EXHAUSTION", "PLAYER_LEVEL_UP" }, fn = function()
         local cur, max = Num(UnitXP("player")), Num(UnitXPMax("player"))
         if not cur or not max or max <= 0 then return "" end
+        local r = Num(B.Rested())
+        if r and r > 0 then
+            return "%s / %s (%.1f%%)  Rested %s (%d%%)", Short(cur), Short(max), cur / max * 100, Short(r),
+                math.floor(r / max * 100 + 0.5)
+        end
         return "%s / %s (%.1f%%)", Short(cur), Short(max), cur / max * 100
+    end },
+    ["xp.rested.percent"] = { events = { "PLAYER_XP_UPDATE", "UPDATE_EXHAUSTION", "PLAYER_LEVEL_UP" }, fn = function()
+        local max, r = Num(UnitXPMax("player")), Num(B.Rested())
+        if not r or r <= 0 or not max or max <= 0 then return "" end
+        return "%d%%", math.floor(r / max * 100 + 0.5)
     end },
     ["xp.rested"] = { events = { "PLAYER_XP_UPDATE", "UPDATE_EXHAUSTION", "PLAYER_LEVEL_UP" }, fn = function()
         local r = B.Rested()
@@ -1058,6 +1069,7 @@ end
 
 local function UpdateBar(w)
     local cur, max, heal, absorb, pctFn, extra = w.def.fn(w.unit)
+    if w.colorize then pcall(w.colorize, w, cur, max, pctFn) end   -- power / health colours (Render.BarColor)
     if w.def.cast then
         local casting = type(extra) == "table" and extra.casting == true
         B.ShowCast(w, casting)

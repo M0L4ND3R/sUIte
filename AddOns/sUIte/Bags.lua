@@ -268,6 +268,7 @@ B.Art = Art
 
 function B.Restyle()
     for _, s in ipairs(styled) do pcall(Art, s.frame, s.part, s.onlyKit) end
+    if B.RestyleIcons then pcall(B.RestyleIcons) end
 end
 
 local QUALITY = {
@@ -571,6 +572,24 @@ local function StripTemplate(b)
 end
 
 -- sUIte look of a slot: kit slot behind, icon, cooldown, kit slot.border, rings, texts.
+-- Places a dressed button's icon in the kit slot's inner rectangle (S.Style.PlaceSlotIcon, via
+-- ActionBars.PlaceIcon); without a kit the 3 px inset stays.
+local iconButtons = setmetatable({}, { __mode = "k" })
+local function PlaceIcon(b)
+    local icon = b.sUIteIcon
+    if not icon then return end
+    iconButtons[b] = true
+    local kit = Kit()
+    local w = b.GetWidth and b:GetWidth() or 0
+    if kit and S.ActionBars and S.ActionBars.PlaceIcon then
+        pcall(S.ActionBars.PlaceIcon, icon, b, kit, (w and w > 0) and w or 36, 3)
+    end
+end
+B.PlaceIcon = PlaceIcon
+function B.RestyleIcons()
+    for b in pairs(iconButtons) do pcall(PlaceIcon, b) end
+end
+
 local function Dress(b)
     if b.sUIteDressed then return b end
     b.sUIteDressed = true
@@ -581,14 +600,16 @@ local function Dress(b)
     iconHost:SetAllPoints(b)
     iconHost:SetFrameLevel(lvl + 2)
     local icon = iconHost:CreateTexture(nil, "ARTWORK")
+    -- (0.6.0) the icon is scaled into the kit slot's inner rectangle, cropped and masked (PlaceIcon)
     icon:SetPoint("TOPLEFT", b, "TOPLEFT", 3, -3)
     icon:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -3, 3)
     if icon.SetTexCoord then icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
     b.sUIteIcon = icon
+    PlaceIcon(b)
     local ok, cd = pcall(CreateFrame, "Cooldown", nil, b, "CooldownFrameTemplate")
     if ok and cd then
-        cd:SetPoint("TOPLEFT", b, "TOPLEFT", 3, -3)
-        cd:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -3, 3)
+        cd:SetPoint("TOPLEFT", icon, "TOPLEFT", 0, 0)
+        cd:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 0, 0)
         cd:SetFrameLevel(lvl + 3)
         if cd.SetDrawEdge then pcall(cd.SetDrawEdge, cd, false) end
         b.sUIteCD = cd
@@ -815,10 +836,11 @@ local function Paint(b, e, size)
             glowing[b] = nil
         end
         b.sUIteGlow:SetShown(glow)
-        -- the template reads these (split stack, item state)
+        -- the template's split-stack path reads `count` (a modified click, nothing protected). sUIte
+        -- 0.6.0 no longer writes `hasItem` / `readable`: values written by addon code are tainted,
+        -- and the template's click handler reading them before C_Container.UseContainerItem can
+        -- turn right-clicking a usable item into an ADDON_ACTION_FORBIDDEN for sUIte.
         b.count = it.count or 1
-        b.hasItem = it.icon and true or nil
-        b.readable = it.readable
         if b.sUIteCD then
             if live then
                 local start, dur, enable = D.Cooldown(it.bag, it.slot)
@@ -2185,6 +2207,7 @@ local function BlizzardBagFrames()
     return list
 end
 
+local bagsWatched = setmetatable({}, { __mode = "k" })
 local function HideBlizzardBags()
     for _, name in ipairs(BlizzardBagFrames()) do
         local fr = _G[name]
@@ -2192,8 +2215,8 @@ local function HideBlizzardBags()
             if not (InCombatLockdown() and fr.IsProtected and fr:IsProtected()) then
                 blizzHomes[name] = fr:GetParent() or UIParent
                 pcall(fr.SetParent, fr, blizzParent)
-                if hooksecurefunc and not fr.sUIteBagsWatched then
-                    fr.sUIteBagsWatched = true
+                if hooksecurefunc and not bagsWatched[fr] then
+                    bagsWatched[fr] = true   -- (side table: no keys written into Blizzard frames)
                     hooksecurefunc(fr, "SetParent", function(self, p)
                         if blizzHomes[name] and p ~= blizzParent and not InCombatLockdown() then
                             self:SetParent(blizzParent)

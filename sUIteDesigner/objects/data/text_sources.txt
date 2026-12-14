@@ -27,6 +27,8 @@ UF/Player/Player Threat %|uf.player.threat|100%
 UF/Player/Player XP #|uf.player.xp|27400 / 100000
 UF/Player/Player XP %|uf.player.xp.percent|27.4%
 UF/Player/Player Rested XP|uf.player.xp.rested|+15000
+UF/Player/Player Rested XP %|uf.player.xp.rested.percent|15%
+UF/Player/Player XP # % and Rested # %|uf.player.xp.full|27.4K / 100K (27.4%)  Rested 15K (15%)
 UF/Player/Player Gold|uf.player.money|12g 34s 56c
 UF/Player/Player Combo Points|uf.player.combo|3
 UF/Target/Target Name|uf.target.name|Gnarlpine Ursa
@@ -543,6 +545,7 @@ Settings/Action Bars/Show macro names|setting:actionbars.macronames|Off
 Settings/Micro Menu/Shop button|setting:micromenu.shop|Off
 Settings/Chat/Fade old messages|setting:chat.fade|On
 Settings/Chat/Font size|setting:chat.fontsize|13
+Settings/Chat/Timestamps|setting:chat.timestamps|Off
 Settings/Names/Names shown as|setting:names.format|Full name
 Settings/Unit Frames/Incoming heals|setting:unitframes.incomingheal|On
 Settings/Unit Frames/Shields|setting:unitframes.shield|On
@@ -551,12 +554,15 @@ Settings/Unit Frames/Class colours|setting:unitframes.classcolors|On
 Settings/Unit Frames/Portraits|setting:unitframes.portraits|On
 Settings/Unit Frames/Elite and rare icons|setting:unitframes.elite|On
 Settings/Unit Frames/Guild names|setting:unitframes.guild|On
+Settings/Unit Frames/Resource bars in power colours|setting:unitframes.powercolor|On
+Settings/Unit Frames/Health bars green to yellow to red|setting:unitframes.healthgradient|On
+Settings/Cooldowns/sUIte cooldown tracker|setting:cooldowns.enabled|Off
 Settings/Cast Bars/Lag bar|setting:castbar.lag|On
 Settings/Cast Bars/Spark|setting:castbar.spark|On
 Settings/Cast Bars/Spell icon|setting:castbar.icon|On
 Settings/XP Bar/Rested XP|setting:xp.rested|On
 Settings/XP Bar/XP text|setting:xp.text|On
-Settings/XP Bar/Segments (0 = off)|setting:xp.segments|0
+Settings/XP Bar/Segments (0 = off)|setting:xp.segments|10
 Settings/Threat/Threat shown|setting:threat.show|Target Visible
 Settings/Meter/Meter shows|setting:meter.mode|Current Damage
 Settings/Meter/Fight|setting:meter.segment|Current fight

@@ -305,7 +305,7 @@ SuitePlugin_Entry(uint32_t requestedAbi, const SuiteHostApiV1*) {
     d.abi_version = SUITE_PLUGIN_ABI_VERSION;
     d.id = L"suite.export";
     d.name = L"sUIte Export";
-    d.version = L"2.3.0";
+    d.version = L"2.4.0";
     d.initialize = &sx::Initialize;
     d.shutdown = &sx::Shutdown;
     d.on_command = &sx::OnCommand;

@@ -1,0 +1,10 @@
+kind=dropdown
+area=right.properties
+label=Colour
+id=bar_color
+prop=bar.color
+options=Auto (power: by power type, health: green to yellow to red)=auto;Static (as drawn)=static
+default=auto
+scope=action
+when=colorbar=1
+order=24

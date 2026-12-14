@@ -47,9 +47,8 @@
 2 Bars/1 Player/19 XP - Straight.suiDoc
 2 Bars/1 Player/20 XP - Skewed.suiDoc
 2 Bars/1 Player/21 XP - Arc.suiDoc
-2 Bars/1 Player/22 Rested XP - Straight.suiDoc
-2 Bars/1 Player/23 Reputation - Straight.suiDoc
-2 Bars/1 Player/24 Reputation - Skewed.suiDoc
+2 Bars/1 Player/22 Reputation - Straight.suiDoc
+2 Bars/1 Player/23 Reputation - Skewed.suiDoc
 2 Bars/2 Target/01 Health - Straight.suiDoc
 2 Bars/2 Target/02 Health - Skewed.suiDoc
 2 Bars/2 Target/03 Health - Chevron.suiDoc
@@ -119,6 +118,8 @@
 3 Texts/1 Unit/14 XP # Text.suiDoc
 3 Texts/1 Unit/15 XP % Text.suiDoc
 3 Texts/1 Unit/16 Rested XP Text.suiDoc
+3 Texts/1 Unit/16a Rested XP % Text.suiDoc
+3 Texts/1 Unit/16b XP # % and Rested # % Text.suiDoc
 3 Texts/1 Unit/17 Cast Name Text.suiDoc
 3 Texts/1 Unit/18 Cast Time Text.suiDoc
 3 Texts/1 Unit/19 Threat % Text.suiDoc
@@ -161,12 +162,11 @@
 5 Widgets/4 Bars/01 Action Bars (bar 1).suiDoc
 5 Widgets/4 Bars/02 Action Bars (bars 1, 2, 3).suiDoc
 5 Widgets/4 Bars/03 Side Action Bars (bars 4 and 5).suiDoc
-5 Widgets/4 Bars/04 Pet Bar.suiDoc
-5 Widgets/4 Bars/05 Stance Bar.suiDoc
+5 Widgets/4 Bars/04 Pet Bar (only with a pet).suiDoc
+5 Widgets/4 Bars/05 Stance Bar (only with stances or forms).suiDoc
 5 Widgets/4 Bars/06 Micro Menu.suiDoc
 5 Widgets/4 Bars/07 Bag Bar.suiDoc
 5 Widgets/4 Bars/08 Cast Bar.suiDoc
-5 Widgets/4 Bars/09 XP Bar (with rested XP).suiDoc
 5 Widgets/4 Bars/10 Reputation Bar.suiDoc
 5 Widgets/4 Bars/11 Buffs - Bars, Blade (12 rows).suiDoc
 5 Widgets/4 Bars/15 Debuffs - Bars, Blade (8 rows).suiDoc

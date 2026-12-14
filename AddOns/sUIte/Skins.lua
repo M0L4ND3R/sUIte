@@ -13,11 +13,15 @@
 --
 -- 2. The generic reskin (sUIte 0.5.0): while a complete UI is in use (S.Style.InUse), every
 -- standard Blizzard window that appears (list below), StaticPopups, tooltips, dropdown/context
--- menus and Edit Mode get sUIte's style kit (S.Style): Blizzard art at alpha 0, kit panel /
--- title bar / inset behind, and the window's buttons, checkboxes, sliders, tabs, dropdowns,
--- edit boxes and scroll bars reskinned (pooled ScrollBox rows too). Only cosmetic changes are
--- made to Blizzard frames; a protected window met in combat is finished when combat ends.
--- Turning the design off gives Blizzard's art back.
+-- menus and Edit Mode get sUIte's style kit (S.Style): Blizzard art at alpha 0, and (0.6.0)
+-- exactly ONE kit panel behind each window, anchored to the window's corners and grown by the
+-- room its Blizzard border pieces (NineSlice, corners, edges) took, plus a kit title bar when
+-- the window has a title region. Each real control (button, checkbox, slider, dropdown, edit
+-- box, tab, scroll bar) gets its one kit art sized to the control. Border pieces, insets,
+-- Left/Middle/Right textures and other decoration are only made invisible, never given kit
+-- art. Pooled ScrollBox rows are reskinned too. Only cosmetic changes are made to Blizzard
+-- frames; a protected window met in combat is finished when combat ends. Turning the design
+-- off gives Blizzard's art back.
 
 local S = sUIte
 local K = {}
@@ -228,9 +232,10 @@ function K.Attach(f)
     if G.on then pcall(G.Reskin, t) end
 end
 
+local skinHooked = setmetatable({}, { __mode = "k" })   -- (no keys written into Blizzard windows)
 local function Hook(f, t)
-    if t.sUIteSkinHooked then return end
-    t.sUIteSkinHooked = true
+    if skinHooked[t] then return end
+    skinHooked[t] = true
     t:HookScript("OnShow", function(self)
         local owner = owners[self]
         if owner and owner.sUIteSkinOn then
@@ -324,9 +329,21 @@ G.WINDOWS = { "GameMenuFrame", "CharacterFrame", "PlayerSpellsFrame", "SpellBook
     "ChannelFrame", "ItemSocketingFrame", "BarberShopFrame", "ReportFrame" }
 G.TOOLTIPS = { "GameTooltip", "ItemRefTooltip", "ShoppingTooltip1", "ShoppingTooltip2", "ItemRefShoppingTooltip1",
     "ItemRefShoppingTooltip2", "EmbeddedItemTooltip", "FriendsTooltip" }
--- Per window: target = the child holding the window art (the map keeps its canvas), walk = false
--- (don't reskin the content).
-G.SPECIAL = { WorldMapFrame = { target = "BorderFrame", walk = false } }
+-- Per window: frame = the child holding the window's art and title/close (the map keeps its
+-- canvas: only that child is stripped), walk = false (don't reskin the content), extra = a
+-- function finishing the window (G.WorldMap).
+G.SPECIAL = { WorldMapFrame = { frame = "BorderFrame", walk = false, extra = "WorldMap" } }
+
+-- Border pieces of a window (keys / name suffixes): made invisible, and the one kit panel grows
+-- to cover the room they took. Never given kit art themselves.
+G.PIECE_KEYS = { "NineSlice", "Border", "BorderFrame", "Bg", "Background", "BG", "DialogBG", "Backdrop", "TitleBg",
+    "TopLeftCorner", "TopRightCorner", "BottomLeftCorner", "BottomRightCorner", "TopEdge", "BottomEdge", "LeftEdge",
+    "RightEdge", "TopBorder", "BottomBorder", "LeftBorder", "RightBorder", "Center" }
+G.PIECE_SUFFIX = { "Bg", "TitleBg", "Border", "TopLeftCorner", "TopRightCorner", "BotLeftCorner", "BotRightCorner",
+    "BottomLeftCorner", "BottomRightCorner", "TopBorder", "BottomBorder", "LeftBorder", "RightBorder" }
+-- Child frames that are only decoration (skipped by the walk: no control lives in them).
+G.DECOR_FRAMES = { "NineSlice", "Bg", "Background", "BG", "DialogBG", "Backdrop", "TopTileStreaks", "PortraitContainer",
+    "PortraitFrame", "Shadow", "Shadows", "Center", "TitleBg", "Glow" }
 
 local function St() return S.Style end
 function G.Kit() return St() and St().Active() or nil end
@@ -400,7 +417,7 @@ function G.Classify(c)
         return "slider"
     elseif ot == "EditBox" then
         return "editbox"
-    elseif ot == "Button" then
+    elseif ot == "Button" or ot == "DropdownButton" then
         if Y.IsModernDropdown(c) then return "dropdown" end
         if n:match("CloseButton$") or key == "closebutton" then return "close" end
         if rawget(c, "LeftActive") or rawget(c, "MiddleActive") or rawget(c, "ActiveLeft") or n:match("Tab%d+$")
@@ -427,6 +444,13 @@ local SKIN = { tab = "SkinTab", check = "SkinCheckButton", slot = "SkinSlot", sc
     slider = "SkinSlider", editbox = "SkinEditBox", dropdown = "SkinDropdown", close = "SkinClose", button = "SkinButton" }
 
 function G.SkinWidget(c, kind, kit)
+    -- one look per control: a control keeps the kind it was first skinned as (so it never
+    -- carries the art of two kinds); one skinned by a special path (arrows ...) is left alone
+    local prev = St().Skinned(c)
+    if prev and prev.kind ~= kind then
+        if not SKIN[prev.kind] then return end
+        kind = prev.kind
+    end
     local fn = SKIN[kind] and St()[SKIN[kind]]
     if fn then
         local ok, err = pcall(fn, c, kit, { scope = SCOPE })
@@ -448,17 +472,28 @@ local function IsDecor(r)
     return false
 end
 
--- A plain container inside a window: its decoration stripped; a sub-panel (NineSlice / Bg) gets kit `inset`.
-function G.Container(c, kit)
+-- A plain container inside a window: its decoration made invisible. No kit art (0.6.0: the
+-- window's one panel is the only background; sub-panels and insets just lose their art).
+function G.Container(c)
     local Y = St()
     Y.StripBlizzard(c, { scope = SCOPE, regions = false })
     for _, r in ipairs({ c:GetRegions() }) do
         if ObjType(r) == "Texture" and IsDecor(r) then Y.StripRegion(r, SCOPE) end
     end
-    if rawget(c, "NineSlice") or rawget(c, "Bg") or rawget(c, "Background") then
-        local ok, w, h = pcall(function() return c:GetWidth(), c:GetHeight() end)
-        if ok and (w or 0) > 40 and (h or 0) > 30 then Y.Apply(c, "inset", kit, { scope = SCOPE }) end
+end
+
+-- Is child `c` of `parent` one of its decoration frames (NineSlice, Bg ...)?
+function G.IsDecorFrame(c, parent)
+    for _, k in ipairs(G.DECOR_FRAMES) do
+        if rawget(parent, k) == c then return true end
     end
+    local pn, cn = NameOf(parent), NameOf(c)
+    if pn and cn then
+        for _, s in ipairs(G.PIECE_SUFFIX) do
+            if cn == pn .. s then return true end
+        end
+    end
+    return false
 end
 
 -- Pooled rows (ScrollBox): skin each row as the list initialises it.
@@ -491,7 +526,7 @@ function G.Walk(frame, kit, depth)
     depth = depth or 0
     if depth > 14 or not frame.GetChildren then return end
     for _, c in ipairs({ frame:GetChildren() }) do
-        if type(c) == "table" and not IsOurs(c) then
+        if type(c) == "table" and not IsOurs(c) and not G.IsDecorFrame(c, frame) then
             local ot = ObjType(c)
             if ot and not SKIP[ot] then
                 local kind = G.Classify(c)
@@ -501,7 +536,7 @@ function G.Walk(frame, kit, depth)
                 elseif kind then
                     G.SkinWidget(c, kind, kit)
                 else
-                    G.Container(c, kit)
+                    G.Container(c)
                     -- pages shown later (tabs) are reskinned when they show
                     if depth <= 3 and not showHooked[c] and c.HookScript then
                         showHooked[c] = true
@@ -520,14 +555,59 @@ local function Resolve(n)
     return type(f) == "table" and f or nil
 end
 
--- Kit panel + title bar + insets behind a window, its art stripped, its controls reskinned.
+-- The border pieces of a window (and of its art frame `af`): their rects decide how far the
+-- one kit panel reaches out. NineSlice frames add their corner/edge textures too.
+function G.Pieces(win, af)
+    local list, seen = {}, {}
+    local function add(o)
+        if type(o) == "table" and o.GetObjectType and not seen[o] and not IsOurs(o) then
+            seen[o] = true
+            list[#list + 1] = o
+        end
+    end
+    local function from(f)
+        if type(f) ~= "table" then return end
+        for _, k in ipairs(G.PIECE_KEYS) do add(rawget(f, k)) end
+        local n = NameOf(f)
+        if n then
+            for _, s in ipairs(G.PIECE_SUFFIX) do add(_G[n .. s]) end
+        end
+        local ns = rawget(f, "NineSlice") or (ObjType(rawget(f, "Border")) == "Frame" and rawget(f, "Border")) or nil
+        if type(ns) == "table" then
+            for _, k in ipairs({ "TopLeftCorner", "TopRightCorner", "BottomLeftCorner", "BottomRightCorner", "TopEdge",
+                "BottomEdge", "LeftEdge", "RightEdge", "Center" }) do
+                add(rawget(ns, k))
+            end
+        end
+    end
+    from(win)
+    if af and af ~= win then add(af); from(af) end
+    return list
+end
+
+local sizeHooked = setmetatable({}, weak)
+
+-- Anchors the window's one kit panel: its corners on the window's corners, grown by the room
+-- the border pieces took (so it follows every size change, e.g. Edit Mode's Advanced Options).
+function G.PlacePanel(win, kit)
+    local Y = St()
+    local name = NameOf(win) or ""
+    local spec = G.SPECIAL[name] or {}
+    local af = spec.frame and type(rawget(win, spec.frame)) == "table" and rawget(win, spec.frame) or nil
+    local l, t, r, b = Y.Outset(win, G.Pieces(win, af))
+    return Y.Apply(win, "panel", kit, { scope = SCOPE, inset = { -l, -t, -r, -b } })
+end
+
+-- Kit panel (+ title bar) behind a window, its art stripped, its controls reskinned.
 function G.Reskin(win)
     if not G.on or type(win) ~= "table" or not win.GetObjectType then return end
     local Y = St()
     local name = NameOf(win) or ""
     local spec = G.SPECIAL[name] or {}
-    local target = spec.target and type(rawget(win, spec.target)) == "table" and rawget(win, spec.target) or win
-    Y.StripBlizzard(target, { scope = SCOPE })
+    -- the frame holding the window's art, title and close button (the window itself, or the
+    -- map's BorderFrame: then only that frame is stripped, the map canvas stays)
+    local af = spec.frame and type(rawget(win, spec.frame)) == "table" and rawget(win, spec.frame) or win
+    Y.StripBlizzard(af, { scope = SCOPE })
     if InCombatLockdown() and IsProtected(win) then
         -- only alpha changes now; our frames are made when combat ends
         queue[win] = true
@@ -536,36 +616,193 @@ function G.Reskin(win)
     queue[win] = nil
     local kit = G.Kit()
     local designed = owners[win] and owners[win].sUIteSkinOn
-    local tc = rawget(target, "TitleContainer") or rawget(target, "TitleBg") or (name ~= "" and _G[name .. "TitleBg"]) or nil
+    local tc = rawget(af, "TitleContainer") or rawget(af, "TitleBg") or (name ~= "" and _G[name .. "TitleBg"]) or nil
     if designed then
         -- the design's skin parent draws the background
-        for _, part in ipairs({ "panel", "titlebar" }) do
-            local a = Y.Art(target, part) or (type(tc) == "table" and Y.Art(tc, part))
+        for _, a in ipairs({ Y.Art(win, "panel"), Y.Art(af, "panel"), type(tc) == "table" and Y.Art(tc, "titlebar") or nil }) do
             if a then a:Hide() end
         end
     else
-        Y.Apply(target, "panel", kit, { scope = SCOPE })
+        G.PlacePanel(win, kit)
         if type(tc) == "table" then
-            local ok, lvl = pcall(target.GetFrameLevel, target)
-            Y.Apply(tc, "titlebar", kit, { scope = SCOPE, parent = target, level = ok and lvl or nil })
+            local ok, lvl = pcall(af.GetFrameLevel, af)
+            Y.Apply(tc, "titlebar", kit, { scope = SCOPE, parent = af, level = ok and lvl or nil })
         end
-        for _, k in ipairs(INSETS) do
-            local inset = rawget(target, k)
-            if type(inset) == "table" and inset.GetObjectType and not IsOurs(inset) then
-                Y.StripBlizzard(inset, { scope = SCOPE })
-                Y.Apply(inset, "inset", kit, { scope = SCOPE })
-            end
+        if not sizeHooked[win] and win.HookScript then
+            sizeHooked[win] = true
+            pcall(win.HookScript, win, "OnSizeChanged", function(self)
+                local o = owners[self]
+                if G.on and not (o and o.sUIteSkinOn) and Y.Art(self, "panel") then pcall(G.PlacePanel, self, G.Kit()) end
+            end)
         end
     end
-    local tcf = type(rawget(target, "TitleContainer")) == "table" and rawget(target, "TitleContainer") or nil
-    local close = rawget(target, "CloseButton") or rawget(win, "CloseButton") or (name ~= "" and _G[name .. "CloseButton"])
+    -- insets and sub-panels: art invisible, no kit art of their own
+    for _, k in ipairs(INSETS) do
+        local inset = rawget(af, k)
+        if type(inset) == "table" and inset.GetObjectType and not IsOurs(inset) then
+            Y.StripBlizzard(inset, { scope = SCOPE })
+        end
+    end
+    local tcf = type(rawget(af, "TitleContainer")) == "table" and rawget(af, "TitleContainer") or nil
+    local close = rawget(af, "CloseButton") or rawget(win, "CloseButton") or (name ~= "" and _G[name .. "CloseButton"])
         or (tcf and rawget(tcf, "CloseButton")) or nil
     if type(close) == "table" and close.GetObjectType then G.SkinWidget(close, "close", kit) end
     local title = (tcf and rawget(tcf, "TitleText")) or rawget(win, "TitleText") or rawget(win, "Title")
         or (name ~= "" and _G[name .. "TitleText"]) or nil
     if type(title) == "table" and title.SetTextColor then Y.StyleText(title, kit, "text") end
     if spec.walk ~= false then G.Walk(win, kit, 0) end
+    if spec.extra and G[spec.extra] then
+        local ok, err = pcall(G[spec.extra], win, kit)
+        if not ok then S.Debug("Reskin " .. name .. ": " .. tostring(err)) end
+    end
     if name == "EditModeManagerFrame" then pcall(G.EditModeSelections, kit) end
+    if name:match("^StaticPopup%d$") then pcall(G.PopupButtons, win, kit) end
+end
+
+-- StaticPopup buttons always get the kit button (also an empty / hidden one the walk skipped):
+-- button1-4 / extraButton (classic names) and ButtonContainer.Button1-4 (11.x). Textures only;
+-- nothing is written into the popup (its OnClick runs protected actions).
+function G.PopupButtons(win, kit)
+    local name = NameOf(win) or ""
+    local list = {}
+    for _, k in ipairs({ "button1", "button2", "button3", "button4", "extraButton" }) do
+        list[#list + 1] = rawget(win, k)
+    end
+    for i = 1, 4 do list[#list + 1] = _G[name .. "Button" .. i] end
+    local bc = rawget(win, "ButtonContainer")
+    if type(bc) == "table" then
+        for i = 1, 4 do list[#list + 1] = rawget(bc, "Button" .. i) end
+    end
+    local seen = {}
+    for _, b in ipairs(list) do
+        if type(b) == "table" and b.GetObjectType and not seen[b] and not IsOurs(b) then
+            seen[b] = true
+            G.SkinWidget(b, "button", kit)
+        end
+    end
+end
+
+---------------------------------------------------------------------------
+-- World map: only the kit panel and the map itself remain
+---------------------------------------------------------------------------
+local mapHooked = setmetatable({}, weak)
+local glyphs = setmetatable({}, weak)
+
+-- A button that is an icon (the map's tracking / pin buttons): kit button, Blizzard icon kept.
+local function IconButton(b, kit)
+    local Y = St()
+    local keep = {}
+    for _, k in ipairs({ "Icon", "icon", "IconOverlay", "ActiveTexture" }) do
+        local o = rawget(b, k)
+        if type(o) == "table" then keep[#keep + 1] = o end
+    end
+    local prev = Y.Skinned(b)
+    if prev and prev.kind ~= "button" then return end   -- one look per control
+    pcall(Y.SkinButton, b, kit, { scope = SCOPE, keep = keep })
+end
+
+-- The breadcrumb bar ("where you are"): its art invisible, its texts in the kit font on ONE
+-- kit title bar; the buttons keep working.
+function G.MapNav(nav, kit)
+    if type(nav) ~= "table" or not nav.GetObjectType then return end
+    local Y = St()
+    kit = kit or G.Kit()
+    Y.StripBlizzard(nav, { scope = SCOPE })
+    for _, k in ipairs({ "overlay", "Overlay" }) do
+        local o = rawget(nav, k)
+        if type(o) == "table" and o.GetObjectType and not IsOurs(o) then Y.StripBlizzard(o, { scope = SCOPE }) end
+    end
+    Y.Apply(nav, "titlebar", kit, { scope = SCOPE })
+    local buttons = {}
+    for _, k in ipairs({ "home", "homeButton", "overflow", "overflowButton" }) do
+        local b = rawget(nav, k)
+        if type(b) == "table" then buttons[#buttons + 1] = b end
+    end
+    for _, b in ipairs(type(rawget(nav, "navList")) == "table" and rawget(nav, "navList") or {}) do
+        buttons[#buttons + 1] = b
+    end
+    local r, g, bb = Y.Color(kit, "text")
+    for _, b in ipairs(buttons) do
+        if type(b) == "table" and b.GetObjectType and not IsOurs(b) then
+            Y.StripBlizzard(b, { scope = SCOPE, widget = true })
+            local fs = Y.TextOf(b)
+            if fs then Y.StyleText(fs, kit, "text") end
+            local arrow = rawget(b, "MenuArrowButton")
+            if type(arrow) == "table" and arrow.GetObjectType then
+                Y.StripBlizzard(arrow, { scope = SCOPE, widget = true })
+                if not glyphs[arrow] and Y.Glyph then
+                    glyphs[arrow] = Y.Glyph(arrow, "down", r, g, bb, 1, 0.5)
+                end
+            end
+        end
+    end
+end
+
+function G.WorldMap(win, kit)
+    local Y = St()
+    kit = kit or G.Kit()
+    local bf = rawget(win, "BorderFrame")
+    -- border / title art (the map's own frame art)
+    for _, holder in ipairs({ win, bf }) do
+        if type(holder) == "table" then
+            for _, k in ipairs({ "NineSlice", "TitleCanvas", "InsetBorderTop" }) do
+                local o = rawget(holder, k)
+                if type(o) == "table" and o.GetObjectType and not IsOurs(o) then
+                    if ObjType(o) == "Texture" then Y.StripRegion(o, SCOPE) else Y.StripBlizzard(o, { scope = SCOPE }) end
+                end
+            end
+        end
+    end
+    -- maximize / minimize: small kit buttons (they keep working)
+    local mm = (type(bf) == "table" and rawget(bf, "MaximizeMinimizeFrame")) or rawget(win, "MaximizeMinimizeFrame")
+    if type(mm) == "table" and mm.GetObjectType then
+        Y.StripBlizzard(mm, { scope = SCOPE })
+        local maxB, minB = rawget(mm, "MaximizeButton"), rawget(mm, "MinimizeButton")
+        if type(maxB) == "table" then pcall(Y.SkinArrow, maxB, kit, "up", { scope = SCOPE }) end
+        if type(minB) == "table" then pcall(Y.SkinArrow, minB, kit, "down", { scope = SCOPE }) end
+    end
+    -- quest log toggle on the map's edge
+    local spt = rawget(win, "SidePanelToggle")
+    if type(spt) == "table" and spt.GetObjectType then
+        Y.StripBlizzard(spt, { scope = SCOPE })
+        local o, c = rawget(spt, "OpenButton"), rawget(spt, "CloseButton")
+        if type(o) == "table" then pcall(Y.SkinArrow, o, kit, "right", { scope = SCOPE }) end
+        if type(c) == "table" then pcall(Y.SkinArrow, c, kit, "left", { scope = SCOPE }) end
+    end
+    -- breadcrumb bar
+    local nav = rawget(win, "NavBar") or (type(bf) == "table" and rawget(bf, "NavBar")) or nil
+    if type(nav) == "table" then G.MapNav(nav, kit) end
+    -- overlay buttons: the tracking / filter dropdown (kit dropdown or kit button + its icon) and
+    -- its reset X (kit close button)
+    for _, f in ipairs(type(rawget(win, "overlayFrames")) == "table" and rawget(win, "overlayFrames") or {}) do
+        if type(f) == "table" and f.GetObjectType and not IsOurs(f) then
+            local ot = ObjType(f)
+            local hasText = Y.TextOf(f) ~= nil
+            local reset = rawget(f, "ResetButton")
+            if (ot == "Button" or ot == "DropdownButton") and HasIcon(f) and not (hasText and Y.IsModernDropdown(f)) then
+                IconButton(f, kit)
+            elseif Y.IsModernDropdown(f) or Y.IsOldDropdown(f) then
+                G.SkinWidget(f, "dropdown", kit)
+            elseif ot == "Button" and hasText then
+                G.SkinWidget(f, "button", kit)
+            end
+            if type(reset) == "table" and reset.GetObjectType then G.SkinWidget(reset, "close", kit) end
+        end
+    end
+    if not mapHooked[win] and hooksecurefunc then
+        mapHooked[win] = true
+        local again = function() S.After(0, function() if G.on and win:IsShown() then pcall(G.Reskin, win) end end) end
+        for _, fn in ipairs({ "Maximize", "Minimize", "SynchronizeDisplayState", "OnMapChanged" }) do
+            if type(win[fn]) == "function" then pcall(hooksecurefunc, win, fn, again) end
+        end
+        for _, fn in ipairs({ "NavBar_AddButton", "NavBar_Reset" }) do
+            if type(_G[fn]) == "function" then
+                pcall(hooksecurefunc, fn, function(bar)
+                    if G.on and bar == nav then S.After(0, function() pcall(G.MapNav, bar) end) end
+                end)
+            end
+        end
+    end
 end
 
 -- Watches a window: reskinned whenever it shows (and once more just after, for rows filled late).

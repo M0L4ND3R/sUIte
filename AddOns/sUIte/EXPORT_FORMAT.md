@@ -8,6 +8,8 @@ This is the contract between **sUIte Designer's Export** and the **sUIte** addon
 
 **sUIte 0.5.0** (Export module 2.3.0) adds, again without changing the number: the top-level [`style` kit](#style-kit) (the design's own look for every control the addon draws or reskins, with nine-slice pictures), [designed controls](#designed-controls) (`control` on any layer: toggles, sliders, dropdowns, tabs, pages, scroll areas, lists and value texts that work in game, bound to the [settings registry](#setting-keys)), `stack`, `showWhen` and `stretch` on parents ([Stacking, showing and stretching](#stacking-showing-and-stretching)), `nine` on the shape layers of a parent that stretches, `segments` on bars, `style` on auras, `bars` on quest lists, `nameFormat` on texts, [template bars](#template-bars) (`quest.progress`, `aura.time`, `meter.row`), the eight [meter](#meters) modes, the button actions `reset`, `ok`, `cancel` and `profile:<name>`, and the [bag window](#bag-window) kinds `bagitems`, `bagsearch`, `bagmoney`, `bagcurrency`, `bagbar` and `bagtools`. A Bag Window parent is no longer a window skin. sUIte 0.4.0 ignores all of it.
 
+**sUIte 0.6.0** (Export module 2.4.0) adds, again without changing the number: [packs](#packs-and-nested-groups) (top-level `packs`, and `groupId` on parents that sit in a group parent: the designer's nested parents), `colorMode` and colour `variants` on power and health bars, `collapse` on any layer, the `cooldowns` layer kind, `inner` and `mask` on the kit's `slot` part, and `segments` is always written on `uf.player.xp` bars (default 10). sUIte 0.5.0 ignores them. Designer files of format 8 (nested parents) need Export 2.4.0.
+
 The exporter installs or updates the addon in the chosen WoW folder before it writes a design, so the two stay in step (see `sUIteDesigner/objects/modules/sUIteExport/README.md`, "The addon itself").
 
 ## Why Lua files and not one `.svg`
@@ -60,6 +62,7 @@ sUIte.RegisterDesign("<Name>", {
     exportedAt = 1796985490,                -- seconds; the newest export is the default design
     overview   = "Interface\\AddOns\\sUIte\\Designs\\<Name>.svg",
     design     = { width = 1920, height = 1080 },   -- the page: the designer's screen bounds (format 7 screen.width / screen.height)
+    packs      = { <pack>, <pack>, ... },     -- 0.6.0: what the design can be chosen as (see "Packs and nested groups")
     parents    = { <parent>, <parent>, ... },  -- drawn in this order (first = bottom)
 })
 ```
@@ -92,6 +95,7 @@ The addon scales the whole page to fit the game window and keeps its proportions
 | `stack` | number | 0.5.0. Draw order (`stack.level`): `1` is on top of everything, `2` under it, ...; parents without `stack` stay below every stacked one, in their order. Across designs too. Written only when set. See [Stacking, showing and stretching](#stacking-showing-and-stretching). |
 | `showWhen` | string | 0.5.0. `"target"`, `"combat"` or `"group"` (`show.when`; not written for `always`). Plain parents only. |
 | `stretch` | string | 0.5.0. `"fit"` or `"scroll"` (`stretch`; not written for `none`). Window parents (Settings Window, Bag Window, window skins, Custom / Legacy Window, Map) default to `"fit"`. |
+| `groupId` | string | 0.6.0. The `id` of the group parent (a [pack](#packs-and-nested-groups)) this parent sits in directly; not written for parents at the top level. Not the same as `group` (party/raid/boss/arena). |
 | `slots` | list | What this parent provides, so two designs that provide the same thing can be spotted. See [Slots](#slots-and-conflicts). |
 | `settings` | table | Only for a Settings Window: `{ links = { "<parent id>", ... }, sections = { "<section id>", ... } }`. See [Settings window](#settings-window). |
 | `click` | bool | `false` turns off clicking for a unit parent. A parent that is only a cast bar is never clickable (see [Cast bars](#cast-bars)). |
@@ -105,6 +109,8 @@ The addon scales the whole page to fit the game window and keeps its proportions
 All layers have `id`, `name`, `kind`, `x, y, w, h`. A layer may have `disabled = true` (0.4.0): it is built but hidden, and an action bar layer that is disabled takes no keys. Most have `svg`: a path inside the design folder, for example `"parts/player_background.svg"`. Any layer may have `alpha` (0–1, written only below 1): its effective opacity, the layer's `opacity` × its parent's `opacity` / 100, or only the layer's own when it has Limit Break (`opacity.break`). `alpha = 0` is valid: the layer is built and works, but can't be seen.
 
 0.5.0: any layer may have `control = { ... }` (a [designed control](#designed-controls)), and the `shape` layers of a parent with `stretch = "fit"` have `nine = { file = "parts/<parent>_<layer>_9-%d.svg", l = L, t = T, r = R, b = B }` (the layer's picture cut in nine, see [Nine-slice pictures](#nine-slice-pictures)).
+
+0.6.0: any layer may have `collapse = "nostance" | "nopet" | "empty"` (designer property `collapse`; not written for none). While the condition holds (the player has no stance bar / no forms or stances, has no pet, or the layer has nothing to show), the layer is removed and its parent shrinks: layers **below** it (larger `y`) move up by its height plus the gap above it. Meant for parents with the Stretch tool's shapes.
 
 | `kind` | Made from | Extra fields |
 |---|---|---|
@@ -125,6 +131,7 @@ All layers have `id`, `name`, `kind`, `x, y, w, h`. A layer may have `disabled =
 | `micromenu` | role *micromenu* | `svg`. The real micro buttons go in this box. See [Micro menu and bags](#micro-menu-and-bags) |
 | `bags` | role *bags* | `svg`. The real bag buttons go in this box |
 | `bagitems`, `bagsearch`, `bagmoney`, `bagcurrency`, `bagbar`, `bagtools` | the bag window roles (0.5.0) | `svg`; `bagsearch` / `bagmoney` / `bagcurrency` also `size`, `color` when the layer has `text.size` / `text.color`. See [Bag window](#bag-window) |
+| `cooldowns` | role *cooldowns* (0.6.0) | `svg` (behind), optional `size` (icon size, px) and `gap` (px between icons). sUIte's cooldown tracker: icons of the player's spells with a cooldown over 1.5 s in kit `slot`s, with the time left. Setting `cooldowns.enabled` (default off). |
 | `custom` | role *custom* | `code`, optional `svg`. See [Custom code](#custom-code) |
 
 ### Action bars
@@ -269,7 +276,9 @@ The text ids `meter.dps` (your dps this fight), `meter.top` (name and value of t
 | `rested` | XP bars (`uf.player.xp`, designer properties `bar.rested`, `bar.rested.color`): rested XP, drawn behind the fill from the start to *XP + rested XP*. Same form as `heal` (`color`, and `svg` without slices; `slices.rested` with slices). |
 | `lag` | Cast bars (source ending in `.cast`, `bar.lag`, `bar.lag.color`): the **Lag Bar**. The part of the cast that your latency eats, drawn over the fill: at the end of the bar for a cast, at the start for a channel (a channel empties towards the start). Its length is the world latency from `GetNetStats()` (home latency if there is none) divided by the cast time. Same form as `heal`; `slices.lag` with slices. |
 | `spark` | `true`: a bright line across the bar at the fill edge (`bar.spark`; on by default for cast bars). Hidden while the value is secret. |
-| `segments` | 0.5.0. 1–20 (`bar.segments`; not written for 0): tick lines that divide the bar into that many equal parts, 1 px in the kit accent, over the fill (along the slices: at fraction k/n). For `uf.player.xp` the setting `xp.segments` (when above 0) overrides it. |
+| `segments` | 0.5.0. 1–20 (`bar.segments`; not written for 0, except on `uf.player.xp` bars, which always have it (0.6.0): their default is 10, and `segments = 0` means off): tick lines that divide the bar into that many equal parts, 1 px in the kit accent, over the fill (along the slices: at fraction k/n). For `uf.player.xp` the setting `xp.segments` (when above 0) overrides it. |
+| `colorMode` | 0.6.0. Power bars (`uf.<unit>.power`) and health bars (`uf.<unit>.health`) only: `"auto"` (default, designer property `bar.color`) or `"static"`. Auto power bars take the colour of the unit's power type (`UnitPowerType`), auto health bars go green → yellow → red with the health % (two variants cross-faded). Static keeps the drawn colours. The settings `unitframes.powercolor` / `unitframes.healthgradient` (off) make auto bars static in game. |
+| `variants` | 0.6.0. `colorMode = "auto"` bars without slices: `variants = { mana = "parts/<..>_v-mana.svg", ... }`, copies of `svg` with every fill colour (solid and each gradient stop) given the variant colour's hue and saturation, keeping its own lightness. Power bars: `mana`, `rage`, `focus`, `energy`, `runic`, `lunar`, `maelstrom`, `insanity`, `fury`, `pain` (the `PowerBarColor` key in lower case without `_POWER`: MANA, RAGE, FOCUS, ENERGY, RUNIC_POWER, LUNAR_POWER, MAELSTROM, INSANITY, FURY, PAIN, with WoW's PowerBarColor colours). A power type that has no variant uses `svg`. Health bars: `green` (#3FBF3F), `yellow` (#E6C619), `red` (#D93A2B). Sliced bars have `slices.variants = { mana = "parts/<..>_s%02d_v-mana.svg", ... }` instead (one pattern per variant, `string.format(pattern, i)` for slice *i*). |
 | `slices` | Present when the bar has a **Pathing line** (an open line in an Action Layer). The bar shape is cut into pieces along the line. Each slice has a box, a `dir` (the way it fills, from the line's direction at that point) and `f0`–`f1` (the part of the bar it covers, 0–1). Slice *i* uses `string.format(file, i)`. `heal`, `absorb`, `rested` and `lag` name the patterns of the overlay slices. |
 
 **How the addon fills a bar along its line.** Each slice is a StatusBar from `f0` to `f1` that fills in its own `dir`. When the bar is at value *v* (0–1), slices with `f1 ≤ v` are full, slices with `f0 ≥ v` are empty and the one in between is partly full. That way the fill follows the line around corners and curves. Slices overlap by less than a pixel so no seams show.
@@ -420,11 +429,42 @@ style = {
 - `nine`: only for the stretchable parts `panel`, `inset`, `titlebar`, `button`, `button.hover`, `dropdown`, `menu`, `tab`, `tab.selected`, `editbox`, `row`, `row.alt`, `tooltip`, `slider.track`, `slider.fill`, `scrollbar.track`. See [Nine-slice pictures](#nine-slice-pictures). The others are one picture, stretched.
 - When **no layer of the design has `style.part`**, the exporter works the parts out from the Settings Window's [controls](#designed-controls): the box of the first toggle → `checkbox`, its `on` part → `checkbox.tick`; the first slider's `track`, `fill`, `knob`; the first dropdown's box → `dropdown`, its `arrow`; the first tab's box → `tab`, its `selected` part → `tab.selected`; the window's first picture as big as the window (90 %) → `panel`; a layer named "Title Bar" → `titlebar`; "Content Panel" / "Content Inset" → `inset`; the first button with `action = "close"` → `close`; the first other button → `button`.
 - `accent`: the stroke colour of the `checkbox.tick` (else its fill), else the fill of the `titlebar`, else `#4C8DFF`. `text` and `muted`: the first two different text colours of the Settings Window (else of the design); defaults `#E6EDF3` and `#8B949E`.
+- `slot` (0.6.0) also has `inner = { x =, y =, w =, h = }`: the largest upright rectangle inside the slot's shape (closed filled shapes, less half the widest stroke), in part pixels (0,0 = the part's top left, the box is `w` × `h`). Icons are scaled into it. And, when it has one, `mask = "parts/style_slot_mask.tga"`: a 64×64 32-bit TGA (top-left origin), white where the slot shape is and transparent outside (4×4 samples per pixel for soft edges). It covers the whole part box and is stretched to it. Use it as a MaskTexture for the icon.
 - The addon reads it with `S.Style.Get(designKey)` / `S.Style.Active()` and draws parts with `S.Style.Apply(frame, part, kit)`. Without a kit it uses a neutral flat look.
 
 ### Nine-slice pictures
 
+**sUIte 0.6.0 ignores `nine`.** The game's vector renderer does not crop by `viewBox`, so every piece drew the whole picture. The addon draws ONE stretched SVG per kit part and per `stretch = "fit"` layer. Nine-slice drawing is used only when `sUIteDB.styleNine = true`. The exporter still writes `nine` (and its nine files).
+
 `nine = { file = "<pattern with %d>", l = L, t = T, r = R, b = B }` (style parts and `shape` layers of a `stretch = "fit"` parent): the picture is also written as nine SVGs, `string.format(file, i)` for i = 1..9, row-major: 1 top left, 2 top, 3 top right, 4 left, 5 centre, 6 right, 7 bottom left, 8 bottom, 9 bottom right. Each is the **whole drawing** with a `viewBox` that shows only its piece (`viewBox="x y w h"`, `preserveAspectRatio="none"`): piece 2 is `viewBox="L 0 (W-L-R) T"`, piece 5 `viewBox="L T (W-L-R) (H-T-B)"`, and so on, where W × H is the picture's box. `l, t, r, b` are the corner sizes in design pixels: `min(24, 30 % of the side)` by default, or the layer's designer property `style.margin` (`"L,T,R,B"`, or one number for all four). Every piece is at least 1 px. Corners never stretch, edges stretch one way, the centre both ways. Pictures smaller than 3 × 3 px get no `nine`.
+
+### Packs and nested groups
+
+0.6.0. In the designer a parent can sit inside another parent (designer format 8). A parent that holds parents is a **group parent**. It has a `pack.kind` (designer property **Pack**). Every group parent becomes a pack: something the design chooser offers as one click, so the player does not have to pick each widget.
+
+```lua
+packs = {
+    { id = "blade_ui", name = "Blade UI", kind = "UI",
+      parents = { "player", "target", "bars", "pet_bar", "settings", ... } },        -- every exported parent inside it, any depth
+    { id = "uf_pack", name = "UF Pack", kind = "UF Pack", parent = "blade_ui",
+      parents = { "player", "target", "target_of_target", ... } },
+    ...
+},
+```
+
+| Field | Meaning |
+|---|---|
+| `id` | The group parent's id: unique together with the parent ids, built from its name the same way. |
+| `name` | The group parent's name. |
+| `kind` | `UI`, `UF Pack`, `Action Bar Pack`, `Widget Pack`, `Window Pack`, `Map Pack`, `Chat Pack`, `Bag Pack` or `Other`. A top-level group without a kind is exported as `UI` (with a warning), a nested one as `Other`. |
+| `parent` | The `id` of the pack it sits in; not written for top-level packs. |
+| `parents` | The `id`s of every exported parent inside it, at any depth (a nested pack's parents are also in the packs above it). A group parent that has layers of its own is exported as a normal parent too and is listed in its own pack. |
+
+- A design **without** group parents has one pack: `{ id = "ui", name = <design name>, kind = "UI", parents = { every parent } }`.
+- A design with groups whose top level also has loose parents gets an extra pack `{ id = "ungrouped", name = "Other frames", kind = "Other", parents = {...} }`. (`ui` / `ungrouped` get a number when a parent already has that id.)
+- Group parents without layers of their own are not in `parents`, only in `packs`. Parents are listed in tree order (depth first).
+- On parents, `groupId` names the group parent they sit in directly.
+- A parent inside a hidden group is hidden too: its `disabled` follows every closed eye above it, and layers' `alpha` multiply the opacity of every parent above them.
 
 ### Designed controls
 

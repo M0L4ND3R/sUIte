@@ -5,8 +5,8 @@
 # one .suiDoc with many parents (format 6; each parent's layers follow it in the tree). Sizes follow a normal 1920 x 1080
 # game screen: 42 px action buttons, a 338 x 334 chat bottom left, a 180 px mini map top right.
 #
-# Layout (sUIte 0.5.0 contract, section 8):
-#   - Player Frame just right of the chat (left edge x 352, top y 764) with the player's cast bar, a slim XP bar and the
+# Layout (sUIte 0.5.0 contract, section 8, still valid):
+#   - Player Frame just right of the chat (left edge x 352, top y 764) with the player's cast bar, the XP bar and the
 #     stance/form bar INSIDE it; Target Frame mirrored on the other side (right edge 1920 - 352 = 1568, same top) with the
 #     target's cast bar inside it. Nothing beside either frame in its horizontal band (the chat excepted).
 #   - Pet Bar directly above the Player Frame, Pet Frame above the Pet Bar; Target of Target directly above the Target
@@ -25,22 +25,33 @@
 #   - the Bag Window (sUIte's one-bag: bagitems, bagsearch, bagmoney, bagcurrency, bagbar, bagtools), the World Map and
 #     one skin parent for every Blizzard window type, all built from the Settings Window's chrome (same panel, title bar,
 #     close and inset); skins have stretch = fit. Stack levels: Settings Window 1, Bag Window 2, other windows 3.
+# sUIte 0.6.0 (contract 0.6, sections 5-7):
+#   - ONE XP bar in the whole UI, only in the Player Frame: rested XP, bar.segments 10, the text {uf.player.xp.full}
+#     (numbers, %, rested number and rested %). The stance strip sits between the frame and the XP plate with
+#     collapse = nostance: without stances/forms it is removed, the XP plate moves up and the frame gets shorter.
+#   - every layer of the Pet Bar has collapse = nopet (it costs no space without a pet); health and resource bars have
+#     bar.color auto (green -> yellow -> red / power type colours); nothing is drawn over action, bag or micro buttons.
+#   - the chat is sUIte's own: one chat layer filling the box (its tabs are drawn inside it) and one chatinput layer.
+#   - packs: the whole UI is a group parent with pack.kind UI holding nested groups (UF, Action Bar, Widget, Map, Chat,
+#     Window Pack) that cover every parent. Written as format 8 (nested parents); SUITE_NEST=0 writes the 0.5 flat file.
+#   - check() also proves: one XP bar, the collapse, the micro menu free of anything else, no parent boxes overlapping,
+#     the packs covering every parent.
 # Every family has one shape language for its plates (Blade: chamfered cuts, Arc: bowed tops and round corners,
 # Skewed: parallelograms, Circled: pills and rings) and one accent colour.
 # The thumbnail is drawn by the designer itself:  sUIteDesigner.exe --thumbnail design.suiDoc thumbnail.png 960 540
-import math, os, re, subprocess, sys
+import math, os, re, struct, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import make_elements as M
 from make_elements import (rgb, hexc, mix, lighter, darker, Path, poly, rect, shape, stroke, param, text, bar, make_shape,
                            grad_v, grad_h, panel_grad, at, moved, scaled, bounds, target_of, retarget, tok, arc_band, radial,
                            PANEL_BOT, PANEL_TOP, PANEL_EDGE, INK, WHITE, SUB, LEVEL, DIM, GOLD, STEEL_A, STEEL_B, ACCENT, ACTION,
-                           XP, XP_PROPS, XP_TXT, HEALTH, THREAT)
+                           XP, XP_PROPS, XP_TXT, HEALTH, THREAT, XP_FULL_SAMPLE, xp_text, color_auto, with_collapse)
 
 EXE = os.path.normpath(os.path.join(HERE, "..", "..", "sUIteDesigner.exe"))
 PAGE_W, PAGE_H = 1920, 1080
-DATE = "2026-12-13"
-VERSION = "0.5.0"
+DATE = "2026-12-14"
+VERSION = "0.6.0"
 
 # ------------------------------------------------------------------ helpers
 def recolor(layers, mapping):
@@ -242,8 +253,8 @@ def frames(F):
                 raid=M.RAID_CELLS[n]())
 
 def xp_shape(F, name, x0, x1, y, h):
-    """The XP bar in the family shape (rested XP and the empty part drawn, bar.segments 0 = no ticks)."""
-    P = dict(XP_PROPS, **{"bar.segments": "0"}); ym = y + h / 2
+    """The XP bar in the family shape (rested XP and the empty part drawn, bar.segments 10: sUIte 0.6 default)."""
+    P = dict(XP_PROPS); ym = y + h / 2
     if F.name in ("Circled", "Arc"):
         P["shape.kind"] = "recle"
         return bar(name, make_shape("recle", x0, y, x1, y + h), (x0, ym), (x1, ym), "uf.player.xp", XP, props=P)
@@ -251,22 +262,37 @@ def xp_shape(F, name, x0, x1, y, h):
         return bar(name, poly((x0 + 3, y), (x1, y), (x1 - 3, y + h), (x0, y + h)), (x0 + 1.5, ym), (x1 - 1.5, ym), "uf.player.xp", XP, props=P)
     return bar(name, poly((x0, y), (x1 - 5, y), (x1, ym), (x1 - 5, y + h), (x0, y + h)), (x0, ym), (x1, ym), "uf.player.xp", XP, props=P)
 
-EXT_H = 46   # the strip under the player frame: stance buttons, then the slim XP bar
+STANCE_GAP = 4      # between the frame, the stance strip and the XP plate (collapse moves the XP plate up by strip + gap)
+XP_PLATE_H = 24     # the XP plate under the stance strip: a 14 px XP bar with the full XP text on it
 def player_uf(F, frame):
-    """The complete Player Frame: the compact frame (with its cast row) on a strip that holds the stance/form bar
-    (small buttons along the frame) and a slim XP bar with rested XP."""
+    """The complete Player Frame (sUIte 0.6): the compact frame (with its cast row), under it the stance/form strip
+    (small buttons along the frame, collapse = nostance: without stances or forms the strip is removed and the XP
+    plate below moves up, so the frame gets shorter), then the ONE XP bar of the UI on its own plate, with rested XP,
+    10 segments and the text {uf.player.xp.full} (numbers, %, rested number and rested %)."""
     l, t, r, b = bounds(frame)
-    y0, y1 = b - 8, b + EXT_H
-    L = [shape("Extension Plate", F.outline(l + 6, y0, r - 4, y1), PANEL_BOT, PANEL_EDGE, 1.2, grad=panel_grad(y0, y1, 0.94)),
-         stroke("Extension Edge", F.edge(l + 6, y1 - 1, r - 4, y1 + 9), F.accent, 1.0, cap=1)]
-    L[-1]["obj"]["nodes"] = Path().pt(l + 40, y1).pt(r - 30, y1).nodes(closed=False)
     size = min(24.0, ((r - l) - 34) / 10.0)
-    sx0, sy0 = l + 18, b + 3
-    L += frame
-    L.append(M.actionbar_layer("Stance Bar", sx0, sy0, sx0 + 10 * size, sy0 + size, "stance", 10, 1, radius=3))
-    L.append(xp_shape(F, "XP Bar", l + 18, r - 14, b + 31, 10))
-    L.append(text("XP Text", l + 18, b + 29.5, r - 14, b + 42.5, "XP " + tok("player", "xp.percent") + "   Rested " + tok("player", "xp.rested"), 10, "CENTER", XP_TXT))
+    sx0, sy0 = l + 18, b + 2
+    L = list(frame)
+    L.append(with_collapse(M.actionbar_layer("Stance Bar", sx0, sy0, sx0 + 10 * size, sy0 + size, "stance", 10, 1, radius=3), "nostance"))
+    y0 = sy0 + size + STANCE_GAP; y1 = y0 + XP_PLATE_H
+    L.append(shape("XP Plate", F.outline(l + 6, y0, r - 4, y1), PANEL_BOT, PANEL_EDGE, 1.2, grad=panel_grad(y0, y1, 0.94)))
+    L.append(stroke("XP Plate Edge", Path().pt(l + 40, y1).pt(r - 30, y1).nodes(closed=False), F.accent, 1.0, cap=1))
+    L.append(xp_shape(F, "XP Bar", l + 16, r - 12, y0 + 5, 14))
+    L.append(text("XP Text", l + 16, y0 + 4.5, r - 12, y0 + 19.5, xp_text(), 10, "CENTER", XP_TXT))
     return L
+
+def collapsed(layers, when):
+    """What the addon does with collapse = <when> when the condition holds (contract 0.6, section 5): the layers with
+    that collapse are removed and every layer whose top is at or below their bottom moves up by their height + the gap
+    to the next layer. Returns the remaining layers (moved copies)."""
+    gone = [L for L in layers if L["props"].get("collapse") == when]
+    if not gone: return list(layers)
+    gl, gt, gr, gb = bounds(gone)
+    rest = [L for L in layers if L["props"].get("collapse") != when]
+    below = [L for L in rest if bounds([L])[1] >= gb - 0.5]
+    gap = (min(bounds([L])[1] for L in below) - gb) if below else 0.0
+    shift = (gb - gt) + gap
+    return [moved([L], 0, -shift)[0] if L in below else L for L in rest]
 
 # ------------------------------------------------------------------ page layout (contract 0.5, section 8)
 CHAT_X, CHAT_Y, CHAT_W, CHAT_H = 6, 742, 338, 334
@@ -306,7 +332,8 @@ def micro_menu(F, x0, x1, y=ROW1_Y, h=BAR_H):
     """role=micromenu: the addon draws its own buttons (kit slot + the game's icons), no Achievements, Housing or
     Adventure Guide, the Shop only with micromenu.shop."""
     L = F.plate("Plate", x0, y - 2, x1, y + h + 2, o=0.9)
-    L.append(shape("Micro Menu", rect(x0 + 8, y + 3, x1 - 8, y + h - 3), rgb("#10151B"), PANEL_EDGE, 0.8, props={"role": "micromenu"},
+    # an accent-tinted outline so the button row is easy to find (the addon fills it with the micro buttons)
+    L.append(shape("Micro Menu", rect(x0 + 8, y + 3, x1 - 8, y + h - 3), rgb("#10151B"), mix(F.accent, PANEL_EDGE, 0.45), 1.0, props={"role": "micromenu"},
                    grad=panel_grad(y + 3, y + h - 3, 0.5)))
     return L
 
@@ -361,11 +388,11 @@ def minimap(F, cx=MAP_CX, cy=MAP_CY, r=MAP_R):
     return L
 
 def chat(F, x=CHAT_X, y=CHAT_Y, w=CHAT_W, h=CHAT_H):
-    L = F.plate("Backdrop", x, y + 24, x + w, y + h, o=0.8)
-    # the tab strip: the chat tabs are drawn over this layer (its name contains "tab") with the kit's tab parts
-    L.append(F.tab("Tab Strip", x + 4, y + 2, x + 200, y + 24, mix(F.accent, rgb("#18212B"), 0.7)))
-    L.append(shape("Chat", F.inner(x + 8, y + 32, x + w - 8, y + h - 34), rgb("#0A0D11"), rgb("#1E2834"), 1.0, props={"role": "chat"},
-                   grad=grad_v(rgb("#0A0D11"), rgb("#0A0D11"), y + 32, y + h - 34, o0=0.25, o1=0.6)))
+    """sUIte's own chat (0.6): ONE chat layer filling the box (the addon draws its tabs row INSIDE it, with the kit's
+    tab parts, one tab per Blizzard chat window) and ONE chatinput layer. No decorative tabs."""
+    L = F.plate("Backdrop", x, y, x + w, y + h, o=0.8)
+    L.append(shape("Chat", F.inner(x + 8, y + 12, x + w - 8, y + h - 34), rgb("#0A0D11"), rgb("#1E2834"), 1.0, props={"role": "chat"},
+                   grad=grad_v(rgb("#0A0D11"), rgb("#0A0D11"), y + 12, y + h - 34, o0=0.25, o1=0.6)))
     L.append(shape("Input Line", F.outline(x + 8, y + h - 28, x + w - 8, y + h - 6), rgb("#18212B"), PANEL_EDGE, 1.0, props={"role": "chatinput"},
                    grad=grad_v(rgb("#202B37"), rgb("#141A22"), y + h - 28, y + h - 6)))
     return L
@@ -465,20 +492,23 @@ SETTINGS_PAGES = [
         ("toggle", "unitframes.incomingheal", "Incoming heals on health bars", None), ("toggle", "unitframes.shield", "Shields on health bars", None),
         ("toggle", "unitframes.emptybehind", "Empty bar behind every bar", None), ("toggle", "unitframes.classcolors", "Class colours", None),
         ("toggle", "unitframes.portraits", "Portraits", None), ("toggle", "unitframes.elite", "Elite, rare and boss icons", None),
-        ("toggle", "unitframes.guild", "Guild names", None), ("dropdown", "raid.when", "Raid frames", None)]),
+        ("toggle", "unitframes.guild", "Guild names", None), ("toggle", "unitframes.powercolor", "Resource bars in power colours", None),
+        ("toggle", "unitframes.healthgradient", "Health bars green to yellow to red", None), ("dropdown", "raid.when", "Raid frames", None)]),
     ("Names", "How names are written on every frame.", [("dropdown", "names.format", "Names", None), ("preview", None, "Preview", None)]),
     ("Cast Bars", "The player's, target's and every other cast bar.", [
         ("toggle", "castbar.lag", "Lag bar (latency)", None), ("toggle", "castbar.spark", "Spark", None), ("toggle", "castbar.icon", "Spell icon", None)]),
     ("XP Bar", "The XP bar inside the player frame.", [
-        ("toggle", "xp.rested", "Rested XP", None), ("toggle", "xp.text", "XP text", None), ("slider", "xp.segments", "Segments (0 = off)", 0.15)]),
+        ("toggle", "xp.rested", "Rested XP", None), ("toggle", "xp.text", "XP text", None), ("slider", "xp.segments", "Segments (0 = off)", 0.5)]),
     ("Action Bars", "How the action buttons cast and what they show.", [
         ("dropdown", "actionbars.activation", "Cast", None), ("toggle", "actionbars.showgrid", "Always show empty slots", None),
-        ("toggle", "actionbars.hotkeys", "Key bindings on buttons", None), ("toggle", "actionbars.macronames", "Macro names on buttons", None)]),
+        ("toggle", "actionbars.hotkeys", "Key bindings on buttons", None), ("toggle", "actionbars.macronames", "Macro names on buttons", None),
+        ("toggle", "cooldowns.enabled", "sUIte cooldown tracker", None)]),
     ("Buffs & Debuffs", "Buff and debuff bars or icons.", [("dropdown", "buffs.style", "Style", None), ("dropdown", "buffs.sort", "Sort auras by", None)]),
     ("Threat", "The threat bar under the target frame.", [("dropdown", "threat.show", "Threat", None)]),
     ("Meter", "The meter: click its title in game to switch the mode too.", [
         ("dropdown", "meter.mode", "Mode", None), ("dropdown", "meter.segment", "Fight", None), ("slider", "meter.rows", "Rows", 0.3)]),
-    ("Chat", "The chat window.", [("toggle", "chat.fade", "Fade old messages", None), ("slider", "chat.fontsize", "Font size", 0.375)]),
+    ("Chat", "sUIte's own chat window.", [("toggle", "chat.fade", "Fade old messages", None), ("toggle", "chat.timestamps", "Timestamps", None),
+                                         ("slider", "chat.fontsize", "Font size", 0.375)]),
     ("Quest Tracker", "The quest list.", [("toggle", "quest.bars", "Progress bars for objectives", None), ("toggle", "quest.zones", "Zone headings", None)]),
     ("Micro Menu", "Achievements, Housing and the Adventure Guide are never shown.", [("toggle", "micromenu.shop", "Shop button", None)]),
     ("Bags", "sUIte's one-bag window.", [
@@ -682,10 +712,10 @@ def skin_window(F, title, x, y, w, h):
 
 # ------------------------------------------------------------------ one complete UI
 FAMILIES = [
-    Family("Blade", rgb("#5FB0F0"), rgb("#9FD4FF"), "Chamfered steel plates with ice-blue edges: stepped health and resource blades, a chevron cast row with lag bar and spark, the stance buttons and a slim XP blade inside the player frame, Grid2-style chamfered raid cells, buff bars, quest progress blades, one meter, and a Settings Window that styles every window."),
-    Family("Arc", rgb("#4FD8C4"), rgb("#9AF0E2"), "Comet-shaped frames with a resource ring round the portrait, a curved health swoosh and a bent cast bar with lag and spark, the stance buttons and a round XP bar inside the player frame, round raid portraits, curved quest progress bars, a round mini map and bowed teal-edged windows styled by the Settings Window."),
-    Family("Skewed", rgb("#E2B04A"), rgb("#F4D488"), "A modern take on the classic frame: everything leans on one slant, with slanted portraits, layered plates, gold fins and level tags, parallelogram bars, stance buttons and XP inside the player frame, slanted buff and quest bars, and slanted windows styled by the Settings Window."),
-    Family("Circled", rgb("#A98BFF"), rgb("#D2C2FF"), "Health and resource bars wrap round a round portrait and run straight out into bars that carry the numbers; stance buttons and a pill XP bar inside the player frame, rings round the raid portraits, pill-shaped buff and quest bars, a ringed round mini map and violet-edged windows styled by the Settings Window."),
+    Family("Blade", rgb("#5FB0F0"), rgb("#9FD4FF"), "Chamfered steel plates with ice-blue edges: stepped health and resource blades, a chevron cast row with lag bar and spark, the stance buttons (only with stances or forms) and the one XP blade (numbers, %, rested) inside the player frame, Grid2-style chamfered raid cells, buff bars, quest progress blades, one meter, and a Settings Window that styles every window."),
+    Family("Arc", rgb("#4FD8C4"), rgb("#9AF0E2"), "Comet-shaped frames with a resource ring round the portrait, a curved health swoosh and a bent cast bar with lag and spark, the stance buttons and the one XP bar (numbers, %, rested) inside the player frame, round raid portraits, curved quest progress bars, a round mini map and bowed teal-edged windows styled by the Settings Window."),
+    Family("Skewed", rgb("#E2B04A"), rgb("#F4D488"), "A modern take on the classic frame: everything leans on one slant, with slanted portraits, layered plates, gold fins and level tags, parallelogram bars, stance buttons and the one XP bar inside the player frame, slanted buff and quest bars, and slanted windows styled by the Settings Window."),
+    Family("Circled", rgb("#A98BFF"), rgb("#D2C2FF"), "Health and resource bars wrap round a round portrait and run straight out into bars that carry the numbers; stance buttons and the one pill XP bar inside the player frame, rings round the raid portraits, pill-shaped buff and quest bars, a ringed round mini map and violet-edged windows styled by the Settings Window."),
 ]
 
 # Settings sections of the fallback settings window (0.4 settings.sections)
@@ -722,11 +752,12 @@ def name_setting(layers):
 def layout(F):
     """The on-page parents of a family: [(name, type, props, layers)]."""
     fr = frames(F)
-    def themed(layers): return name_setting(recolor(layers, {ACCENT: F.accent}) if F.accent != ACCENT else layers)
+    def themed(layers): return color_auto(name_setting(recolor(layers, {ACCENT: F.accent}) if F.accent != ACCENT else layers))
     player = place(player_uf(F, fr["player"]), PLAYER_X, UF_TOP)
     target = right_at(fr["target"], TARGET_XR, UF_TOP)
     tl, tt, tr, tb = bounds(target)
-    petbar = small_bar(F, "Pet Bar", "pet", 10, PLAYER_X + 4, UF_TOP - 4 - 34)
+    # the pet bar only costs space with a pet: every layer collapses without one (collapse = nopet)
+    petbar = [with_collapse(L, "nopet") for L in small_bar(F, "Pet Bar", "pet", 10, PLAYER_X + 4, UF_TOP - 4 - 34)]
     pet = bottom_at(fr["pet"], PLAYER_X, bounds(petbar)[1] - 4)
     tot = right_bottom_at(fr["tot"], TARGET_XR, UF_TOP - 4)
     P = []
@@ -776,6 +807,63 @@ def build_ui(F):
     assert [p[0] for p in P] == names
     return P
 
+# ------------------------------------------------------------------ packs: group parents (contract 0.6, section 5)
+# The whole UI is one top-level group parent with pack.kind "UI"; inside it a nested group per pack. Each group is a
+# parent without layers; the parents it holds point to it in the tree (node parent = the group's id). The exporter
+# writes groupId per parent and the top-level packs table; the in-game chooser offers each pack as one click.
+GROUP_TYPE = "Group"
+NEST = os.environ.get("SUITE_NEST", "1") != "0"    # SUITE_NEST=0: write the parents flat (no groups), as in 0.5
+PACKS = [   # (group name, pack.kind, the parents of the pack; the windows are matched by type below)
+    ("UF Pack", "UF Pack", ["Player Frame", "Target Frame", "Target of Target", "Focus Frame", "Pet Frame", "Party Frames", "Raid Frames", "Threat"]),
+    ("Action Bar Pack", "Action Bar Pack", ["Action Bars", "Side Bars", "Pet Bar"]),
+    ("Widget Pack", "Widget Pack", ["Buffs", "Debuffs", "Quest Tracker", "Meter", "Micro Menu", "Bag Bar"]),
+    ("Map Pack", "Map Pack", ["Mini Map"]),
+    ("Chat Pack", "Chat Pack", ["Chat"]),
+    ("Window Pack", "Window Pack", []),     # Settings Window, Bag Window, World Map and every window skin
+]
+
+def pack_groups(F, parents):
+    """[(group name, props, parent group name or None, [member parent names])]: the UI group first, then its packs."""
+    G = [("%s UI" % F.name, {"pack.kind": "UI"}, None, [])]
+    for gname, kind, members in PACKS:
+        if kind == "Window Pack": members = [n for n, t, p, Ls in parents if t in OFFSCREEN_TYPES]
+        G.append((gname, {"pack.kind": kind}, G[0][0], list(members)))
+    return G
+
+def build_nested_doc(parents, groups):
+    """The .suiDoc with group parents: the parents keep the tree ids 1..N (settings.links names them), the groups get
+    N+1.. (written first, the top-level group before its nested ones), then each parent with its layers."""
+    names = [p[0] for p in parents]
+    gid = {g[0]: len(parents) + 1 + k for k, g in enumerate(groups)}
+    assert not set(gid) & set(names), "group names must differ from parent names"
+    member_of = {}
+    for gname, props, up, members in groups:
+        for m in members:
+            assert m in names and m not in member_of, "parent %s: in no or two packs" % m; member_of[m] = gid[gname]
+    nid = [len(parents) + len(groups)]
+    def new():
+        nid[0] += 1; return nid[0]
+    objs = []; tree = []
+    for gname, props, up, members in groups:
+        tree.append(struct.pack("<QQIBB", gid[gname], gid[up] if up else 0, 1, 1, 0) + M.s16(gname) + M.s16(GROUP_TYPE) + M.props_blob(props))
+    for k, (parent_name, parent_type, parent_props, layers) in enumerate(parents):
+        pid = k + 1
+        tree.append(struct.pack("<QQIBB", pid, member_of.get(parent_name, 0), 1, 1, 0) + M.s16(parent_name) + M.s16(parent_type) + M.props_blob(parent_props))
+        for L in layers:
+            lid = new()
+            tree.append(struct.pack("<QQIBB", lid, pid, L["kind"], 1, 0) + M.s16(L["name"]) +
+                        M.s16("Action Layer" if L["kind"] == ACTION else "Visual Layer") + M.props_blob(L["props"]))
+            objs.append(M.obj_blob(new(), pid, lid, L["obj"]))
+            if L.get("line"):
+                line = dict(type=M.POLYLINE, closed=0, filled=0, fill=M.PATHLINE, stroke=M.PATHLINE, width=2.0, grad=None, cap=0,
+                            nodes=[(M.STRAIGHT, x, y, x, y, x, y) for x, y in L["line"]])
+                objs.append(M.obj_blob(new(), pid, lid, line))
+    # format 8 (designer build/src/Document.cpp, sUIte 0.6): the bytes of format 7 (document properties at the end,
+    # none written here: the page is 1920 x 1080), a parent may sit inside a parent
+    return (b"SUITEDOC" + struct.pack("<II", DOC_FORMAT, len(objs)) + b"".join(objs) + struct.pack("<I", len(tree)) + b"".join(tree)
+            + struct.pack("<I", 0))
+DOC_FORMAT = 8
+
 # ------------------------------------------------------------------ checks
 ON_PAGE_ALLOWED_OVERLAP = set()   # pairs of parent names that may overlap (none at the moment)
 WINDOW_TYPES = [w[0] for w in M.WINDOW_SKINS]
@@ -792,10 +880,11 @@ micromenu.shop chat.fade chat.fontsize names.format unitframes.incomingheal unit
 unitframes.portraits unitframes.elite unitframes.guild castbar.lag castbar.spark castbar.icon xp.rested xp.text xp.segments threat.show
 meter.mode meter.segment meter.rows quest.bars quest.zones buffs.style buffs.sort raid.when bags.onebag bags.separate bags.sort
 bags.sections bags.sectionorder bags.virtualstack bags.autofill bags.slotcolors bags.newglow bags.junkbutton bags.itemlevel bags.quality
-bags.columns bags.slotsize bags.character bags.location""".split()
+bags.columns bags.slotsize bags.character bags.location unitframes.powercolor unitframes.healthgradient chat.timestamps
+cooldowns.enabled""".split()
 BOOL_KEYS = {k for k in CONTRACT_KEYS if k.split(".")[0] in ("unitframes", "castbar") or k in (
     "actionbars.showgrid", "actionbars.hotkeys", "actionbars.macronames", "micromenu.shop", "chat.fade", "xp.rested", "xp.text", "quest.bars",
-    "quest.zones", "bags.onebag", "bags.sections", "bags.virtualstack", "bags.autofill", "bags.slotcolors", "bags.newglow", "bags.junkbutton",
+    "quest.zones", "chat.timestamps", "cooldowns.enabled", "bags.onebag", "bags.sections", "bags.virtualstack", "bags.autofill", "bags.slotcolors", "bags.newglow", "bags.junkbutton",
     "bags.itemlevel", "bags.quality")}
 NUMBER_KEYS = {"general.scale", "general.opacity", "chat.fontsize", "xp.segments", "meter.rows", "bags.columns", "bags.slotsize"}
 STRING_KEYS = {"bags.sectionorder", "bags.character"}
@@ -808,12 +897,14 @@ def setting_sample(key):
     if key == "bags.sectionorder": return "New, Junk, Equipment, Food"
     return "Off"
 
-def check(parents, doc_bytes):
-    """Loads the file again and checks it against the export contracts 0.4 and 0.5. Returns (doc, report lines)."""
+def check(parents, doc_bytes, groups=None):
+    """Loads the file again and checks it against the export contracts 0.4, 0.5 and 0.6. Returns (doc, report lines)."""
     import suidoc
     d = suidoc.parse(doc_bytes); assert d["end"] == len(doc_bytes)
     rep = []
-    tree = d["tree"]; par = {t["id"]: t for t in tree if t["kind"] == 1}
+    tree = d["tree"]
+    grp = {t["id"]: t for t in tree if t["kind"] == 1 and t["type"] == GROUP_TYPE}
+    par = {t["id"]: t for t in tree if t["kind"] == 1 and t["id"] not in grp}
     layers_of = {pid: [t for t in tree if t["parent"] == pid] for pid in par}
     assert len(par) == len(parents)
     byname = {t["name"]: t for t in par.values()}
@@ -866,7 +957,7 @@ def check(parents, doc_bytes):
     assert chat_r < pl <= chat_r + 12 and abs(pl - 352) <= 4, "Player Frame must start just right of the chat (x %.0f)" % pl
     assert abs(tr - (PAGE_W - 352)) <= 4, "Target Frame must end at x 1568 (mirrored): %.0f" % tr
     assert 750 <= pt <= 772 and abs(tt - pt) <= 2, "Player/Target tops: %.0f / %.0f" % (pt, tt)
-    assert pr - pl <= 302 and pb - pt <= 152 and tr - tl <= 302 and tb - tt <= 102, "frame sizes"
+    assert pr - pl <= 302 and pb - pt <= 156 and tr - tl <= 302 and tb - tt <= 102, "frame sizes"
     # nothing directly left or right of either frame in its horizontal band (the chat and each frame's own column excepted)
     strips = [("left of the Player Frame", (chat_r, pt, pl, pb)), ("between the frames", (pr, min(pt, tt), tl, max(pb, tb))),
               ("right of the Target Frame", (tr, tt, PAGE_W, tb))]
@@ -992,11 +1083,13 @@ def check(parents, doc_bytes):
     for n in ("Player Frame", "Target Frame"):
         b = box_of[n]; rep.append("%s %.0f x %.0f at (%.0f, %.0f)" % (n, b[2] - b[0], b[3] - b[1], b[0], b[1]))
     # every text fits its box: the width is estimated from the preview value (token samples from text_sources.txt)
-    samples = {"row.label": "Target of Target", "value": "100%", "bags.money": "1234g 56s 78c"}
+    samples = {"row.label": "Target of Target", "value": "100%", "bags.money": "1234g 56s 78c",
+               "uf.player.xp.full": XP_FULL_SAMPLE, "uf.player.xp.rested.percent": "15%"}   # (until text_sources.txt has them)
     tsf = os.path.join(HERE, "..", "..", "objects", "data", "text_sources.txt")
     for line in open(tsf, encoding="utf-8"):
         if "|" in line and not line.startswith("#"):
-            parts = line.rstrip("\n").split("|"); samples[parts[1]] = parts[2] if len(parts) > 2 else ""
+            parts = line.rstrip("\n").split("|")
+            if len(parts) > 2 and parts[2]: samples[parts[1]] = parts[2]
     def sample(tok_):
         if tok_.startswith("setting:"): return setting_sample(tok_[8:])
         return samples.get(tok_, tok_)
@@ -1068,20 +1161,122 @@ def check(parents, doc_bytes):
                (len(parts_found), len(SECTIONS), ", ".join(scrolled) or "none", len(CONTRACT_KEYS)))
     links = set(int(v) for v in sw["props"]["settings.links"].split(";"))
     rep.append("Settings Window links %d parents" % len(links))
+    rep += check_06(parents, d, grp, par, layers_of, box_of, boxes, groups)
     return d, rep
+
+PACK_KINDS = ("UI", "UF Pack", "Action Bar Pack", "Widget Pack", "Window Pack", "Map Pack", "Chat Pack", "Bag Pack", "Other")
+INTENDED_OVERLAP = set()    # (parent, parent) pairs that may overlap on purpose: none
+def check_06(parents, d, grp, par, layers_of, box_of, boxes, groups):
+    """The sUIte 0.6 rules (contract 0.6, sections 5 to 7)."""
+    rep = []
+    byname = {t["name"]: t for t in par.values()}
+    lay = {n: Ls for n, t, p, Ls in parents}
+    def lb(L): return bounds([L])
+    def inter(a, c, m=0.0): return min(a[2], c[2]) - max(a[0], c[0]) > m and min(a[3], c[3]) - max(a[1], c[1]) > m
+    # ---- exactly ONE XP bar, inside the Player Frame: rested, 10 segments, the full text that fits
+    xp = [(n, L) for n, t, p, Ls in parents for L in Ls if L["props"].get("bar.source", "").startswith("uf.player.xp")]
+    assert len(xp) == 1 and xp[0][0] == "Player Frame", "exactly one XP bar, in the Player Frame: %s" % [(n, L["name"]) for n, L in xp]
+    XB = xp[0][1]["props"]
+    assert XB.get("bar.rested") == "1" and XB.get("bar.segments") == "10", "XP bar: rested XP and 10 segments"
+    xt = [(n, L) for n, t, p, Ls in parents for L in Ls if "{uf.player.xp" in L["props"].get("text.value", "")]
+    assert [(n, L["props"]["text.value"]) for n, L in xt] == [("Player Frame", "{uf.player.xp.full}")], "one XP text {uf.player.xp.full} in the Player Frame: %s" % xt
+    # ---- the stance strip collapses (nostance) and the Player Frame gets shorter; the layers below it move up
+    PL = lay["Player Frame"]
+    st = [L for L in PL if L["props"].get("actionbar.bar") == "stance"]
+    assert len(st) == 1 and st[0]["props"].get("collapse") == "nostance", "stance strip with collapse = nostance"
+    sb = lb(st[0]); full = bounds(PL); C = collapsed(PL, "nostance"); short = bounds(C)
+    assert short[3] < full[3] - (sb[3] - sb[1]) + 0.5, "the Player Frame must get shorter without the stance strip"
+    below = [L for L in PL if L["props"].get("collapse") != "nostance" and lb(L)[1] >= sb[3] - 0.5]
+    assert below and all(L["name"].startswith("XP") for L in below), "under the stance strip: only the XP plate, bar and text"
+    above = [L for L in PL if L not in below and L is not st[0]]
+    assert all(lb(L)[3] <= sb[1] + 0.5 for L in above), "nothing of the frame reaches into the stance strip"
+    moved_xp = [L for L in C if L["name"].startswith("XP")]
+    assert min(lb(L)[1] for L in moved_xp) >= bounds(above)[3] - 0.5, "collapsed: the XP plate sits under the frame, not on it"
+    rep.append("Player Frame %.0f px high, %.0f px without stances (strip %.0f px + gap)" % (full[3] - full[1], short[3] - short[1], sb[3] - sb[1]))
+    # ---- pet bar only with a pet
+    pb_ = lay["Pet Bar"]
+    assert pb_ and all(L["props"].get("collapse") == "nopet" for L in pb_), "Pet Bar: every layer collapse = nopet"
+    # ---- health and resource bars colour themselves (bar.color auto -> colorMode auto)
+    hp = [(n, L) for n, t, p, Ls in parents for L in Ls if M.COLOR_AUTO.match(L["props"].get("bar.source", ""))]
+    bad = [(n, L["name"]) for n, L in hp if L["props"].get("bar.color") != "auto"]
+    assert hp and not bad, "health/resource bars without bar.color auto: %s" % bad
+    rep.append("%d health and resource bars with bar.color auto" % len(hp))
+    # ---- buttons: nothing drawn over action, bag and micro buttons; the kit slot border is an outline only
+    for n, t, p, Ls in parents:
+        for i, L in enumerate(Ls):
+            if L["props"].get("role") in ("actionbar", "bags", "micromenu"):
+                cover = [X["name"] for X in Ls[i + 1:] if inter(lb(X), lb(L), 0.5)]
+                assert not cover, "%s/%s: covered by %s" % (n, L["name"], cover)
+    sw = [Ls for n, t, p, Ls in parents if t == "Settings Window"][0]
+    sbd = [L for L in sw if L["props"].get("style.part") == "slot.border"][0]
+    assert sbd["obj"]["filled"] == 0 and sbd["obj"]["width"] <= 2.0, "kit slot.border: a thin outline, no fill"
+    # ---- the micro menu: on the page, big enough, nothing of any other parent over or under it
+    mm = [L for L in lay["Micro Menu"] if L["props"].get("role") == "micromenu"]
+    assert len(mm) == 1, "one micromenu layer"
+    mb = lb(mm[0])
+    assert mb[2] - mb[0] >= 250 and mb[3] - mb[1] >= 36, "micro menu box too small: %s" % (mb,)
+    for n, t, p, Ls in parents:
+        if n == "Micro Menu" or n not in boxes: continue
+        for L in Ls:
+            assert not inter(lb(L), mb), "the micro menu is overlapped by %s/%s" % (n, L["name"])
+    rep.append("micro menu %.0f x %.0f at (%.0f, %.0f), nothing over it" % (mb[2] - mb[0], mb[3] - mb[1], mb[0], mb[1]))
+    # ---- no two on-page parents overlap (whole parent boxes, the collapsed pet bar and stance states included)
+    nm = list(boxes)
+    for i in range(len(nm)):
+        for j in range(i + 1, len(nm)):
+            a, c = nm[i], nm[j]
+            if (a, c) in INTENDED_OVERLAP or (c, a) in INTENDED_OVERLAP: continue
+            if a in ("Party Frames", "Raid Frames") or c in ("Party Frames", "Raid Frames"):
+                pass    # their cell grids were compared shape by shape above
+            elif inter(boxes[a], boxes[c], 1.0):
+                raise AssertionError("parents overlap: %s %s and %s %s" % (a, [round(v) for v in boxes[a]], c, [round(v) for v in boxes[c]]))
+    rep.append("no on-page parent boxes overlap (party/raid grids compared cell by cell)")
+    # ---- chat: one chat layer filling the box (tabs inside), one chatinput, no decorative tabs
+    CH = lay["Chat"]
+    chl = [L for L in CH if L["props"].get("role") == "chat"]; inl = [L for L in CH if L["props"].get("role") == "chatinput"]
+    assert len(chl) == 1 and len(inl) == 1, "Chat: one chat and one chatinput layer"
+    assert not [L["name"] for L in CH if "tab" in L["name"].lower()], "Chat: no decorative tabs"
+    cb_, pb2 = lb(chl[0]), bounds(CH)
+    assert (cb_[2] - cb_[0]) * (cb_[3] - cb_[1]) >= 0.8 * (pb2[2] - pb2[0]) * (pb2[3] - pb2[1] - (lb(inl[0])[3] - lb(inl[0])[1])), "Chat: the chat layer fills the box"
+    rep.append("chat: one chat layer %.0f x %.0f (tabs drawn inside) + one chatinput" % (cb_[2] - cb_[0], cb_[3] - cb_[1]))
+    # ---- packs: one top-level UI group, nested packs that cover every parent once
+    if groups is not None:
+        tops = [g for g in grp.values() if g["parent"] == 0]
+        assert len(tops) == 1 and tops[0]["props"].get("pack.kind") == "UI", "one top-level group with pack.kind UI"
+        top = tops[0]["id"]
+        nested = {gid: g for gid, g in grp.items() if g["parent"] == top}
+        assert set(grp) == {top} | set(nested), "groups nest one level under the UI group"
+        for g in nested.values(): assert g["props"].get("pack.kind") in PACK_KINDS[1:], "%s: pack.kind" % g["name"]
+        for gid in grp: assert not [t for t in d["tree"] if t["parent"] == gid and t["kind"] != 1], "groups have no layers"
+        for t in par.values(): assert t["parent"] in nested, "%s is in no pack" % t["name"]
+        for gid, g in nested.items(): assert any(t["parent"] == gid for t in par.values()), "%s: an empty pack" % g["name"]
+        rep.append("packs: %s (UI) > %s" % (tops[0]["name"], ", ".join("%s [%s] %d" % (g["name"], g["props"]["pack.kind"], sum(1 for t in par.values() if t["parent"] == gid))
+                                                                        for gid, g in nested.items())))
+    else:
+        assert not grp, "groups written without NEST"
+        rep.append("packs: none written (flat file; the exporter makes ONE UI pack)")
+    return rep
 
 def write_ui(F, store, thumbs=True):
     parents = build_ui(F)
-    b = M.build_multi_doc(parents)
-    d, rep = check(parents, b)
+    groups = pack_groups(F, parents) if NEST else None
+    b = build_nested_doc(parents, groups) if NEST else M.build_multi_doc(parents)
+    d, rep = check(parents, b, groups)
     folder = os.path.join(store, "%s UI" % F.name); os.makedirs(folder, exist_ok=True)
     doc = os.path.join(folder, "design.suiDoc"); open(doc, "wb").write(b)
-    info = ["name=%s UI" % F.name, "format=6", "version=" + VERSION, "date=" + DATE, "author=sUIte", "description=" + F.desc,
+    info = ["name=%s UI" % F.name, "format=%d" % (DOC_FORMAT if NEST else 6), "version=" + VERSION, "date=" + DATE, "author=sUIte", "description=" + F.desc,
             "parents=" + "; ".join("%s (%s)" % (n, t) for n, t, _, _ in parents)]
+    if groups:
+        info.append("packs=" + "; ".join("%s (%s)" % (g[0], g[1]["pack.kind"]) for g in groups))
     open(os.path.join(folder, "info.txt"), "w", encoding="utf-8", newline="\n").write("\n".join(info) + "\n")
     thumb = os.path.join(folder, "thumbnail.png")
     if thumbs and os.path.isfile(EXE):
         r = subprocess.run([EXE, "--thumbnail", doc, thumb, "960", "540"], timeout=180)
+        if r.returncode != 0 and NEST:
+            # a designer older than format 8 can't open nested parents: draw the same page from a flat copy
+            flat = os.path.join(folder, "_flat_for_thumbnail.suiDoc"); open(flat, "wb").write(M.build_multi_doc(parents))
+            r = subprocess.run([EXE, "--thumbnail", flat, thumb, "960", "540"], timeout=180); os.remove(flat)
+            if r.returncode == 0: print("thumbnail for", F.name, "drawn from a flat copy (this designer can't read format 8 yet)")
         if r.returncode != 0: print("thumbnail failed for", F.name, r.returncode)
     return folder, parents, rep
 

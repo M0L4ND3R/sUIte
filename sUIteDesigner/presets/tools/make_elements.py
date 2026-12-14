@@ -12,7 +12,7 @@
 # The Parent's `element.insert` says how the Element menu adds the file: `parent` (a new parent) or `layers`
 # (its layers go into the selected parent). Keys and values: docs/props_v6.md. Ids: objects/data/*.txt.
 # Digits and a space at the start of a folder or file name only set the menu order.
-import math, os, shutil, struct, sys
+import math, os, re, shutil, struct, sys
 
 # ------------------------------------------------------------------ colours (COLORREF = r | g<<8 | b<<16)
 def rgb(h):
@@ -365,7 +365,7 @@ def badge_hex(name, cx, cy, w, h, fill=rgb("#141A22"), edge=GOLD):
 
 HP_PROPS = {"bar.heal": "1", "bar.absorb": "1", "bar.bg": "1"}
 CAST_PROPS = {"bar.lag": "1", "bar.spark": "1", "bar.bg": "1"}
-XP_PROPS = {"bar.rested": "1", "bar.bg": "1"}
+XP_PROPS = {"bar.rested": "1", "bar.bg": "1", "bar.segments": "10"}   # sUIte 0.6: XP segments on (10) by default
 POWER_PROPS = {"bar.bg": "1"}
 RES_TXT = rgb("#CFE0FF"); XP_TXT = rgb("#E9DBFF")
 def cast_icon(name, nodes, unit, props=None):
@@ -373,7 +373,17 @@ def cast_icon(name, nodes, unit, props=None):
     P = {"role": "casticon", "casticon.unit": unit}; P.update(props or {})
     return shape(name, nodes, rgb("#3A3020"), INK, 1.5, props=P, grad=None)
 def power_texts(unit): return tok(unit, "power.current") + " / " + tok(unit, "power.max"), tok(unit, "power.percent")
-def xp_text(): return "XP " + tok("player", "xp") + "  (" + tok("player", "xp.percent") + ")   Rested " + tok("player", "xp.rested")
+def xp_text():
+    """sUIte 0.6: the XP numbers, %, rested number and rested % in one text ("27.4K / 100K (27.4%)  Rested 15K (15%)")."""
+    return tok("player", "xp.full")
+XP_FULL_SAMPLE = "27.4K / 100K (27.4%)  Rested 15K (15%)"   # the preview of {uf.player.xp.full} (text fit checks)
+COLOR_AUTO = re.compile(r"^uf\.[a-z0-9]+\.(health|power)$")
+def color_auto(layers):
+    """sUIte 0.6: health bars fade green -> yellow -> red and resource bars take the power type's colour in game
+    (bar.color auto, exported as colorMode = "auto"). Set on every uf.*.health and uf.*.power bar."""
+    for L in layers:
+        if COLOR_AUTO.match(L["props"].get("bar.source", "")): L["props"]["bar.color"] = "auto"
+    return layers
 
 def blade_frame(unit="player", elite=False, full=False, xp=False):
     """Player Frame - Blade: a circle-square portrait, a health blade that steps up halfway and ends in a chevron,
@@ -512,7 +522,7 @@ def arc_full(unit="player", elite=False, xp=False):
         n, s, e = arc_band(cx, cy, 69, 75, 100, 330, "round", "round")
         j = [k for k, X in enumerate(L) if X["name"] == "Resource Ring"][0]
         L.insert(j, bar("XP Ring", n, s, e, "uf.player.xp", XP, grad=radial(XP, cx, cy, 69, 75), props=XP_PROPS))
-        L.append(text("XP Text", 196, 138, 470, 152, "XP " + tok("player", "xp.percent") + "   Rested " + tok("player", "xp.rested"), 10, "LEFT", XP_TXT))
+        L.append(text("XP Text", 196, 138, 470, 152, xp_text(), 10, "LEFT", XP_TXT))
     return L
 
 # ---------------------------------------------------------------- Skewed: slanted plates, layered like a classic frame
@@ -964,13 +974,13 @@ def quest_list(name, x0, y0, x1, y1, size=12):
                  grad=grad_v(rgb("#0A0D11"), rgb("#0A0D11"), y0, y1, o0=0.15, o1=0.45))
 
 def chat(x=16, y=742, w=470, h=250):
+    """sUIte's own chat (0.6): ONE chat layer filling the box (the addon draws the tabs row inside it, with the kit's
+    tab parts) and ONE chatinput layer; no decorative tabs."""
     L = []
-    L.append(plate("Backdrop", poly((x, y + 30), (x + w - 24, y + 30), (x + w, y + 54), (x + w, y + h), (x, y + h)), y + 30, y + h, o=0.78))
-    L.append(stroke("Edge Light", Path().pt(x, y + 30).pt(x + w - 24, y + 30).pt(x + w, y + 54).nodes(closed=False), ACCENT, 1.5, cap=1))
-    L.append(shape("Tab", poly((x, y + 4), (x + 118, y + 4), (x + 140, y + 30), (x, y + 30)), rgb("#1B2531"), PANEL_EDGE, 1.2,
-                   grad=grad_v(rgb("#34506B"), rgb("#1A2532"), y + 4, y + 30)))
-    L.append(shape("Chat", rect(x + 8, y + 40, x + w - 8, y + h - 44), rgb("#0A0D11"), rgb("#1E2834"), 1.0, props={"role": "chat"},
-                   grad=grad_v(rgb("#0A0D11"), rgb("#0A0D11"), y + 40, y + h - 44, o0=0.35, o1=0.7)))
+    L.append(plate("Backdrop", poly((x, y), (x + w - 24, y), (x + w, y + 24), (x + w, y + h), (x, y + h)), y, y + h, o=0.78))
+    L.append(stroke("Edge Light", Path().pt(x + 40, y).pt(x + w - 24, y).pt(x + w, y + 24).nodes(closed=False), ACCENT, 1.5, cap=1))
+    L.append(shape("Chat", poly((x + 6, y + 6), (x + w - 27, y + 6), (x + w - 6, y + 27), (x + w - 6, y + h - 42), (x + 6, y + h - 42)), rgb("#0A0D11"), rgb("#1E2834"), 1.0, props={"role": "chat"},
+                   grad=grad_v(rgb("#0A0D11"), rgb("#0A0D11"), y + 6, y + h - 42, o0=0.35, o1=0.7)))
     L.append(param("Input Line", "recle", x + 8, y + h - 36, x + w - 8, y + h - 8, rgb("#18212B"), PANEL_EDGE, 1.2, props={"role": "chatinput"},
                    grad=grad_v(rgb("#202B37"), rgb("#141A22"), y + h - 36, y + h - 8)))
     return L
@@ -1023,20 +1033,16 @@ def action_bars(count=1, x=684, y=1030, w=552, h=46, buttons=12, name="Action Ba
         L.append(actionbar_layer("%s %s" % (name, bars[i]) if name == "Action Bar" else name, x, yy, x + w, yy + h, bars[i], buttons))
     return L
 
+def with_collapse(L, when):
+    """Layer prop collapse (sUIte 0.6): none | nostance | nopet | empty."""
+    L["props"]["collapse"] = when; return L
+
 def micro_menu(x=930, y=1032, w=300, h=44):
     """role=micromenu: the real micro buttons are moved into the box in one row."""
     L = [plate("Plate", make_shape("rounded", x - 4, y - 3, x + w + 4, y + h + 3, radius=8), y - 3, y + h + 3)]
     L[-1]["props"].update({"shape.kind": "rounded", "shape.radius": "8"})
     L.append(shape("Micro Menu", rect(x + 2, y + 2, x + w - 2, y + h - 2), rgb("#10151B"), PANEL_EDGE, 1.0, props={"role": "micromenu"},
                    grad=panel_grad(y, y + h, 0.6)))
-    return L
-
-def xp_bar(x=560, y=1056, w=800, h=18):
-    L = [plate("Plate", poly((x - 10, y - 4), (x + w + 10, y - 4), (x + w + 4, y + h + 4), (x - 4, y + h + 4)), y - 4, y + h + 4)]
-    hp = poly((x + 3, y), (x + w + 3, y), (x + w - 3, y + h), (x - 3, y + h))
-    L.append(bar("Rested XP Bar", hp, (x, y + h / 2), (x + w, y + h / 2), "uf.player.xp.rested", RESTED, props={"bar.bg": "1"}))
-    L.append(bar("XP Bar", hp, (x, y + h / 2), (x + w, y + h / 2), "uf.player.xp", XP, props={"bar.bg": "0"}))
-    L.append(text("XP Text", x, y - 2, x + w, y + h + 2, "{uf.player.xp}  ({uf.player.xp.percent})", 12, "CENTER"))
     return L
 
 def rep_bar(x=560, y=1040, w=800, h=8):
@@ -1173,7 +1179,7 @@ def catalogue():
     import make_full_uis as U    # the complete UIs' family pieces (imported here: make_full_uis imports this file)
     C = []   # (path, parent name, frame type, parent props, layers)
     def add(path, name, ftype, layers, insert="parent", **props):
-        P = {"element.insert": insert}; P.update({k.replace("_", "."): v for k, v in props.items()}); C.append((path, name, ftype, P, layers))
+        P = {"element.insert": insert}; P.update({k.replace("_", "."): v for k, v in props.items()}); C.append((path, name, ftype, P, color_auto(layers)))
 
     # ---- 1 Frames
     F = "1 Frames/1 Unit Frames/"
@@ -1212,8 +1218,7 @@ def catalogue():
                    ("Resource", MANA, "power", ["Straight", "Skewed", "Chevron", "Arc", "Ring"]),
                    ("Cast", CAST, "cast", ["Straight", "Skewed", "Chevron"]),
                    ("Threat", THREAT, "threat", ["Straight", "Ring"]),
-                   ("XP", XP, "xp", ["Straight", "Skewed", "Arc"]),
-                   ("Rested XP", RESTED, "xp.rested", ["Straight"]),
+                   ("XP", XP, "xp", ["Straight", "Skewed", "Arc"]),     # rested XP is drawn inside the XP bar (bar.rested)
                    ("Reputation", REP, "reputation", ["Straight", "Skewed"])],
         "target": [("Health", HEALTH, "health", ["Straight", "Skewed", "Chevron", "Tapered", "Blade", "Arc", "Ring", "Half Ring"]),
                    ("Resource", MANA, "power", ["Straight", "Skewed", "Chevron", "Arc", "Ring"]),
@@ -1234,7 +1239,7 @@ def catalogue():
                 if kind in ("Ring", "Half Ring"): W, H = ring.get(what, (110, 10)); W = W if kind == "Ring" else W * 1.3
                 else: W, H = sizes[what]
                 label = what + (" (mana, rage, energy)" if what == "Resource" and kind == "Straight" else "")
-                L = [make_bar(what + " Bar", kind, W, H, "uf.%s.%s" % (unit, src), color)]
+                L = [make_bar(what + " Bar", kind, W, H, "uf.%s.%s" % (unit, src), color, props=XP_PROPS if what == "XP" else None)]
                 if unit == "target" and kind not in ("Ring", "Half Ring", "Straight"):   # the target's bars point the other way
                     L = mirrored(L, W / 2)
                 add("2 Bars/%d %s/%02d %s - %s" % (ui + 1, UNIT_LABEL[unit], k, label, kind), UNIT_LABEL[unit], UNIT_TYPE[unit], at(L, 100, 100), insert="layers")
@@ -1268,6 +1273,8 @@ def catalogue():
     t(T + "14 XP # Text", "XP Text", tok(u, "xp"), 160, 16, 11, "CENTER", rgb("#E2CCFF"))
     t(T + "15 XP % Text", "XP Percent", tok(u, "xp.percent"), 60, 16, 11, "CENTER", rgb("#E2CCFF"))
     t(T + "16 Rested XP Text", "Rested XP Text", tok(u, "xp.rested"), 80, 16, 11, "CENTER", rgb("#BFD5FF"))
+    t(T + "16a Rested XP % Text", "Rested XP Percent", tok(u, "xp.rested.percent"), 60, 16, 11, "CENTER", rgb("#BFD5FF"))
+    t(T + "16b XP # % and Rested # % Text", "XP Text", xp_text(), 230, 16, 11, "CENTER", rgb("#E2CCFF"))
     t(T + "17 Cast Name Text", "Cast Name Text", tok(u, "cast"), 180, 18, 13)
     t(T + "18 Cast Time Text", "Cast Time Text", tok(u, "cast.time"), 50, 18, 12, "RIGHT")
     t(T + "19 Threat % Text", "Threat Text", tok(u, "threat"), 60, 18, 12, "CENTER", rgb("#FFB4A8"))
@@ -1317,12 +1324,14 @@ def catalogue():
     add(B + "02 Action Bars (bars 1, 2, 3)", "Action Bars", "Action Bars", action_bars(3))
     add(B + "03 Side Action Bars (bars 4 and 5)", "Side Action Bars", "Action Bars",
         [actionbar_layer("Action Bar 5", 1818, 300, 1864, 852, 5, 12, 12), actionbar_layer("Action Bar 4", 1868, 300, 1914, 852, 4, 12, 12)])
-    add(B + "04 Pet Bar", "Pet Bar", "Pet Bar", [actionbar_layer("Pet Bar", 684, 940, 995, 972, "pet", 10)])
-    add(B + "05 Stance Bar", "Stance Bar", "Stance Bar", [actionbar_layer("Stance Bar", 1010, 940, 1259, 972, "stance", 8)])
+    # sUIte 0.6: the pet bar only with a pet, the stance bar only with stances/forms (collapse: the layer is removed
+    # and the layers below it move up)
+    add(B + "04 Pet Bar (only with a pet)", "Pet Bar", "Pet Bar", [with_collapse(actionbar_layer("Pet Bar", 684, 940, 995, 972, "pet", 10), "nopet")])
+    add(B + "05 Stance Bar (only with stances or forms)", "Stance Bar", "Stance Bar", [with_collapse(actionbar_layer("Stance Bar", 1010, 940, 1259, 972, "stance", 8), "nostance")])
     add(B + "06 Micro Menu", "Micro Menu", "Micro Menu", micro_menu())
     add(B + "07 Bag Bar", "Bag Bar", "Bag Bar", bags())
     add(B + "08 Cast Bar", "Cast Bar", "Cast Bar", cast_bar())
-    add(B + "09 XP Bar (with rested XP)", "XP Bar", "XP Bar", xp_bar())
+    # (no separate XP Bar parent since sUIte 0.6: the one XP bar lives inside the Player Frame; see 1 Frames and 2 Bars/1 Player)
     add(B + "10 Reputation Bar", "Reputation Bar", "Reputation Bar", rep_bar())
     for k, Fm in enumerate(U.FAMILIES):   # Elkano's Buff Bars style: rows top to bottom, icon beside, aura.time template
         add(B + "%d Buffs - Bars, %s (12 rows)" % (11 + k, Fm.name), "Buffs", "Buff Bar", U.aura_bars(Fm, "Buffs", 1478, 8, 1712, 12, 20))

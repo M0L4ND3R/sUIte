@@ -10,6 +10,7 @@ Action Bars/Show macro names|actionbars.macronames|bool;false
 Micro Menu/Shop button|micromenu.shop|bool;false
 Chat/Fade old messages|chat.fade|bool;true
 Chat/Font size|chat.fontsize|number;13;10;18;1
+Chat/Timestamps|chat.timestamps|bool;false
 Names/Names shown as|names.format|choice;full;full=Full name,first=First name,last=Last name
 Unit Frames/Incoming heals|unitframes.incomingheal|bool;true
 Unit Frames/Shields|unitframes.shield|bool;true
@@ -18,12 +19,15 @@ Unit Frames/Class colours|unitframes.classcolors|bool;true
 Unit Frames/Portraits|unitframes.portraits|bool;true
 Unit Frames/Elite and rare icons|unitframes.elite|bool;true
 Unit Frames/Guild names|unitframes.guild|bool;true
+Unit Frames/Resource bars in power colours|unitframes.powercolor|bool;true
+Unit Frames/Health bars green to yellow to red|unitframes.healthgradient|bool;true
+Cooldowns/sUIte cooldown tracker|cooldowns.enabled|bool;false
 Cast Bars/Lag bar|castbar.lag|bool;true
 Cast Bars/Spark|castbar.spark|bool;true
 Cast Bars/Spell icon|castbar.icon|bool;true
 XP Bar/Rested XP|xp.rested|bool;true
 XP Bar/XP text|xp.text|bool;true
-XP Bar/Segments (0 = off)|xp.segments|number;0;0;20;1
+XP Bar/Segments (0 = off)|xp.segments|number;10;0;20;1
 Threat/Threat shown|threat.show|choice;target;always=Always Visible,target=Target Visible
 Meter/Meter shows|meter.mode|choice;damage;damage=Current Damage,dps=Current DPS,taken=Current Damage Taken,healing=Current Healing,hps=Current HPS,mitigation=Current Mitigation,utility=Current Utility,impaired=Time Spent Movement Impaired
 Meter/Fight|meter.segment|choice;current;current=Current fight,overall=Overall

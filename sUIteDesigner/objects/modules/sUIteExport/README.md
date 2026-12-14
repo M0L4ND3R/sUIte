@@ -2,9 +2,23 @@
 
 Exports your design into the WoW Forever **sUIte** addon. In the game, you choose designs with `/suite designs`.
 
-**Status:** version 2.3.0 (for sUIte 0.5.0), compiled to **`sUIteExport.suiplugin.dll`** in this folder. Restart the designer to load a new build. 2.3.0 was tested on 2026-12-13 with the stand-in host (silent mode): a format 7 test design using every new property (style parts, controls of every kind, stretch fit/scroll, stack levels, show.when, segments, aura/quest/name options, the eight meter modes, template bars, the bag window kinds, profile/reset/ok/cancel buttons, and wrong values for the warnings), the same design without `style.part` (style worked out from the controls), the four complete UIs from `presets/store`, older v4 and v6 files and the 0.4.0 test design, and the hidden-elements answer both ways. Every `layout.lua` passed a Luau syntax check, and the nine-slice pieces were put back together in a browser at other sizes. It has not yet been run inside the real designer or checked in game.
+**Status:** version 2.4.0 (for sUIte 0.6.0), compiled to **`sUIteExport.suiplugin.dll`** in this folder. Restart the designer to load a new build. 2.4.0 was tested on 2026-12-14 with the stand-in host (silent mode). The tests used a format 8 test design with three levels of nested group parents and every new property: pack kinds (including a missing one and one in the wrong case), auto and static power and health bars with and without slices, an XP bar with no `bar.segments` and one set to 0, every `collapse` value, a `cooldowns` layer, and a circular `slot` style part. They also covered the four complete UIs from `presets/store` (format 8, nested) and older files: v4, v6, the 0.4.0 and 0.5.0 test designs and the 0.5.0 design without style parts. Every `layout.lua` passed a Luau syntax check. The variant SVGs and the slot mask TGA were checked by hand. It has not yet been run inside the real designer or checked in game.
 
-## New in 2.3.0
+## New in 2.4.0
+
+Everything is added to format 2 (see `AddOns/sUIte/EXPORT_FORMAT.md`, "sUIte 0.6.0" and "Packs and nested groups", and `docs/props_v6.md`, "Format 8: nested parents").
+
+- **Nested parents** (designer format 8; `SuiDoc.cpp` reads 4–8). Parents are walked depth first. Every parent, groups included, gets an export id. A group parent (one that holds parents) without layers of its own isn't written as a parent. Each parent gets `groupId` = the id of the group parent it sits in. Hidden eyes and opacity work down the whole chain.
+- **Packs**: top-level `packs = { { id, name, kind, parent, parents } }`, one per group parent (`pack.kind`: UI, UF Pack, Action Bar Pack, Widget Pack, Window Pack, Map Pack, Chat Pack, Bag Pack, Other; matched case-insensitively). A top-level group without a kind becomes `UI` with a warning, and a nested one becomes `Other`. A design without groups gets one `ui` pack. Loose top-level parents next to groups go into an `ungrouped` pack ("Other frames").
+- **Power and health colours** (`bar.color`, default auto): `colorMode = "auto"|"static"` on `uf.<unit>.power` / `uf.<unit>.health` bars. Auto bars get colour variants of their fill (`RecolorShape` in `Svg.cpp`: every fill and gradient stop takes the hue and saturation of the variant colour and keeps its own lightness). These are `variants = { mana = "parts/<p>_<l>_v-mana.svg", ... }`, or `slices.variants = { mana = "parts/<p>_<l>_s%02d_v-mana.svg" }` on sliced bars. Power variants use WoW's PowerBarColor (mana, rage, focus, energy, runic, lunar, maelstrom, insanity, fury, pain). Health variants are green #3FBF3F, yellow #E6C619 and red #D93A2B. `bar.color=auto` on other bars only gives a warning.
+- **XP segments**: `uf.player.xp` bars default to 10 segments and always write `segments` (0 = off).
+- **`collapse`** on any layer: `nostance`, `nopet`, `empty`.
+- **`cooldowns`** layer kind (role `cooldowns`), with optional `size` / `gap` (`cooldowns.size`, `cooldowns.gap`).
+- **Slot part**: the kit's `slot` gets `inner = { x, y, w, h }` (`LargestRect` over `InsideMask`: the largest upright rectangle inside the closed filled shapes, less half the widest stroke). It also gets `mask = "parts/style_slot_mask.tga"` (`MaskTga`: 64 x 64, 32-bit, top-left origin, white inside, alpha from 4 x 4 samples). `Writer.cpp` now also writes binary files.
+- sUIte 0.6.0 ignores `nine` (the game's vector renderer doesn't crop by `viewBox`). The exporter still writes it.
+- The designer refuses **Share** until every top-level group parent has a Pack. `info.txt` gets `format=suiDoc 8` and a `packs=` line.
+
+## 2.3.0
 
 Everything is added to format 2 (see `AddOns/sUIte/EXPORT_FORMAT.md`, "sUIte 0.5.0", and `docs/props_v6.md`, "sUIte 0.5.0 / Export 2.3.0").
 

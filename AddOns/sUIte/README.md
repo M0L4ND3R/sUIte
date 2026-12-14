@@ -1,4 +1,4 @@
-# sUIte (addon) — v0.5.0, not yet tested in game
+# sUIte (addon) — v0.6.0, not yet tested in game
 
 The in-game half of sUIte Designer. It loads the designs you export from the designer and builds their frames: pictures, bars that fill along any line, live texts, portraits, the minimap, action bars, buffs and debuffs, the real chat, a quest list, buttons, the micro menu and bags, one meter with 8 modes, a threat display, a one-bag inventory, skins for Blizzard windows, party and raid frames, a settings window whose designed controls work, and small pieces of custom code. From 0.5.0 everything the addon draws or reskins (windows, Edit Mode, menus, tooltips, chat, action / micro / bag buttons) uses the design's own style kit instead of Blizzard art.
 
@@ -22,7 +22,7 @@ If two designs in use both provide the same thing (the player frame, the target'
 | Command | What it does |
 |---|---|
 | `/suite` | Help |
-| `/suite designs` | Choose which designs are used (several at once) |
+| `/suite designs` | The chooser: use one whole UI, or pick per widget / per pack which design provides it (shown at first login and when a new design appears) |
 | `/suite conflicts` | Compare designs that provide the same frame or bar, and pick one |
 | `/suite settings` | Open or close the settings window: show/hide and resize frames |
 | `/suite layouts` | A window to use only one design or layout. Click one to switch right away |
@@ -31,6 +31,7 @@ If two designs in use both provide the same thing (the player frame, the target'
 | `/suite reset` | Put everything back where it was designed |
 | `/suite blizzard` | Hide or show the Blizzard frames your designs replace |
 | `/suite bags` / `/suite bags on\|off` | Open the one-bag / fall back to Blizzard's bags |
+| `/suite taint [clear\|stack]` | Show actions the game blocked for sUIte (for bug reports) |
 | `/suite debug` | Extra chat messages (also says which text ids aren't supported) |
 
 None of this can be changed in combat, because unit frames and action buttons are protected frames. Changes made in combat happen when combat ends.
@@ -65,6 +66,8 @@ None of this can be changed in combat, because unit frames and action buttons ar
 - `Config.lua`: the settings registry (`S.Config`) and profiles.
 - `Controls.lua`: designed controls that work (toggles, sliders, dropdowns, tabs, pages, scroll areas, lists).
 - `Bags.lua`, `BagsData.lua`, `BagsFlags.lua`: the one-bag (sections, sorting, virtual stacks, auto-fill, other characters).
+- `Chat.lua`: sUIte's own chat (Blizzard's chat frames stay invisible and feed it), tabs, links, copy, combat log filters, input without Alt.
+- `Cooldowns.lua`: hides Blizzard's Cooldown Manager; sUIte's own cooldown bar (off by default).
 - `Core.lua`: `sUIte.RegisterDesign` / `sUIte.RegisterLayout`, which designs are active, conflicts, start-up, page roots and scaling, frames that are hidden until opened, saved settings and slash commands.
 - `Bindings.lua`: live values for texts and bars, cast bars (lag, spark, hiding while idle) and rested XP. It is safe with WoW Forever's *secret values*.
 - `Render.lua`: builds parents and layers (pictures, bars and slices, texts, portrait, elite, cast icon, minimap, group cells and their party/raid switching), hides and watches the Blizzard frames a design replaces, previews, unlock/move.
@@ -85,7 +88,16 @@ Account wide in `sUIteBagsDB`: every character's bags, bank and money (for the o
 
 A bar is a normal `StatusBar` with an invisible fill texture. A clipping frame is anchored to that texture, and the SVG bar shape sits inside the clipping frame. As the game fills the StatusBar, the clip window grows and reveals more of the shape. A bar along a Pathing line is cut into many small slices, each one such a StatusBar covering its own part of the bar. While health is secret (in combat or PvP), the addon doesn't do any math on it: each slice gets its own curve and the game works out how full that slice is.
 
-## First things to test in game (0.5.0)
+## First things to test in game (0.6.0)
+
+1. First login with several designs: the chooser (whole UI / per widget). Nothing from another design may overlap.
+2. No "sUIte has been blocked" popup (if one shows: `/suite taint stack` and send the text).
+3. Chat: sUIte's own tabs and text, links, whisper → `/cast` / `/target` in the same box, combat log filters, arrows without Alt.
+4. Edit Mode and the world map: one sUIte background per window/control, no Blizzard pieces left.
+5. Health bar green→yellow→red, resource bar colour by power type; XP text with rested %, 10 segments.
+6. Pet bar only with a pet; no stance strip on a class without forms (the player frame gets shorter).
+
+### From 0.5.0
 
 1. Keys and clicks cast (Settings → Action Bars → Activate on down-press / release / both). Clicking a unit frame targets it; right-click opens the menu.
 2. The settings window: every tab, checkbox, slider, dropdown, scroll area and the Frames list work; OK / Cancel / Reset.

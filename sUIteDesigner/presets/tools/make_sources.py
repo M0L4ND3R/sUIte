@@ -48,6 +48,8 @@ def unit_texts(uid, label, name, guild, level, cls, race, classif):
     ]
     if uid == "player":
         rows += [("Player XP #", "xp", "27400 / 100000"), ("Player XP %", "xp.percent", "27.4%"), ("Player Rested XP", "xp.rested", "+15000"),
+                 # sUIte 0.6: rested %, and numbers + % + rested number + rested % in one text (the XP bar's default text)
+                 ("Player Rested XP %", "xp.rested.percent", "15%"), ("Player XP # % and Rested # %", "xp.full", "27.4K / 100K (27.4%)  Rested 15K (15%)"),
                  ("Player Gold", "money", "12g 34s 56c"), ("Player Combo Points", "combo", "3")]
     return [(p + t, "uf.%s.%s" % (uid, v), s) for t, v, s in rows]
 
@@ -108,6 +110,7 @@ SETTING_KEYS = [
     ("Chat", [
         ("Fade old messages", "chat.fade", "bool;true"),
         ("Font size", "chat.fontsize", "number;13;10;18;1"),
+        ("Timestamps", "chat.timestamps", "bool;false"),
     ]),
     ("Names", [("Names shown as", "names.format", "choice;full;" + ch(("full", "Full name"), ("first", "First name"), ("last", "Last name")))]),
     ("Unit Frames", [
@@ -118,7 +121,10 @@ SETTING_KEYS = [
         ("Portraits", "unitframes.portraits", "bool;true"),
         ("Elite and rare icons", "unitframes.elite", "bool;true"),
         ("Guild names", "unitframes.guild", "bool;true"),
+        ("Resource bars in power colours", "unitframes.powercolor", "bool;true"),
+        ("Health bars green to yellow to red", "unitframes.healthgradient", "bool;true"),
     ]),
+    ("Cooldowns", [("sUIte cooldown tracker", "cooldowns.enabled", "bool;false")]),
     ("Cast Bars", [
         ("Lag bar", "castbar.lag", "bool;true"),
         ("Spark", "castbar.spark", "bool;true"),
@@ -127,7 +133,7 @@ SETTING_KEYS = [
     ("XP Bar", [
         ("Rested XP", "xp.rested", "bool;true"),
         ("XP text", "xp.text", "bool;true"),
-        ("Segments (0 = off)", "xp.segments", "number;0;0;20;1"),
+        ("Segments (0 = off)", "xp.segments", "number;10;0;20;1"),
     ]),
     ("Threat", [("Threat shown", "threat.show", "choice;target;" + ch(("always", "Always Visible"), ("target", "Target Visible")))]),
     ("Meter", [
@@ -199,6 +205,8 @@ FRAME_TYPES = {
     # with the type's default Blizzard frames, see objects/modules/sUIteExport/Build.cpp kSkinDefaults), except
     # Legacy Window, a plain hidden-until-opened window, and (sUIte 0.5.0) Bag Window, sUIte's own one-bag window
     # (layers with the roles bagitems, bagsearch, bagmoney, bagcurrency, bagbar, bagtools; not a skin).
+    # sUIte 0.6.0: a group parent holds other parents (a pack; its pack.kind says which). It needs no layers of its own.
+    "Groups": ["Group"],
     "Windows": ["Settings Window", "Custom Window", "Legacy Window", "Game Menu", "Character Window", "Spellbook", "Talents",
                 "Quest Log", "Social Window", "Guild Window", "Group Finder", "PvP Window", "Collections", "Achievements",
                 "Calendar", "Bag Window", "Bank", "Mail", "Merchant", "Auction House", "Trade", "Gossip", "Quest Dialog",

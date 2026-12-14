@@ -15,7 +15,7 @@ local ADDON_NAME = ...
 sUIte = sUIte or {}
 local S = sUIte
 
-S.VERSION = "0.5.0"
+S.VERSION = "0.6.0"
 S.FORMAT = 2                      -- newest export format this addon understands
 S.DESIGN_W, S.DESIGN_H = 1920, 1080   -- the page size when a layout doesn't give one (design = { width, height })
 S.roots = {}                      -- one "design screen" per page size ("2560x1080" -> frame), see S.RootFor
@@ -143,9 +143,10 @@ function S.SetActive(layout, on)
     return S.ApplyActive()
 end
 
--- Old behaviour (/suite layouts, /suite list): use only this one.
+-- /suite layouts, /suite list: use only this one (saved as the "one whole UI" choice).
 function S.Activate(layout)
     if InCombatLockdown() then return false end
+    if S.SetChoice then return S.SetChoice({ mode = "ui", ui = layout.key }) end
     for _, l in ipairs(S.layouts) do MarkActive(l, false) end
     MarkActive(layout, true)
     return S.ApplyActive()
@@ -172,6 +173,230 @@ function S.OnLateLayout(layout)
     if ActiveCount() == 0 and not InCombatLockdown() then
         MarkActive(layout, true)
         S.ApplyActive()
+    end
+end
+
+---------------------------------------------------------------------------
+-- Choosing designs (sUIte 0.6.0): per UI or per widget, saved per character.
+--
+-- Every parent has one or more MAIN slots (S.MainSlots): what it is, from its type ("Buff Bar"
+-- -> "buffs", "Player Frame" -> "frame.player", one "actionbar.<bar>" per action bar layer,
+-- window skins by their Blizzard frame, "custom:<design>/<id>" for anything else, which never
+-- conflicts). The choice (sUIteDB.choices[<character>]) is
+--   { mode = "ui", ui = <layout key> }                    one whole design, every other one off
+--   { mode = "widget", slots = { [slot] = <layout key> | "none" } }   per slot
+-- plus known = { [layout key] = true } (the designs the player has seen in the chooser: a new
+-- one opens it again). Parents of a design in use whose slot went to another design (or "none")
+-- are fully unloaded: hidden, key bindings and widget updates off, Blizzard frames given back.
+---------------------------------------------------------------------------
+local TYPE_SLOT = {
+    ["player frame"] = "frame.player", ["target frame"] = "frame.target", ["target of target frame"] = "frame.targettarget",
+    ["focus frame"] = "frame.focus", ["focus target frame"] = "frame.focustarget", ["pet frame"] = "frame.pet",
+    ["party frames"] = "group.party", ["raid frames"] = "group.raid", ["boss frames"] = "group.boss",
+    ["arena frames"] = "group.arena", ["buff bar"] = "buffs", ["debuff bar"] = "debuffs",
+    ["quest tracker"] = "questtracker", ["damage meter"] = "meter", ["healing meter"] = "meter",
+    ["threat meter"] = "threat", ["chat widget"] = "chat", ["mini map"] = "minimap", ["micro menu"] = "micromenu",
+    ["bag bar"] = "bags", ["pet bar"] = "actionbar.pet", ["stance bar"] = "actionbar.stance",
+    ["settings window"] = "settings", ["bag window"] = "onebag", ["xp bar"] = "xpbar", ["reputation bar"] = "repbar",
+}
+local KIND_SLOT = { questlist = "questtracker", meter = "meter", chat = "chat", micromenu = "micromenu", bags = "bags",
+    minimap = "minimap", map = "minimap", bagitems = "onebag" }
+S.TYPE_SLOT = TYPE_SLOT
+
+local function ParentId(p) return tostring(p.id or p.name or "?") end
+
+-- The main slots of a parent (list, the first is the parent's own; cached on the parent table).
+function S.MainSlots(layout, p)
+    if type(p.sUIteMain) == "table" then return p.sUIteMain end
+    local list, seen = {}, {}
+    local function add(s) if s and not seen[s] then seen[s] = true; list[#list + 1] = s end end
+    local t = tostring(p.type or ""):lower()
+    local layers = type(p.layers) == "table" and p.layers or {}
+    if type(p.skin) == "table" then
+        local names = S.Skins and S.Skins.Names and S.Skins.Names(p) or {}
+        add("skin." .. tostring(names[1] or (t ~= "" and t) or ParentId(p)))
+    elseif p.settings then
+        add("settings")
+    else
+        if TYPE_SLOT[t] then
+            add(TYPE_SLOT[t])
+        elseif t == "cast bar" then
+            add("castbar." .. tostring(type(p.unit) == "string" and p.unit:lower() or "player"))
+        elseif t ~= "action bars" then
+            local g = type(p.group) == "string" and p.group:lower() or nil
+            local u = type(p.unit) == "string" and p.unit:lower() or nil
+            if g and g ~= "" then add("group." .. g)
+            elseif u and u ~= "" then add("frame." .. u) end
+        end
+        local index = 0
+        for _, l in ipairs(layers) do
+            local k = tostring(l.kind or ""):lower()
+            if k == "actionbar" then
+                index = index + 1
+                local bar = S.ActionBars and S.ActionBars.ResolveBar(l, index) or index
+                add("actionbar." .. tostring(bar))
+            end
+        end
+        if #list == 0 then
+            for _, l in ipairs(layers) do
+                local k = tostring(l.kind or ""):lower()
+                if k == "aura" and S.Widgets and S.Widgets.AuraFilter then
+                    local ok, f = pcall(S.Widgets.AuraFilter, l, p.type)
+                    add((ok and f == "HARMFUL") and "debuffs" or "buffs")
+                elseif KIND_SLOT[k] then
+                    add(KIND_SLOT[k])
+                end
+                if #list > 0 then break end
+            end
+        end
+        if #list == 0 then add("custom:" .. tostring(layout.key) .. "/" .. ParentId(p)) end
+    end
+    p.sUIteMain = list
+    return list
+end
+
+-- Is this parent only action bars (its slots are all "actionbar.*")?
+local function OnlyBars(slots)
+    for _, s in ipairs(slots) do
+        if not s:find("^actionbar%.") then return false end
+    end
+    return #slots > 0
+end
+
+function S.CharKey()
+    local n = UnitName and UnitName("player") or nil
+    local r = GetRealmName and GetRealmName() or nil
+    n = type(n) == "string" and n or "?"
+    if type(r) == "string" and r ~= "" then n = n .. "-" .. r end
+    return n
+end
+
+function S.Choice()
+    if type(sUIteDB) ~= "table" or type(sUIteDB.choices) ~= "table" then return nil end
+    local c = sUIteDB.choices[S.CharKey()]
+    if type(c) ~= "table" then return nil end
+    return c
+end
+
+function S.LayoutByKey(key)
+    for _, l in ipairs(S.layouts) do
+        if l.key == key then return l end
+    end
+    return nil
+end
+
+-- Does the chooser need to be shown (several designs, and no choice yet or a new design)?
+function S.NeedsChoice()
+    if #S.layouts < 2 then return false end
+    local c = S.Choice()
+    if not c then return true end
+    for _, l in ipairs(S.layouts) do
+        if not (type(c.known) == "table" and c.known[l.key]) then return true end
+    end
+    return false
+end
+
+-- In per-widget mode: is this parent picked? (A slot nobody picked yet: yes, if its design is in use.)
+function S.ParentChosen(layout, p, c)
+    c = c or S.Choice()
+    if not c or c.mode ~= "widget" or type(c.slots) ~= "table" then return true end
+    local slots = S.MainSlots(layout, p)
+    local check = OnlyBars(slots) and slots or { slots[1] }
+    for _, s in ipairs(check) do
+        local v = c.slots[s]
+        if v == nil or v == layout.key then return true end
+    end
+    return false
+end
+
+-- In per-widget mode: is this action bar (layer) picked from this design?
+function S.BarChosen(layout, bar)
+    local c = S.Choice()
+    if not c or c.mode ~= "widget" or type(c.slots) ~= "table" then return true end
+    local v = c.slots["actionbar." .. tostring(bar)]
+    return v == nil or v == layout.key
+end
+
+-- The packs of a design (export `packs`; without them one "UI" pack with every parent).
+function S.PacksOf(layout)
+    local list = {}
+    if type(layout.packs) == "table" then
+        for _, pk in ipairs(layout.packs) do
+            if type(pk) == "table" and type(pk.parents) == "table" then list[#list + 1] = pk end
+        end
+    end
+    if #list == 0 then
+        local ids = {}
+        for _, p in ipairs(type(layout.parents) == "table" and layout.parents or {}) do ids[#ids + 1] = ParentId(p) end
+        list[1] = { id = "ui", name = layout.name, kind = "UI", parents = ids }
+    end
+    return list
+end
+
+-- Every slot any design provides: { slot =, label =, rank =, providers = { { layout =, p = }, ... } }, sorted.
+local SLOT_RANK = { frame = 1, group = 2, castbar = 3, actionbar = 4, buffs = 5, debuffs = 5, questtracker = 6,
+    meter = 6, threat = 6, chat = 6, minimap = 6, micromenu = 6, bags = 6, xpbar = 6, repbar = 6, settings = 7,
+    onebag = 7, skin = 8, custom = 9 }
+function S.ChoiceRows()
+    local rows, byslot = {}, {}
+    for _, layout in ipairs(S.layouts) do
+        for _, p in ipairs(type(layout.parents) == "table" and layout.parents or {}) do
+            for _, s in ipairs(S.MainSlots(layout, p)) do
+                local r = byslot[s]
+                if not r then
+                    local head = s:match("^([%a]+)") or s
+                    r = { slot = s, rank = SLOT_RANK[head] or 6, providers = {} }
+                    if head == "custom" or head == "skin" then
+                        r.label = tostring(p.name or p.type or p.id) .. (head == "custom" and (" (" .. layout.name .. ")") or "")
+                    else
+                        r.label = S.SlotLabel(s)
+                    end
+                    byslot[s] = r
+                    rows[#rows + 1] = r
+                end
+                local dup = false
+                for _, e in ipairs(r.providers) do if e.layout == layout then dup = true end end
+                if not dup then r.providers[#r.providers + 1] = { layout = layout, p = p } end
+            end
+        end
+    end
+    table.sort(rows, function(a, b)
+        if a.rank ~= b.rank then return a.rank < b.rank end
+        return a.label < b.label
+    end)
+    return rows
+end
+
+-- Saves a choice for this character and uses it now (out of combat; else when combat ends).
+function S.SetChoice(c)
+    if type(c) ~= "table" then return false end
+    sUIteDB.choices = sUIteDB.choices or {}
+    c.known = {}
+    for _, l in ipairs(S.layouts) do c.known[l.key] = true end
+    if c.mode ~= "widget" then c.mode = "ui"; c.slots = nil end
+    if c.mode == "widget" then c.slots = type(c.slots) == "table" and c.slots or {} end
+    sUIteDB.choices[S.CharKey()] = c
+    S.UseChoice(c)
+    return S.ApplyActive(true)
+end
+
+-- Marks the designs a choice uses as active (nothing else), without rebuilding.
+function S.UseChoice(c)
+    c = c or S.Choice()
+    if not c then return end
+    local want = {}
+    if c.mode == "widget" and type(c.slots) == "table" then
+        for _, key in pairs(c.slots) do
+            if key ~= "none" and S.LayoutByKey(key) then want[key] = true end
+        end
+        -- slots nobody picked yet keep the designs that already provide them (none, if none)
+    else
+        local l = S.LayoutByKey(c.ui) or DefaultLayout()
+        if l then want[l.key] = true end
+    end
+    for _, l in ipairs(S.layouts) do
+        local on = want[l.key] == true
+        if on ~= S.IsActive(l) then MarkActive(l, on) end
     end
 end
 
@@ -211,6 +436,13 @@ function S.SlotLabel(slot)
     if slot == "chat" then return "Chat" end
     if slot == "micromenu" then return "Micro menu" end
     if slot == "bags" then return "Bag buttons" end
+    local named = { buffs = "Buffs", debuffs = "Debuffs", questtracker = "Quest tracker", meter = "Damage meter",
+        threat = "Threat meter", onebag = "Bag window", xpbar = "XP bar", repbar = "Reputation bar" }
+    if named[slot] then return named[slot] end
+    local cast = slot:match("^castbar%.(.+)$")
+    if cast then return (SLOT_UNITS[cast] or cast) .. " cast bar" end
+    local custom = slot:match("^custom:.-/([^/]+)$")
+    if custom then return "Custom: " .. custom end
     local skin = slot:match("^skin%.(.+)$")
     if skin then return "Window skin (" .. skin .. ")" end
     return slot
@@ -252,15 +484,34 @@ end
 
 function S.ComputeConflicts()
     local owners = {}   -- slot -> list of { layout, p }
+    local choice = S.Choice()
+    local perWidget = choice and choice.mode == "widget" and type(choice.slots) == "table"
     for _, layout in ipairs(S.layouts) do
         if type(layout.parents) == "table" then
-            for _, p in ipairs(layout.parents) do p.sUIteSuppressed = nil end
+            for _, p in ipairs(layout.parents) do p.sUIteSuppressed = nil; p.sUIteUnchosen = nil end
         end
         if S.IsActive(layout) and type(layout.parents) == "table" then
             for _, p in ipairs(layout.parents) do
                 -- a parent that is turned off (disabled in the designer) provides nothing
                 local off = p.disabled and S.IsParentOff(layout.key .. "/" .. tostring(p.id or p.name), p)
-                for slot in pairs(off and {} or S.SlotsOf(p)) do
+                local slots
+                if perWidget then
+                    -- per widget: only the slots picked from this design (or not picked yet) count
+                    slots = {}
+                    if S.ParentChosen(layout, p, choice) then
+                        for _, s in ipairs(S.MainSlots(layout, p)) do
+                            local v = choice.slots[s]
+                            if v == nil or v == layout.key then slots[s] = true end
+                        end
+                    else
+                        p.sUIteSuppressed, p.sUIteUnchosen = true, true
+                    end
+                else
+                    slots = {}
+                    for s in pairs(S.SlotsOf(p)) do slots[s] = true end
+                    for _, s in ipairs(S.MainSlots(layout, p)) do slots[s] = true end
+                end
+                for slot in pairs(off and {} or slots) do
                     owners[slot] = owners[slot] or {}
                     table.insert(owners[slot], { layout = layout, p = p })
                 end
@@ -469,6 +720,39 @@ function S.BuildLayout(layout)
     layout.built = true
 end
 
+-- The parent frame (with sUIteKey) a widget's frame lives in, or nil.
+local function OwnerOf(fr)
+    local n = 0
+    while type(fr) == "table" and n < 30 do
+        if rawget(fr, "sUIteKey") ~= nil then return fr end
+        local ok, p = pcall(fr.GetParent, fr)
+        if not ok then return nil end
+        fr, n = p, n + 1
+    end
+    return nil
+end
+
+-- Widgets (S.Bindings) of parents not in use stop updating: a design that is off, a parent
+-- another design provides, or one turned off in the settings. (Only widgets this turned off
+-- are turned on again: Controls.lua turns some off for good.)
+function S.UnloadWidgets()
+    if not (S.Bindings and type(S.Bindings.all) == "table") then return end
+    for _, w in ipairs(S.Bindings.all) do
+        if w.sUIteOwner == nil then w.sUIteOwner = OwnerOf(w.frame) or false end
+        local f = w.sUIteOwner
+        if f then
+            local def, layout = f.sUIteDef, f.sUIteLayout
+            local off = (layout and not S.IsActive(layout)) or (def and def.sUIteSuppressed)
+                or S.IsParentOff(f.sUIteKey, def)
+            if off and not w.disabled then
+                w.disabled, w.sUIteCoreOff = true, true
+            elseif not off and w.sUIteCoreOff then
+                w.disabled, w.sUIteCoreOff = nil, nil
+            end
+        end
+    end
+end
+
 -- Builds, shows and hides frames so the screen matches the active set.
 -- Not possible in combat, because unit frames are secure frames.
 function S.ApplyActive(quietConflicts)
@@ -479,9 +763,16 @@ function S.ApplyActive(quietConflicts)
     end
     S.pendingApply = false
     if S.unlocked then S.Render.SetUnlocked(false, true) end
-    S.Render.RestoreBlizzard()
+    -- Blizzard frames: only those no parent in use hides any more are given back (at the end)
+    local partial = S.Render.BeginHide and S.Render.EndHide
+    if partial then S.Render.BeginHide() else S.Render.RestoreBlizzard() end
     S.ComputeConflicts()
     S.parents = {}
+    -- turn off first, then on: a parent of another design that takes over the same Blizzard
+    -- frames (minimap, micro buttons, chat) gets them last
+    for _, layout in ipairs(S.layouts) do
+        if not S.IsActive(layout) and layout.built then S.Render.HideLayout(layout) end
+    end
     for _, layout in ipairs(S.layouts) do
         if S.IsActive(layout) then
             S.BuildLayout(layout)
@@ -492,14 +783,15 @@ function S.ApplyActive(quietConflicts)
                 end
             end
             S.Render.HideReplaced(layout)
-        elseif layout.built then
-            S.Render.HideLayout(layout)
         end
     end
+    if partial then S.Render.EndHide() end
+    S.UnloadWidgets()
     pcall(S.Bindings.RefreshAll)
+    if S.ActionBars and S.ActionBars.ApplyCollapse then pcall(S.ActionBars.ApplyCollapse) end
     if S.Settings and S.Settings.Refresh then pcall(S.Settings.Refresh) end
     if S.Designs and S.Designs.Refresh then pcall(S.Designs.Refresh) end
-    if S.unresolved and S.unresolved > 0 and not quietConflicts and S.Designs then
+    if S.unresolved and S.unresolved > 0 and not quietConflicts and S.Designs and not S.NeedsChoice() then
         S.After(1, function()
             if not InCombatLockdown() then pcall(S.Designs.ShowConflicts) end
         end)
@@ -542,29 +834,42 @@ function S.TryBuild()
         firstTime = true
     end
     sUIteDB.seen = sUIteDB.seen or {}
-    for _, l in ipairs(S.layouts) do
-        if not sUIteDB.seen[l.key] and not firstTime then
-            if l.kind == "design" then
-                MarkActive(l, true)
-                S.Print("New design found: '" .. l.name .. "'. It is now in use. Type /suite designs to choose.")
-            else
-                S.Print("New layout found: '" .. l.name .. "'. Type /suite designs to use it.")
-            end
+    sUIteDB.choices = sUIteDB.choices or {}
+    if S.Choice() then
+        -- the player's choice (a design that appeared since stays off until chosen)
+        S.UseChoice()
+    elseif #S.layouts == 1 then
+        if ActiveCount() == 0 then MarkActive(S.layouts[1], true) end
+    elseif ActiveCount() ~= 1 then
+        -- several designs and no choice yet: one whole UI (the newest export) until the player
+        -- chooses, never two at once (0.5 turned every new design on, so they overlapped)
+        local d = DefaultLayout()
+        for _, l in ipairs(S.layouts) do
+            if S.IsActive(l) and l ~= d then MarkActive(l, false) end
         end
+        if d and not S.IsActive(d) then MarkActive(d, true) end
     end
     if ActiveCount() == 0 then
         local d = DefaultLayout()
-        if d then
-            MarkActive(d, true)
-            if #S.layouts > 1 then
-                S.Print("Using '" .. d.name .. "'. Type /suite designs to choose which designs to use.")
-            end
-        end
+        if d then MarkActive(d, true) end
     end
     for _, l in ipairs(S.layouts) do sUIteDB.seen[l.key] = true end
 
-    S.ApplyActive()
+    S.ApplyActive(true)
     pcall(S.Bindings.DetectPercentScale)
+    if S.NeedsChoice() then S.PromptChoice() end
+end
+
+-- Opens the design chooser (now, or when combat ends).
+function S.PromptChoice()
+    if InCombatLockdown() then S.pendingChooser = true return end
+    S.pendingChooser = false
+    S.After(1, function()
+        if InCombatLockdown() then S.pendingChooser = true return end
+        if not (S.Designs and S.Designs.ShowChooser and pcall(S.Designs.ShowChooser, true)) then
+            S.Print("Several designs are installed. Type /suite designs to choose which to use.")
+        end
+    end)
 end
 
 ---------------------------------------------------------------------------
@@ -578,6 +883,62 @@ events:RegisterEvent("UI_SCALE_CHANGED")
 events:RegisterEvent("DISPLAY_SIZE_CHANGED")
 events:RegisterEvent("PLAYER_ENTERING_WORLD")
 pcall(events.RegisterEvent, events, "EDIT_MODE_LAYOUTS_UPDATED")
+pcall(events.RegisterEvent, events, "ADDON_ACTION_BLOCKED")
+pcall(events.RegisterEvent, events, "ADDON_ACTION_FORBIDDEN")
+
+---------------------------------------------------------------------------
+-- Blocked actions (/suite taint): the game reports a protected call it refused with
+-- ADDON_ACTION_BLOCKED (only in combat) or ADDON_ACTION_FORBIDDEN (never allowed to addons: the
+-- "sUIte has been blocked from an action only available to the Blizzard UI" window), naming the
+-- addon whose code tainted the call and the function. The last ones are kept (also across a
+-- /reload, in sUIteDB.taintLog) so the player can report them.
+---------------------------------------------------------------------------
+S.taintLog = {}
+function S.OnActionBlocked(event, addon, fn)
+    if addon ~= ADDON_NAME then return end
+    local e = { event = event, fn = tostring(fn or "?"), combat = InCombatLockdown() and true or false,
+        at = date and date("%H:%M:%S") or "", version = S.VERSION }
+    if debugstack then
+        local ok, st = pcall(debugstack, 2, 8, 0)
+        if ok and type(st) == "string" then e.stack = st end
+    end
+    table.insert(S.taintLog, e)
+    while #S.taintLog > 20 do table.remove(S.taintLog, 1) end
+    if type(sUIteDB) == "table" then
+        sUIteDB.taintLog = sUIteDB.taintLog or {}
+        table.insert(sUIteDB.taintLog, e)
+        while #sUIteDB.taintLog > 10 do table.remove(sUIteDB.taintLog, 1) end
+    end
+    S.Warn("taint:" .. e.fn, "The game blocked " .. e.fn .. " (" .. (event == "ADDON_ACTION_FORBIDDEN" and "forbidden"
+        or "in combat") .. "). Type /suite taint for details and please report it.")
+end
+
+function S.PrintTaint(arg)
+    local log = S.taintLog
+    if #log == 0 and type(sUIteDB) == "table" and type(sUIteDB.taintLog) == "table" then log = sUIteDB.taintLog end
+    if arg == "clear" then
+        S.taintLog = {}
+        if type(sUIteDB) == "table" then sUIteDB.taintLog = {} end
+        S.Print("Blocked-action log cleared.")
+        return
+    end
+    if #log == 0 then
+        S.Print("The game has not blocked anything sUIte did.")
+        return
+    end
+    local e = log[#log]
+    S.Print("Last blocked action: |cffffb000" .. e.fn .. "|r (" .. tostring(e.event) .. ", "
+        .. (e.combat and "in combat" or "out of combat") .. ", " .. tostring(e.at) .. ", sUIte " .. tostring(e.version) .. ")")
+    if #log > 1 then
+        local seen, names = {}, {}
+        for i = #log - 1, 1, -1 do
+            local n = log[i].fn
+            if not seen[n] then seen[n] = true; names[#names + 1] = n end
+        end
+        print("   Earlier: " .. table.concat(names, ", "))
+    end
+    if e.stack and arg == "stack" then print(e.stack) elseif e.stack then print("   Type /suite taint stack for the call stack.") end
+end
 
 -- Blizzard may move or show frames a design replaces after login (Edit Mode layouts,
 -- the classic action bar code): look again a little later.
@@ -588,8 +949,10 @@ local function ReHideSoon()
     end
 end
 
-events:SetScript("OnEvent", function(_, event, arg1)
-    if event == "ADDON_LOADED" then
+events:SetScript("OnEvent", function(_, event, arg1, arg2)
+    if event == "ADDON_ACTION_BLOCKED" or event == "ADDON_ACTION_FORBIDDEN" then
+        pcall(S.OnActionBlocked, event, arg1, arg2)
+    elseif event == "ADDON_LOADED" then
         if arg1 == ADDON_NAME then
             sUIteDB = sUIteDB or {}
             sUIteDB.offsets = sUIteDB.offsets or {}
@@ -610,6 +973,7 @@ events:SetScript("OnEvent", function(_, event, arg1)
         if S.pendingBuild then S.TryBuild() end
         if S.pendingApply then S.ApplyActive() end
         if S.Render and S.Render.ReHide then pcall(S.Render.ReHide) end
+        if S.pendingChooser then S.PromptChoice() end
         if S.pendingScale then
             S.pendingScale = false
             S.UpdateRootScale()
@@ -623,7 +987,7 @@ end)
 -- Slash commands: /suite
 ---------------------------------------------------------------------------
 local HELP = {
-    "|cff36a6aa/suite designs|r - choose which designs are used (several at once)",
+    "|cff36a6aa/suite designs|r - choose the design to use: one whole UI, or per widget",
     "|cff36a6aa/suite conflicts|r - compare designs that both provide the same frame or bar",
     "|cff36a6aa/suite settings|r - open or close the settings window",
     "|cff36a6aa/suite layouts|r - use only one design or layout (a window)",
@@ -632,6 +996,7 @@ local HELP = {
     "|cff36a6aa/suite lock|r - stop moving frames",
     "|cff36a6aa/suite reset|r - put every frame back where it was designed",
     "|cff36a6aa/suite blizzard|r - show or hide the default Blizzard frames your designs replace",
+    "|cff36a6aa/suite taint|r - show the last action the game blocked for sUIte (/suite taint clear)",
     "|cff36a6aa/suite debug|r - turn extra messages on or off",
 }
 
@@ -652,7 +1017,14 @@ SlashCmdList.SUITE = function(msg)
         S.Print("All frames are back in their designed places.")
     elseif cmd == "designs" or cmd == "design" then
         if #S.layouts == 0 then S.Print("No designs loaded.") return end
-        if not (S.Designs and pcall(S.Designs.Show)) then SlashCmdList.SUITE("list") end
+        local ok, err = false, "no chooser"
+        if S.Designs and S.Designs.ShowChooser then ok, err = pcall(S.Designs.ShowChooser) end
+        if not ok then
+            S.Debug("Chooser: " .. tostring(err))
+            SlashCmdList.SUITE("list")
+        end
+    elseif cmd == "taint" or cmd == "blocked" then
+        S.PrintTaint((msg:match("^%s*%S+%s+(%S+)") or ""):lower())
     elseif cmd == "conflicts" or cmd == "conflict" then
         if not S.built then return end
         S.ComputeConflicts()

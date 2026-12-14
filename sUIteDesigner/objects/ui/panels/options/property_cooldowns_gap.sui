@@ -1,0 +1,12 @@
+kind=slider
+area=right.properties
+label=Gap between icons
+id=cooldowns_gap
+prop=cooldowns.gap
+min=0
+max=64
+step=1
+default=2
+scope=visual
+when=role=cooldowns
+order=11

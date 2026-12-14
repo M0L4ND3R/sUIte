@@ -143,9 +143,9 @@ bool ReadSuiDoc(const std::wstring& path, Doc& doc, std::wstring& error) {
         error = L"The design file is too short.";
         return false;
     }
-    if (version < 4 || version > 7) {
+    if (version < 4 || version > 8) {   // 8 (sUIte 0.6.0): parents may sit inside parents; same bytes as 7
         error = L"The design file uses format " + std::to_wstring(version) +
-                L". This exporter reads formats 4 to 7. Update the sUIte Export module, or save the design again "
+                L". This exporter reads formats 4 to 8. Update the sUIte Export module, or save the design again "
                 L"with this sUIte Designer.";
         return false;
     }

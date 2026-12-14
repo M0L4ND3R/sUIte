@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cwctype>
+#include <functional>
 #include <initializer_list>
 #include <set>
 
@@ -257,6 +258,7 @@ Role RoleFrom(const std::wstring& r) {
     if (s == L"bagcurrency") return Role::BagCurrency;
     if (s == L"bagbar") return Role::BagBar;
     if (s == L"bagtools") return Role::BagTools;
+    if (s == L"cooldowns") return Role::Cooldowns;   // 2.4.0
     return Role::Picture;
 }
 
@@ -284,6 +286,7 @@ const wchar_t* RoleLabel(Role r) {
         case Role::BagCurrency: return L"bag window currencies";
         case Role::BagBar: return L"bag window bag slots";
         case Role::BagTools: return L"bag window toolbar";
+        case Role::Cooldowns: return L"cooldowns (your spells on cooldown)";
         default: return L"picture";
     }
 }
@@ -536,6 +539,24 @@ bool StretchablePart(const std::wstring& part) {
     return parts.count(part) > 0;
 }
 
+// 2.4.0: colour variants of power bars (colorMode auto): WoW's PowerBarColor table for the main power types, keyed by a
+// short name (MANA -> mana, RAGE -> rage, FOCUS -> focus, ENERGY -> energy, RUNIC_POWER -> runic, LUNAR_POWER -> lunar,
+// MAELSTROM -> maelstrom, INSANITY -> insanity, FURY -> fury, PAIN -> pain). Colours are COLORREF (0x00BBGGRR).
+uint32_t Rgb(double r, double g, double b) {
+    auto c = [](double v) { return static_cast<uint32_t>(std::lround(std::max(0.0, std::min(1.0, v)) * 255)); };
+    return c(r) | (c(g) << 8) | (c(b) << 16);
+}
+std::vector<std::pair<std::wstring, uint32_t>> PowerVariants() {
+    return {{L"mana", Rgb(0.00, 0.00, 1.00)},   {L"rage", Rgb(1.00, 0.00, 0.00)},     {L"focus", Rgb(1.00, 0.50, 0.25)},
+            {L"energy", Rgb(1.00, 1.00, 0.00)}, {L"runic", Rgb(0.00, 0.82, 1.00)},    {L"lunar", Rgb(0.30, 0.52, 0.90)},
+            {L"maelstrom", Rgb(0.00, 0.50, 1.00)}, {L"insanity", Rgb(0.40, 0.00, 0.80)}, {L"fury", Rgb(0.788, 0.259, 0.992)},
+            {L"pain", Rgb(1.00, 156.0 / 255, 0.00)}};
+}
+// Health bars (colorMode auto): green -> yellow -> red by health %.
+std::vector<std::pair<std::wstring, uint32_t>> HealthVariants() {
+    return {{L"green", 0x3FBF3Fu}, {L"yellow", 0x19C6E6u}, {L"red", 0x2B3AD9u}};   // #3FBF3F, #E6C619, #D93A2B
+}
+
 // Bars that are only a template: the quest list / aura row / meter of the same parent clones them per row.
 bool TemplateSource(const std::wstring& source) {
     return source == L"quest.progress" || source == L"aura.time" || source == L"meter.row";
@@ -730,6 +751,21 @@ void BuildStyleKit(Design& d) {
     if (colors.empty()) for (const OutParent& p : d.parents) collect(p);
     if (!colors.empty()) kit.text = colors[0];
     if (colors.size() > 1) kit.muted = colors[1];
+    // 2.4.0: the slot part: the largest upright rectangle inside its shape (icons are scaled into it) and a mask picture
+    for (StylePart& sp : kit.parts) {
+        if (sp.name != L"slot") continue;
+        const OutLayer& l = d.parents[sp.parent].layers[sp.layer];
+        const int w = std::max(1, l.x1 - l.x0), h = std::max(1, l.y1 - l.y0);
+        double inset = 0;
+        for (const Shape* s : l.shapes) inset = std::max(inset, s->strokeWidth / 2);
+        std::vector<bool> cells = InsideMask(l, w, h, inset);
+        if (LargestRect(cells, w, h, sp.inner)) {
+            sp.hasInner = true;
+            sp.mask = L"parts/style_slot_mask.tga";
+        } else {
+            d.warnings.push_back(L"The style part 'slot' has no closed filled shape, so it has no inner rectangle or mask; icons fill the whole slot.");
+        }
+    }
 }
 
 }  // namespace
@@ -877,27 +913,45 @@ std::vector<std::wstring> HiddenElements(const Doc& doc) {
     for (const Shape& s : doc.objects) {
         if (s.visible && s.nodes.size() >= 2) withShapes.insert(s.layerId);
     }
-    std::map<uint64_t, const TreeItem*> parents;
-    for (const TreeItem& it : doc.tree) {
-        if (it.kind == 1) parents[it.id] = &it;
-    }
+    std::map<uint64_t, const TreeItem*> items;
+    for (const TreeItem& it : doc.tree) items[it.id] = &it;
+    // 2.4.0: parents may sit inside parents. Is `id` the parent `ancestor` or inside it? Are all parents above `id` shown?
+    auto inside = [&](uint64_t id, uint64_t ancestor) {
+        for (size_t steps = 0; id && steps <= doc.tree.size(); ++steps) {
+            if (id == ancestor) return true;
+            auto f = items.find(id);
+            if (f == items.end()) return false;
+            id = f->second->parent;
+        }
+        return false;
+    };
+    auto aboveShown = [&](const TreeItem& it) {
+        uint64_t id = it.parent;
+        for (size_t steps = 0; id && steps <= doc.tree.size(); ++steps) {
+            auto f = items.find(id);
+            if (f == items.end()) return true;
+            if (!f->second->visible) return false;
+            id = f->second->parent;
+        }
+        return true;
+    };
     // something of it would be exported: a shape, or custom code
     auto exportable = [&](const TreeItem& layer) {
         return withShapes.count(layer.id) > 0 || Lower(Trim(layer.Prop(L"role"))) == L"custom";
     };
     std::vector<std::wstring> names;
     for (const TreeItem& pt : doc.tree) {
-        if (pt.kind != 1 || pt.visible) continue;
+        if (pt.kind != 1 || pt.visible || !aboveShown(pt)) continue;   // a hidden parent inside a hidden parent is covered by it
         bool any = false;
         for (const TreeItem& l : doc.tree) {
-            if (l.kind != 1 && l.parent == pt.id && exportable(l)) any = true;
+            if (l.kind != 1 && inside(l.parent, pt.id) && exportable(l)) any = true;
         }
         if (any) names.push_back(pt.name.empty() ? (pt.type.empty() ? L"Frame" : pt.type) : pt.name);
     }
     for (const TreeItem& l : doc.tree) {
         if (l.kind == 1 || l.visible || !exportable(l)) continue;
-        auto p = parents.find(l.parent);
-        if (p == parents.end() || !p->second->visible) continue;   // covered by its hidden parent
+        auto p = items.find(l.parent);
+        if (p == items.end() || !p->second->visible || !aboveShown(*p->second)) continue;   // covered by a hidden parent
         names.push_back(l.name.empty() ? (l.kind == 4 ? L"Action Layer" : L"Visual Layer") : l.name);
     }
     return names;
@@ -943,8 +997,41 @@ Design BuildDesign(const Doc& doc, const std::wstring& name, bool disableHidden)
     std::set<std::wstring> parentIds;
     parentIds.insert(L"style");   // 2.3.0: parts/style_*.svg are the style kit's files
     std::map<uint64_t, size_t> parentIndexByTree;
-    for (const TreeItem& pt : doc.tree) {
-        if (pt.kind != 1) continue;
+
+    // 2.4.0 (sUIte 0.6.0): parents may sit inside parents (format 8). A parent holding parents is a group parent: a pack.
+    std::map<uint64_t, std::vector<const TreeItem*>> childParents;
+    for (const TreeItem& it : doc.tree) {
+        if (it.kind == 1 && it.parent && items.count(it.parent) && items[it.parent]->kind == 1 && it.parent != it.id) childParents[it.parent].push_back(&it);
+    }
+    auto isGroup = [&](uint64_t id) { return childParents.count(id) > 0; };
+    auto treeInside = [&](uint64_t id, uint64_t ancestor) {
+        for (size_t steps = 0; id && steps <= doc.tree.size(); ++steps) {
+            if (id == ancestor) return true;
+            auto f = items.find(id);
+            if (f == items.end()) return false;
+            id = f->second->parent;
+        }
+        return false;
+    };
+    // Parents in tree order (depth first, siblings in file order): the order the Frames / Layers tree shows.
+    std::vector<const TreeItem*> parentOrder;
+    {
+        std::set<uint64_t> seen;
+        std::function<void(const TreeItem*)> walk = [&](const TreeItem* it) {
+            if (!seen.insert(it->id).second) return;
+            parentOrder.push_back(it);
+            auto c = childParents.find(it->id);
+            if (c != childParents.end()) for (const TreeItem* k : c->second) walk(k);
+        };
+        for (const TreeItem& it : doc.tree) {
+            bool nested = it.parent && items.count(it.parent) && items[it.parent]->kind == 1 && it.parent != it.id;
+            if (it.kind == 1 && !nested) walk(&it);
+        }
+        for (const TreeItem& it : doc.tree) if (it.kind == 1) walk(&it);   // anything in a loop (files written by hand)
+    }
+    std::map<uint64_t, std::wstring> exportIdByTree;   // every parent, groups too
+    for (const TreeItem* ptp : parentOrder) {
+        const TreeItem& pt = *ptp;
         std::wstring pname = pt.name.empty() ? (pt.type.empty() ? L"Frame" : pt.type) : pt.name;
         OutParent p;
         // Eye closed in the designer: exported switched off (disabled) or as normal, as the person chose.
@@ -953,6 +1040,16 @@ Design BuildDesign(const Doc& doc, const std::wstring& name, bool disableHidden)
         p.name = pname;
         p.type = pt.type.empty() ? L"Custom" : pt.type;
         p.id = Unique(IdFrom(pname, L"frame"), parentIds);
+        exportIdByTree[pt.id] = p.id;
+        p.treeId = pt.id;
+        // 2.4.0: hidden when any parent above it is hidden too; groupId = the group parent it sits in
+        bool chainShown = pt.visible;
+        for (uint64_t up = pt.parent; up && items.count(up); up = items[up]->parent) {
+            if (!items[up]->visible) chainShown = false;
+            if (up == items[up]->parent) break;
+        }
+        p.disabled = !chainShown && disableHidden;
+        if (pt.parent && exportIdByTree.count(pt.parent)) p.groupId = exportIdByTree[pt.parent];
         std::wstring group;
         std::wstring typeUnit = UnitForType(p.type, group);
         p.group = group;
@@ -1019,7 +1116,8 @@ Design BuildDesign(const Doc& doc, const std::wstring& name, bool disableHidden)
             }
             if (str != L"none") p.stretch = str;
         }
-        const double parentAlpha = Opacity(pt);
+        double parentAlpha = Opacity(pt);
+        for (uint64_t up = pt.parent, steps = 0; up && items.count(up) && steps < 64; up = items[up]->parent, ++steps) parentAlpha *= Opacity(*items[up]);   // 2.4.0: every parent above it
 
         // Layers in drawing order (the order their shapes appear in the document).
         std::vector<const TreeItem*> layerItems;
@@ -1178,8 +1276,26 @@ Design BuildDesign(const Doc& doc, const std::wstring& name, bool disableHidden)
                         if (!plainBox) d.warnings.push_back(label + L" has no Pathing line, so it fills from left to right. "
                                              L"Use the Pathing tool to draw where it should fill.");
                     }
-                    l.segments = std::max(0, std::min(20, static_cast<int>(ToNumber(Trim(li.Prop(L"bar.segments")), 0))));
+                    // 2.4.0: the player's XP bar has 10 segments unless the designer says otherwise (0 = off)
+                    l.segments = std::max(0, std::min(20, static_cast<int>(ToNumber(Trim(li.Prop(L"bar.segments")), xp ? 10 : 0))));
+                    // 2.4.0: power and health bars colour themselves (bar.color auto|static, default auto)
+                    {
+                        const bool power = l.source.compare(0, 3, L"uf.") == 0 && EndsWith(l.source, L".power");
+                        const bool hp = l.source.compare(0, 3, L"uf.") == 0 && EndsWith(l.source, L".health");
+                        std::wstring cm = Lower(Trim(li.Prop(L"bar.color")));
+                        if (!cm.empty() && cm != L"auto" && cm != L"static") {
+                            d.warnings.push_back(label + L" has the colour '" + cm + L"' (auto or static); it is auto.");
+                            cm.clear();
+                        }
+                        if (power || hp) {
+                            l.colorMode = cm.empty() ? L"auto" : cm;
+                            if (l.colorMode == L"auto") l.variants = power ? PowerVariants() : HealthVariants();
+                        } else if (cm == L"auto") {
+                            d.warnings.push_back(label + L" colours itself automatically, but only power and health bars can; it keeps its colour.");
+                        }
+                    }
                     if (l.segments > 0) line += L", " + std::to_wstring(l.segments) + L" segments";
+                    if (!l.colorMode.empty()) line += l.colorMode == L"auto" ? L", colour by " + std::wstring(l.variants.size() > 3 ? L"power type" : L"health") : L", static colour";
                     if (TemplateSource(l.source)) line += L" (template: cloned per row, not drawn itself)";
                     if (l.heal) line += L" + heals";
                     if (l.absorb) line += L" + shields";
@@ -1365,6 +1481,15 @@ Design BuildDesign(const Doc& doc, const std::wstring& name, bool disableHidden)
                 case Role::BagBar:
                 case Role::BagTools:
                     break;
+                case Role::Cooldowns: {   // 2.4.0: optional icon size and gap (else the addon's)
+                    l.size = 0;
+                    l.meterRows = -1;
+                    std::wstring sz = Trim(li.Prop(L"cooldowns.size")), gp = Trim(li.Prop(L"cooldowns.gap"));
+                    if (!sz.empty() && ToNumber(sz, 0) > 0) l.size = std::max(8.0, std::min(128.0, ToNumber(sz, 32)));
+                    if (!gp.empty()) l.meterRows = std::max(0, std::min(64, static_cast<int>(ToNumber(gp, 2))));
+                    if (l.size > 0) line += L" (" + Num(l.size) + L" px icons)";
+                    break;
+                }
                 case Role::BagMoney:
                 case Role::BagCurrency:
                 case Role::BagSearch: {
@@ -1391,6 +1516,13 @@ Design BuildDesign(const Doc& doc, const std::wstring& name, bool disableHidden)
                 }
                 default:
                     break;
+            }
+            // 2.4.0: collapse (left out in game when ..., the parent shrinks)
+            {
+                std::wstring c = Lower(Trim(li.Prop(L"collapse")));
+                if (c == L"nostance" || c == L"nopet" || c == L"empty") l.collapse = c;
+                else if (!c.empty() && c != L"none") d.warnings.push_back(label + L" collapses '" + c + L"' (none, nostance, nopet or empty); it never collapses.");
+                if (!l.collapse.empty()) line += L", left out " + std::wstring(l.collapse == L"nostance" ? L"without a stance bar" : l.collapse == L"nopet" ? L"without a pet" : L"when empty");
             }
             line += ControlSummary(l.control);
             if (!l.stylePart.empty()) line += L", style part " + l.stylePart;
@@ -1458,7 +1590,11 @@ Design BuildDesign(const Doc& doc, const std::wstring& name, bool disableHidden)
                 p.x0 = 0; p.y0 = 0; p.x1 = 64; p.y1 = 64;
                 p.any = true;
             } else {
-                d.summary.push_back(L"Frame '" + pname + L"' has nothing to export.");
+                if (isGroup(pt.id)) {
+                    d.summary.push_back(L"Group '" + pname + L"' (" + (pt.Prop(L"pack.kind").empty() ? std::wstring(L"pack kind not chosen") : pt.Prop(L"pack.kind")) + L"): holds the frames below it");
+                } else {
+                    d.summary.push_back(L"Frame '" + pname + L"' has nothing to export.");
+                }
                 continue;
             }
         }
@@ -1500,6 +1636,7 @@ Design BuildDesign(const Doc& doc, const std::wstring& name, bool disableHidden)
             if (l.role == Role::Chat) slots.insert(L"chat");
             if (l.role == Role::MicroMenu) slots.insert(L"micromenu");
             if (l.role == Role::Bags) slots.insert(L"bags");
+            if (l.role == Role::Cooldowns) slots.insert(L"cooldowns");   // 2.4.0
         }
         if (!p.skinFrames.empty()) slots.insert(L"skin." + p.skinFrames.front());
         p.slots.assign(slots.begin(), slots.end());
@@ -1624,6 +1761,55 @@ Design BuildDesign(const Doc& doc, const std::wstring& name, bool disableHidden)
                                      (owner == Role::QuestList ? L"quest list" : owner == Role::Aura ? L"aura row" : L"meter") +
                                      L" to clone it; it shows nothing.");
             }
+        }
+    }
+    // 2.4.0: packs. Every group parent is one; a document without groups is one "UI" pack holding everything.
+    {
+        std::vector<const TreeItem*> groups;
+        for (const TreeItem* it : parentOrder) if (isGroup(it->id)) groups.push_back(it);
+        auto exportedInside = [&](uint64_t groupTree) {
+            std::vector<std::wstring> ids;
+            for (const OutParent& p : d.parents) if (treeInside(p.treeId, groupTree)) ids.push_back(p.id);
+            return ids;
+        };
+        for (const TreeItem* g : groups) {
+            OutPack pack;
+            pack.id = exportIdByTree[g->id];
+            pack.name = g->name.empty() ? L"Group" : g->name;
+            const bool top = !(g->parent && exportIdByTree.count(g->parent));
+            if (!top) pack.parent = exportIdByTree[g->parent];
+            std::wstring kind = Trim(g->Prop(L"pack.kind"));
+            bool known = false;
+            for (const wchar_t* k : {L"UI", L"UF Pack", L"Action Bar Pack", L"Widget Pack", L"Window Pack", L"Map Pack", L"Chat Pack", L"Bag Pack", L"Other"}) {
+                if (Lower(kind) == Lower(k)) { kind = k; known = true; }
+            }
+            if (!known) {
+                if (!kind.empty()) d.warnings.push_back(L"Group '" + pack.name + L"' is the pack '" + kind + L"', which does not exist (UI, UF Pack, Action Bar Pack, Widget Pack, Window Pack, Map Pack, Chat Pack, Bag Pack or Other).");
+                else if (top) d.warnings.push_back(L"Group '" + pack.name + L"' has no pack kind (Pack in its properties); it is exported as a UI. Sharing needs one.");
+                kind = top ? L"UI" : L"Other";
+            }
+            pack.kind = kind;
+            pack.parents = exportedInside(g->id);
+            d.summary.push_back(L"Pack '" + pack.name + L"' (" + pack.kind + (pack.parent.empty() ? L"" : L", inside '" + pack.parent + L"'") + L"): " + std::to_wstring(pack.parents.size()) + L" frames");
+            d.packs.push_back(pack);
+        }
+        std::vector<std::wstring> loose;
+        for (const OutParent& p : d.parents) if (p.groupId.empty() && !isGroup(p.treeId)) loose.push_back(p.id);
+        if (groups.empty()) {
+            OutPack pack;
+            pack.id = Unique(L"ui", parentIds);
+            pack.name = d.name;
+            pack.kind = L"UI";
+            pack.parents = loose;
+            d.packs.push_back(pack);
+        } else if (!loose.empty()) {
+            OutPack pack;
+            pack.id = Unique(L"ungrouped", parentIds);
+            pack.name = L"Other frames";
+            pack.kind = L"Other";
+            pack.parents = loose;
+            d.summary.push_back(L"Pack 'Other frames' (Other): " + std::to_wstring(loose.size()) + L" frames that are in no group");
+            d.packs.push_back(pack);
         }
     }
     // 2.3.0: the style kit (top-level `style`).

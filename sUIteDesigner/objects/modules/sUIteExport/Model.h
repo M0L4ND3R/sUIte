@@ -98,7 +98,8 @@ struct Doc {
 enum class Role {
     Picture, Bar, Text, Portrait, Elite, Map, ActionBar, Aura, Meter, Custom, CastIcon,
     Chat, ChatInput, QuestList, Button, MicroMenu, Bags,  // 2.2.0 (sUIte 0.4.0)
-    BagItems, BagSearch, BagMoney, BagCurrency, BagBar, BagTools   // 2.3.0 (sUIte 0.5.0): the one-bag window
+    BagItems, BagSearch, BagMoney, BagCurrency, BagBar, BagTools,  // 2.3.0 (sUIte 0.5.0): the one-bag window
+    Cooldowns                                                      // 2.4.0 (sUIte 0.6.0): the player's spells on cooldown
 };
 
 // 2.3.0: a designed control (control.kind / bind / part / options / page), written as control = { ... }
@@ -183,6 +184,13 @@ struct OutLayer {
     std::wstring nameFormat;            // texts: full, first or last (empty = the names.format setting)
     bool hasTextStyle = false;          // bag money / currency / search: text.size or text.color set (size, color above)
 
+    // 2.4.0 (sUIte 0.6.0)
+    std::wstring colorMode;             // power / health bars: "auto" or "static" (bar.color); empty for other bars
+    std::vector<std::pair<std::wstring, uint32_t>> variants;   // colorMode auto: variant name -> COLORREF (mana, rage, ... / green, yellow, red)
+    std::vector<std::pair<std::wstring, std::wstring>> variantSvgs;      // name -> parts/<..>_v-<name>.svg (bars without slices)
+    std::vector<std::pair<std::wstring, std::wstring>> variantPatterns;  // name -> parts/<..>_s%02d_v-<name>.svg (sliced bars)
+    std::wstring collapse;              // nostance, nopet or empty (empty string = never); the layer prop `collapse`
+
     // Files (relative to the design folder)
     std::wstring healSvg, absorbSvg, lagSvg, restedSvg;   // overlays of a bar without slices
     std::wstring svg, bgSvg, lineSvg, slicePattern, healPattern, absorbPattern, lagPattern, restedPattern;
@@ -211,6 +219,16 @@ struct OutParent {
     int stack = 0;                      // stack.level: 1 = on top of everything, 2 under it, ...; 0 = automatic
     std::wstring showWhen;              // show.when: target, combat or group (empty = always)
     std::wstring stretch;               // fit or scroll (empty = none); windows default to fit
+    // 2.4.0 (sUIte 0.6.0): nested parents
+    std::wstring groupId;               // export id of the group parent it sits in (empty = top level)
+    uint64_t treeId = 0;
+};
+
+// 2.4.0 (sUIte 0.6.0): a group parent (a parent holding parents) is a pack the addon offers as one choice.
+struct OutPack {
+    std::wstring id, name, kind;        // kind: UI, UF Pack, Action Bar Pack, Widget Pack, Window Pack, Map Pack, Chat Pack, Bag Pack, Other
+    std::wstring parent;                // export id of the pack it sits in (empty = top level)
+    std::vector<std::wstring> parents;  // exported parents inside it, any depth
 };
 
 // 2.3.0: the design's style kit (EXPORT_FORMAT.md, "Style kit"): the look of every control the addon draws or reskins.
@@ -221,6 +239,10 @@ struct StylePart {
     NineSlice nine;                     // stretchable parts only
     std::wstring svg;
     bool derived = false;               // worked out from the Settings Window controls (no style.part in the design)
+    // 2.4.0: the slot part: the largest upright rectangle inside its shape (part pixels) and a 64x64 mask picture
+    bool hasInner = false;
+    int inner[4] = {0, 0, 0, 0};        // x, y, w, h
+    std::wstring mask;                  // "parts/style_slot_mask.tga" (empty = none)
 };
 struct StyleKit {
     std::wstring font;                  // not set by the designer yet (empty = not written)
@@ -234,6 +256,7 @@ struct Design {
     int pageW = 1920, pageH = 1080;   // the page (format 7 screen bounds)
     std::vector<OutParent> parents;
     StyleKit style;                     // 2.3.0: written as style = { ... } when it has parts
+    std::vector<OutPack> packs;         // 2.4.0: written as packs = { ... } (always at least one)
     std::vector<std::wstring> warnings;
     std::vector<std::wstring> errors;   // the export is refused when there is one
     std::vector<std::wstring> summary;  // one line per layer for the confirmation window
@@ -327,6 +350,15 @@ std::wstring NinePieceSvg(const OutLayer& l, const NineSlice& n, int piece);
 // Default nine-slice corners: min(24, 30 % of the side); `margin` (style.margin, -1 = default) wins. false when too small.
 bool NineMargins(int w, int h, const int margin[4], NineSlice& out);
 std::wstring DesignSvg(const Design& d);
+// 2.4.0: the same picture with every fill colour (solid and gradient stops) turned to `color`, each keeping its own lightness.
+Shape RecolorShape(const Shape& s, uint32_t color);
+// 2.4.0: the inside of a layer's closed filled shapes, sampled on a w x h grid over its box (true = inside). `inset` px of
+// the edge are left out (half the widest stroke), so an icon placed there never covers the outline.
+std::vector<bool> InsideMask(const OutLayer& l, int w, int h, double inset);
+// Largest upright rectangle of true cells: x, y, w, h. false when there is none.
+bool LargestRect(const std::vector<bool>& cells, int w, int h, int out[4]);
+// 64x64 32-bit TGA (top-left origin): white where the shape is, transparent elsewhere (4x4 samples per pixel).
+std::string MaskTga(const OutLayer& l);
 
 // ---------------------------------------------------------------- WowFind.cpp
 // Finds <folder>\...\Interface\AddOns\sUIte (case-insensitive, breadth first, limited depth).

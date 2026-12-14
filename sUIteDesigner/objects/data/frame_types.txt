@@ -31,6 +31,7 @@ Widgets/Threat Meter|Threat Meter|
 Widgets/Bags|Bags|
 Widgets/Clock|Clock|
 Widgets/Custom Element|Custom Element|
+Groups/Group|Group|
 Windows/Settings Window|Settings Window|
 Windows/Custom Window|Custom Window|
 Windows/Legacy Window|Legacy Window|

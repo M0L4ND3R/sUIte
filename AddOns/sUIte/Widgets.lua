@@ -1,8 +1,8 @@
 -- sUIte: layer kinds that show game data or move real Blizzard widgets into a design.
 --   aura        a row of the unit's buffs (filter HELPFUL) or debuffs (HARMFUL)
 --   questlist   a scrollable list of every quest in the quest log, by zone
---   chat        the box the real chat (ChatFrame1 and its docked tabs) is moved into
---   chatinput   the box the chat edit box is moved into
+--   chat        sUIte's own chat (tabs, messages mirrored from Blizzard's chat frames): Chat.lua
+--   chatinput   the box Blizzard's chat edit box is placed in: Chat.lua
 --   button      a clickable picture that opens a game window or a sUIte window
 --   micromenu   sUIte's own micro menu buttons (kit slots, game icons) opening the game windows
 --   bags        the real bag buttons, moved into the box (backpack last)
@@ -752,6 +752,8 @@ function W.BuildQuestList(lf, layout, l, preview, ctx)
         fs:SetJustifyH("LEFT")
         if fs.SetJustifyV then fs:SetJustifyV("MIDDLE") end
         if fs.SetWordWrap then fs:SetWordWrap(false) end
+        if fs.SetNonSpaceWrap then fs:SetNonSpaceWrap(false) end
+        if fs.SetMaxLines then fs:SetMaxLines(1) end
         row.fs = fs
         row:EnableMouseWheel(true)
         row:SetScript("OnMouseWheel", wheel)
@@ -768,26 +770,42 @@ function W.BuildQuestList(lf, layout, l, preview, ctx)
         rows[i] = row
         return row
     end
+    -- Every objective bar has the same size (barW x barH, worked out once above) and place (under
+    -- its name, at the objective indent); the texts on it are clipped to it, so neither a long
+    -- objective name nor long numbers can change it.
+    state.barW, state.barH = barW, barH
     local function Bar(row)
-        if row.bar then return row.bar end
-        local bar
-        if tl then
-            bar = Rr.CloneBar(row, layout, tl, barW, barH, row:GetFrameLevel() + 1)
-        else
-            bar = Rr.KitBar(row, layout, kit, barW, barH, row:GetFrameLevel() + 1, 1)
+        local bar = row.bar
+        if not bar then
+            if tl then
+                bar = Rr.CloneBar(row, layout, tl, barW, barH, row:GetFrameLevel() + 1)
+            else
+                bar = Rr.KitBar(row, layout, kit, barW, barH, row:GetFrameLevel() + 1, 1)
+            end
+            local over = CreateFrame("Frame", nil, bar.frame)
+            over:SetAllPoints(bar.frame)
+            over:SetFrameLevel(bar.frame:GetFrameLevel() + 12)
+            local fsz = math.max(7, math.min(size, math.floor(barH * 0.85 + 0.5)))
+            bar.pct = over:CreateFontString(nil, "OVERLAY")
+            Rr.KitFont(bar.pct, layout, kit, fsz, "OUTLINE", NUMBER_FONT)
+            bar.pct:SetPoint("RIGHT", bar.frame, "RIGHT", -4, 0)
+            bar.pct:SetJustifyH("RIGHT")
+            bar.pct:SetSize(math.min(math.floor(fsz * 3), math.max(1, math.floor(barW / 2))), barH)
+            bar.nums = over:CreateFontString(nil, "OVERLAY")
+            Rr.KitFont(bar.nums, layout, kit, fsz, "OUTLINE", NUMBER_FONT)
+            bar.nums:SetPoint("LEFT", bar.frame, "LEFT", 4, 0)
+            bar.nums:SetPoint("RIGHT", bar.pct, "LEFT", -2, 0)
+            bar.nums:SetHeight(barH)
+            bar.nums:SetJustifyH("LEFT")
+            for _, fs in ipairs({ bar.nums, bar.pct }) do
+                if fs.SetWordWrap then fs:SetWordWrap(false) end
+                if fs.SetMaxLines then fs:SetMaxLines(1) end
+            end
+            row.bar = bar
         end
+        bar.frame:ClearAllPoints()
         bar.frame:SetPoint("TOPLEFT", row, "TOPLEFT", 2 + objIndent, -lineH)
-        local over = CreateFrame("Frame", nil, bar.frame)
-        over:SetAllPoints(bar.frame)
-        over:SetFrameLevel(bar.frame:GetFrameLevel() + 12)
-        local fsz = math.max(7, math.min(size, math.floor(barH * 0.85 + 0.5)))
-        bar.nums = over:CreateFontString(nil, "OVERLAY")
-        Rr.KitFont(bar.nums, layout, kit, fsz, "OUTLINE", NUMBER_FONT)
-        bar.nums:SetPoint("LEFT", bar.frame, "LEFT", 4, 0)
-        bar.pct = over:CreateFontString(nil, "OVERLAY")
-        Rr.KitFont(bar.pct, layout, kit, fsz, "OUTLINE", NUMBER_FONT)
-        bar.pct:SetPoint("RIGHT", bar.frame, "RIGHT", -4, 0)
-        row.bar = bar
+        bar.frame:SetSize(barW, barH)
         return bar
     end
 
@@ -818,7 +836,7 @@ function W.BuildQuestList(lf, layout, l, preview, ctx)
             row.fs:ClearAllPoints()
             row.fs:SetPoint("TOPLEFT", row, "TOPLEFT", 2 + (line.indent or 0), 0)
             row.fs:SetPoint("TOPRIGHT", row, "TOPRIGHT", -2, 0)
-            row.fs:SetHeight(lineH)
+            row.fs:SetSize(math.max(1, w - 6 - 4 - (line.indent or 0)), lineH)   -- one clipped line
             row.fs:SetText(line.kind == "objbar" and line.name or line.text)
             row.fs:SetTextColor(line.r, line.g, line.b, 1)
             if line.kind == "objbar" then
@@ -911,430 +929,17 @@ function W.BuildQuestList(lf, layout, l, preview, ctx)
 end
 
 ---------------------------------------------------------------------------
--- chat / chatinput: the real chat is moved into the design.
+-- chat / chatinput: sUIte's own chat lives in Chat.lua (S.Chat); here only the layer's picture.
 ---------------------------------------------------------------------------
-local Chat = { active = nil }
-W.Chat = Chat
-local CHAT_TEXTURES = { "Background", "TopLeftTexture", "BottomLeftTexture", "TopRightTexture", "BottomRightTexture",
-    "LeftTexture", "RightTexture", "BottomTexture", "TopTexture" }
-
-local function ChatFrames()
-    local list = {}
-    local n = NUM_CHAT_WINDOWS or 10
-    for i = 1, n do
-        local cf = _G["ChatFrame" .. i]
-        if cf and (i == 1 or cf.isDocked) then list[#list + 1] = cf end
-    end
-    if #list == 0 and DEFAULT_CHAT_FRAME then list[1] = DEFAULT_CHAT_FRAME end
-    return list
-end
-
-local function EditBoxes()
-    local list = {}
-    for _, cf in ipairs(ChatFrames()) do
-        local eb = cf.editBox or (cf.GetName and _G[cf:GetName() .. "EditBox"])
-        if eb then list[#list + 1] = eb end
-    end
-    return list
-end
-
-local chatAlpha = setmetatable({}, { __mode = "k" })
-local function Fade(obj, on)
-    if type(obj) ~= "table" or not obj.SetAlpha then return end
-    if on then
-        if chatAlpha[obj] == nil then chatAlpha[obj] = obj.GetAlpha and obj:GetAlpha() or 1 end
-        if not obj.sUIteFadeHooked and hooksecurefunc then
-            obj.sUIteFadeHooked = true
-            hooksecurefunc(obj, "SetAlpha", function(self, a)
-                if chatAlpha[self] ~= nil and Chat.active and a ~= 0 then self:SetAlpha(0) end
-            end)
-        end
-        obj:SetAlpha(0)
-    elseif chatAlpha[obj] ~= nil then
-        local a = chatAlpha[obj]
-        chatAlpha[obj] = nil
-        obj:SetAlpha(a)
-    end
-end
-
-local guard = false
-local function HookPoints(fr)
-    if not fr or fr.sUIteChatHooked or not hooksecurefunc then return end
-    fr.sUIteChatHooked = true
-    hooksecurefunc(fr, "SetPoint", function()
-        if guard or not Chat.active then return end
-        Chat.Apply()
-    end)
-end
-
-local function Pin(fr, a, rel, ra, x, y, b, rel2, rb, x2, y2)
-    if not fr then return end
-    fr:ClearAllPoints()
-    fr:SetPoint(a, rel, ra, x, y)
-    if b then fr:SetPoint(b, rel2, rb, x2, y2) end
-end
-
--- sUIte 0.5.0: no Blizzard chat art at all while a design holds the chat. Tabs and the edit box
--- get the style kit (scope "chat", given back by Chat.Restore), the text stays 6 px inside the
--- box, Blizzard's drag / resize handles do nothing, settings chat.fade and chat.fontsize apply.
-local CHAT_INSET = 6
-local chatMouse = setmetatable({}, { __mode = "k" })   -- handle -> mouse was enabled
-local chatFont = setmetatable({}, { __mode = "k" })    -- chat frame -> { file, size, flags }
-local chatFading = setmetatable({}, { __mode = "k" })  -- chat frame -> fading before
-
-local function St() return S.Style end
-local function ChatSetting(key, default)
-    if S.Render and S.Render.Setting then return S.Render.Setting(key, default) end
-    return default
-end
-
--- An invisible Blizzard handle (resize grip, scroll buttons): no art, no mouse.
-local function Mute(obj)
-    if type(obj) ~= "table" or not obj.SetAlpha then return end
-    Fade(obj, true)
-    if obj.EnableMouse and obj.IsMouseEnabled and chatMouse[obj] == nil then
-        local ok, en = pcall(obj.IsMouseEnabled, obj)
-        chatMouse[obj] = ok and en or false
-        pcall(obj.EnableMouse, obj, false)
-    end
-end
-
-local function SelectedChat()
-    if FCFDock_GetSelectedWindow and GENERAL_CHAT_DOCK then
-        local ok, f = pcall(FCFDock_GetSelectedWindow, GENERAL_CHAT_DOCK)
-        if ok and type(f) == "table" then return f end
-    end
-    if type(SELECTED_CHAT_FRAME) == "table" then return SELECTED_CHAT_FRAME end
-    return ChatFrame1 or DEFAULT_CHAT_FRAME
-end
-
--- Tab strip: kit `tab` / `tab.selected`, the tab text in the kit font and colours.
-function Chat.SkinTabs()
-    local c = Chat.active
-    local Y = St()
-    if not c or not Y then return end
-    local sel = SelectedChat()
-    for i = 1, (NUM_CHAT_WINDOWS or 10) do
-        local t = _G["ChatFrame" .. i .. "Tab"]
-        local cf = _G["ChatFrame" .. i]
-        if type(t) == "table" and t.GetObjectType then
-            Y.StripBlizzard(t, { widget = true, scope = "chat" })
-            local isSel = cf == sel
-            local a = Y.Apply(t, "tab", c.kit, { scope = "chat", inset = { 1, 2, 1, 0 }, hidden = isSel })
-            local b = Y.Apply(t, "tab.selected", c.kit, { scope = "chat", inset = { 1, 0, 1, 0 }, hidden = not isSel })
-            local fs = Y.TextOf(t)
-            if fs then Y.StyleText(fs, c.kit, isSel and "text" or "muted") end
-            if a and b then a:SetShown(not isSel); b:SetShown(isSel) end
-        end
-    end
-end
-
--- The chat frames' fonts (chat.fontsize) and fading (chat.fade).
-function Chat.ApplyText()
-    if not Chat.active then return end
-    local size = tonumber(ChatSetting("chat.fontsize", 13)) or 13
-    local fade = ChatSetting("chat.fade", true) ~= false
-    for _, f in ipairs(ChatFrames()) do
-        if f.GetFont and f.SetFont then
-            pcall(function()
-                local file, cur, flags = f:GetFont()
-                if chatFont[f] == nil then chatFont[f] = { file, cur, flags } end
-                if file and cur ~= size then f:SetFont(file, size, flags or "") end
-            end)
-        end
-        if f.SetFading then
-            if chatFading[f] == nil and f.GetFading then
-                local ok, v = pcall(f.GetFading, f)
-                chatFading[f] = ok and v or true
-            end
-            pcall(f.SetFading, f, fade)
-        end
-    end
-end
-
--- Small kit button in the box's lower right corner: shown while the chat is scrolled up.
-local function BottomButton(lf)
-    local c = Chat.active
-    local b = lf.sUIteChatBottom
-    if not b then
-        b = CreateFrame("Button", nil, lf)
-        b:SetSize(18, 18)
-        b:RegisterForClicks("AnyUp")
-        b:SetScript("OnClick", function()
-            local f = SelectedChat()
-            if f and f.ScrollToBottom then pcall(f.ScrollToBottom, f) end
-            b:Hide()
-        end)
-        local wait = 0
-        b.sUIteWatch = CreateFrame("Frame", nil, lf)
-        b.sUIteWatch:SetScript("OnUpdate", function(_, dt)
-            wait = wait + (dt or 0)
-            if wait < 0.2 then return end
-            wait = 0
-            local f = Chat.active and Chat.active.lf == lf and SelectedChat()
-            local up = false
-            if f and f.AtBottom then
-                local ok, at = pcall(f.AtBottom, f)
-                up = ok and at == false
-            end
-            if up ~= b:IsShown() then b:SetShown(up) end
-        end)
-        lf.sUIteChatBottom = b
-    end
-    b:ClearAllPoints()
-    b:SetPoint("BOTTOMRIGHT", lf, "BOTTOMRIGHT", -CHAT_INSET, CHAT_INSET)
-    b:SetFrameStrata(lf:GetFrameStrata())
-    b:SetFrameLevel(lf:GetFrameLevel() + 14)
-    local Y = St()
-    if Y then
-        local art = Y.Apply(b, "button", c and c.kit, { levelOffset = 0 })
-        if art and not b.sUIteGlyph then
-            local r, g, bb = Y.Color(c and c.kit, "accent")
-            b.sUIteGlyph = Y.Glyph(b, "down", r, g, bb, 1, 0.55)
-        end
-    end
-    b.sUIteWatch:Show()
-    b:Hide()
-end
-
--- Places the chat, its tabs and its edit box in the active chat layer.
-function Chat.Apply()
-    local c = Chat.active
-    if not c then return end
-    guard = true
-    pcall(function()
-        local box, tab, input = c.lf, c.tab, c.input
-        local strata = box:GetFrameStrata()
-        local level = box:GetFrameLevel() + 6
-        local dock = GeneralDockManager
-        local tabH = (dock and dock.GetHeight and dock:GetHeight()) or 20
-        if not tonumber(tabH) or tabH <= 0 then tabH = 20 end
-        local cf = ChatFrame1 or DEFAULT_CHAT_FRAME
-        local inset = CHAT_INSET
-        if tab then
-            Pin(cf, "TOPLEFT", box, "TOPLEFT", inset, -inset, "BOTTOMRIGHT", box, "BOTTOMRIGHT", -inset, inset)
-        else
-            Pin(cf, "TOPLEFT", box, "TOPLEFT", inset, -(tabH + inset), "BOTTOMRIGHT", box, "BOTTOMRIGHT", -inset, inset)
-        end
-        for _, f in ipairs(ChatFrames()) do
-            if f.SetFrameStrata then f:SetFrameStrata(strata) end
-            if f.SetFrameLevel then f:SetFrameLevel(level) end
-            if f.SetUserPlaced then pcall(f.SetUserPlaced, f, false) end
-            local name = f.GetName and f:GetName()
-            for _, t in ipairs(type(CHAT_FRAME_TEXTURES) == "table" and CHAT_FRAME_TEXTURES or CHAT_TEXTURES) do
-                if name then Fade(_G[name .. t], true) end
-            end
-            for _, t in ipairs(CHAT_TEXTURES) do
-                if name then Fade(_G[name .. t], true) end
-            end
-            if f.Background then Fade(f.Background, true) end
-            -- every texture drawn on the frame itself is art
-            for _, r in ipairs({ f:GetRegions() }) do
-                if r.GetObjectType and r:GetObjectType() == "Texture" and not (St() and St().IsIcon(r)) then Fade(r, true) end
-            end
-            -- Blizzard's handles: invisible and inert
-            for _, k in ipairs({ "buttonFrame", "ButtonFrame", "ScrollBar", "ScrollToBottomButton", "ResizeButton",
-                "resizeButton", "Selection" }) do
-                if type(f[k]) == "table" then Mute(f[k]) end
-            end
-            if name then
-                for _, s in ipairs({ "ButtonFrame", "ResizeButton", "ButtonFrameBottomButton", "ButtonFrameUpButton",
-                    "ButtonFrameDownButton", "ButtonFrameMinimizeButton" }) do
-                    if type(_G[name .. s]) == "table" then Mute(_G[name .. s]) end
-                end
-            end
-        end
-        if dock then
-            if tab then
-                Pin(dock, "BOTTOMLEFT", tab, "BOTTOMLEFT", 0, 0, "BOTTOMRIGHT", tab, "BOTTOMRIGHT", 0, 0)
-            else
-                Pin(dock, "BOTTOMLEFT", cf, "TOPLEFT", 0, 2, "BOTTOMRIGHT", cf, "TOPRIGHT", 0, 2)
-            end
-            if dock.SetFrameStrata then dock:SetFrameStrata(strata) end
-            if dock.SetFrameLevel then dock:SetFrameLevel(level + 2) end
-            -- the dock's overflow button keeps working, without Blizzard art
-            if type(dock.overflowButton) == "table" and St() then
-                St().StripBlizzard(dock.overflowButton, { widget = true, scope = "chat" })
-            end
-        end
-        for i = 1, (NUM_CHAT_WINDOWS or 10) do
-            local t = _G["ChatFrame" .. i .. "Tab"]
-            if t and t.SetFrameStrata then t:SetFrameStrata(strata) end
-        end
-        for _, eb in ipairs(EditBoxes()) do
-            if input then
-                Pin(eb, "TOPLEFT", input, "TOPLEFT", 0, 0, "BOTTOMRIGHT", input, "BOTTOMRIGHT", 0, 0)
-            else
-                Pin(eb, "TOPLEFT", box, "BOTTOMLEFT", 0, -2, "TOPRIGHT", box, "BOTTOMRIGHT", 0, -2)
-            end
-            local n = eb.GetName and eb:GetName()
-            if n then
-                for _, t in ipairs({ "Left", "Mid", "Right", "FocusLeft", "FocusMid", "FocusRight" }) do Fade(_G[n .. t], true) end
-            end
-            for _, k in ipairs({ "Left", "Mid", "Middle", "Right", "focusLeft", "focusMid", "focusRight", "FocusLeft",
-                "FocusMid", "FocusRight" }) do
-                if type(eb[k]) == "table" then Fade(eb[k], true) end
-            end
-            for _, r in ipairs({ eb:GetRegions() }) do
-                if r.GetObjectType and r:GetObjectType() == "Texture" and not (St() and St().IsIcon(r)) then Fade(r, true) end
-            end
-            if eb.SetFrameStrata then eb:SetFrameStrata(strata) end
-            if eb.SetFrameLevel then eb:SetFrameLevel(level + 4) end
-            -- kit editbox in the chatinput box (the design's own input picture stays when the kit has none)
-            local Y = St()
-            if Y and (not input or (c.kit and c.kit.parts and c.kit.parts.editbox)) then
-                Y.Apply(eb, "editbox", c.kit, { scope = "chat" })
-            end
-        end
-        Chat.SkinTabs()
-        Chat.ApplyText()
-        BottomButton(box)
-    end)
-    guard = false
-end
-
--- Blizzard re-lays the chat out after many FCF_* calls and Edit Mode: put it back (once per frame).
-local soon = false
-function Chat.Soon()
-    if not Chat.active or soon then return end
-    soon = true
-    S.After(0, function()
-        soon = false
-        if Chat.active then Chat.Apply() end
-    end)
-end
-
-local fcfHooked = false
-local function HookChatFunctions()
-    if fcfHooked or not hooksecurefunc then return end
-    fcfHooked = true
-    for _, fn in ipairs({ "FCF_DockUpdate", "FCF_RestorePositionAndDimensions", "FCF_OpenNewWindow",
-        "FCF_OpenTemporaryWindow", "FCF_Close", "FCF_DockFrame", "FCF_UnDockFrame", "FCF_SelectDockFrame",
-        "FCF_Tab_OnClick", "FCF_StopDragging", "FCF_SetChatWindowFontSize", "FCF_UpdateButtonSide",
-        "FCFDock_SelectWindow", "FCFDock_UpdateTabs", "FCF_SetLocked", "FCF_ToggleLock", "FCF_ResetChatWindows" }) do
-        if type(_G[fn]) == "function" then pcall(hooksecurefunc, fn, function() Chat.Soon() end) end
-    end
-    -- dragging a docked tab would move the chat out of the design: stop at once
-    if type(FCF_StartDragging) == "function" then
-        pcall(hooksecurefunc, "FCF_StartDragging", function(f)
-            local c = Chat.active
-            if not c or type(f) ~= "table" then return end
-            if c.saved[f] then
-                pcall(f.StopMovingOrSizing, f)
-                Chat.Soon()
-            end
-        end)
-    end
-    if type(EditModeManagerFrame) == "table" and EditModeManagerFrame.HookScript then
-        EditModeManagerFrame:HookScript("OnHide", function() Chat.Soon() end)
-        EditModeManagerFrame:HookScript("OnShow", function() Chat.Soon() end)
-    end
-end
-
-local chatEvents = CreateFrame("Frame")
-for _, e in ipairs({ "EDIT_MODE_LAYOUTS_UPDATED", "UPDATE_CHAT_WINDOWS", "UPDATE_FLOATING_CHAT_WINDOWS",
-    "PLAYER_ENTERING_WORLD" }) do
-    pcall(chatEvents.RegisterEvent, chatEvents, e)
-end
-chatEvents:SetScript("OnEvent", function() Chat.Soon() end)
-
-function Chat.Place(lf)
-    if lf.sUIteDisabled then return end
-    local cf = ChatFrame1 or DEFAULT_CHAT_FRAME
-    if not cf then return end
-    local kit
-    if St() then
-        local f = lf:GetParent()
-        kit = (f and f.sUIteLayout and St().Get(f.sUIteLayout)) or St().Active()
-        St().Resume("chat")
-    end
-    if Chat.active and Chat.active.lf == lf then Chat.active.kit = kit; Chat.Apply() return end
-    if Chat.active then Chat.Restore(Chat.active.lf) end
-    if St() then St().Resume("chat") end
-    local frames = { cf, GeneralDockManager }
-    for _, f in ipairs(ChatFrames()) do frames[#frames + 1] = f end
-    for _, eb in ipairs(EditBoxes()) do frames[#frames + 1] = eb end
-    for i = 1, (NUM_CHAT_WINDOWS or 10) do
-        local t = _G["ChatFrame" .. i .. "Tab"]
-        if t then frames[#frames + 1] = t end
-    end
-    local saved = {}
-    for _, f in ipairs(frames) do
-        if f and not saved[f] then saved[f] = true; SaveHome(f) end
-    end
-    Chat.active = { lf = lf, tab = lf.sUIteChatTab, input = lf.sUIteChatInput, saved = saved, kit = kit }
-    for f in pairs(saved) do HookPoints(f) end
-    HookChatFunctions()
-    Chat.Apply()
-end
-
-function Chat.Restore(lf)
-    local c = Chat.active
-    if not c or (lf and c.lf ~= lf) then return end
-    Chat.active = nil
-    guard = true
-    for f in pairs(c.saved) do RestoreHome(f, true) end
-    for obj in pairs(chatAlpha) do Fade(obj, false) end
-    for obj, en in pairs(chatMouse) do
-        chatMouse[obj] = nil
-        if en then pcall(obj.EnableMouse, obj, true) end
-    end
-    for f, ft in pairs(chatFont) do
-        chatFont[f] = nil
-        if ft[1] then pcall(f.SetFont, f, ft[1], ft[2], ft[3] or "") end
-    end
-    for f, v in pairs(chatFading) do
-        chatFading[f] = nil
-        pcall(f.SetFading, f, v)
-    end
-    if St() then St().Release("chat") end
-    if c.lf.sUIteChatBottom then
-        c.lf.sUIteChatBottom:Hide()
-        c.lf.sUIteChatBottom.sUIteWatch:Hide()
-    end
-    guard = false
-    if FCF_DockUpdate then pcall(FCF_DockUpdate) end
-end
-
 function W.BuildChat(lf, layout, l, preview)
     Vector(lf, layout, l)
-    if preview then return end
-    lf.sUIteChat = true
-    lf.sUIteActivate = function(on)
-        if on then
-            -- the tab strip and input box of the same parent (found when the parent is complete)
-            local f = lf:GetParent()
-            lf.sUIteChatTab, lf.sUIteChatInput = nil, nil
-            for _, other in ipairs(f and f.sUIteLayerFrames or {}) do
-                local d = other.sUIteLayerDef
-                if other ~= lf and d then
-                    local k = tostring(d.kind or ""):lower()
-                    if k == "chatinput" and not other.sUIteDisabled then lf.sUIteChatInput = other
-                    elseif k ~= "chat" and tostring(d.name or d.id or ""):lower():find("tab", 1, true) then
-                        lf.sUIteChatTab = lf.sUIteChatTab or other
-                    end
-                end
-            end
-            if not lf.sUIteChatInput and f and f.sUIteLayout then
-                for _, pf in ipairs(f.sUIteLayout.frames or {}) do
-                    for _, other in ipairs(pf.sUIteLayerFrames or {}) do
-                        if other.sUIteLayerDef and tostring(other.sUIteLayerDef.kind or ""):lower() == "chatinput"
-                            and not other.sUIteDisabled and pf.sUIteOn then
-                            lf.sUIteChatInput = lf.sUIteChatInput or other
-                        end
-                    end
-                end
-            end
-            Chat.Place(lf)
-        else
-            Chat.Restore(lf)
-        end
-    end
+    if S.Chat and S.Chat.Build then S.Chat.Build(lf, layout, l, preview) end
 end
 
 function W.BuildChatInput(lf, layout, l)
     Vector(lf, layout, l)
     lf.sUIteChatInputBox = true
+    if S.Chat and S.Chat.BuildInput then S.Chat.BuildInput(lf, layout, l) end
 end
 
 ---------------------------------------------------------------------------
@@ -1398,9 +1003,10 @@ local function LayoutMover(what)
 end
 W.LayoutMover = LayoutMover
 
+local moverHooked = setmetatable({}, { __mode = "k" })   -- (no keys written into Blizzard buttons)
 local function HookMover(what, b)
-    if b.sUIteMoverHooked or not hooksecurefunc then return end
-    b.sUIteMoverHooked = true
+    if moverHooked[b] or not hooksecurefunc then return end
+    moverHooked[b] = true
     local function again()
         local m = movers[what]
         if m and not moving then LayoutMover(what) end
@@ -1548,6 +1154,8 @@ function W.RunAction(action, f)
             f:Hide()
         elseif f.sUIteSkin and f.sUIteSkinTarget then
             local t = f.sUIteSkinTarget
+            -- (a protected window can't be hidden by addon code in combat: ADDON_ACTION_BLOCKED)
+            if InCombatLockdown() and t.IsProtected and t:IsProtected() then return end
             if not pcall(HideUIPanel, t) then pcall(t.Hide, t) end
         elseif f.sUIteDef and f.sUIteDef.offscreen then
             S.SetOpened(f.sUIteKey, false)
@@ -1715,18 +1323,29 @@ function W.LayoutMicroMenu(st)
         else
             b:SetPoint("TOPLEFT", lf, "TOPLEFT", along, -(h - size) / 2)
         end
-        local inset = math.max(1, math.floor(size * 0.12 + 0.5))
-        it.icon:ClearAllPoints()
-        it.icon:SetPoint("TOPLEFT", b, "TOPLEFT", inset, -inset)
-        it.icon:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -inset, inset)
+        -- the icon scaled into the kit slot's inner rectangle (S.Style.SlotIconRect)
+        if S.Style and S.Style.PlaceSlotIcon then
+            S.Style.PlaceSlotIcon(it.icon, b, W.MicroKit(st))
+        else
+            local inset = math.max(1, math.floor(size * 0.12 + 0.5))
+            it.icon:ClearAllPoints()
+            it.icon:SetPoint("TOPLEFT", b, "TOPLEFT", inset, -inset)
+            it.icon:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -inset, inset)
+        end
         b:Show()
     end
 end
 
--- Icons, portrait, kit art and the dimmed look of a disabled Blizzard micro button.
+function W.MicroKit(st)
+    local Y = S.Style
+    return Y and (Y.Get(st.layout) or Y.Active()) or nil
+end
+
+-- Icons, portrait, kit art and the dimmed look of a disabled Blizzard micro button. The kit
+-- `slot` and `slot.border` (an outline) both lie UNDER the icon: nothing covers it.
 function W.RefreshMicroMenu(st)
     local Y = S.Style
-    local kit = Y and (Y.Get(st.layout) or Y.Active()) or nil
+    local kit = W.MicroKit(st)
     for _, it in ipairs(st.items) do
         if it.e.portrait and SetPortraitTexture then
             if not pcall(SetPortraitTexture, it.icon, "player") then it.icon:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark") end
@@ -1734,10 +1353,11 @@ function W.RefreshMicroMenu(st)
             it.icon:SetTexture(MicroIcon(it.e))
         end
         if Y then
-            Y.Apply(it.b, "slot", kit, { levelOffset = -1 })
+            Y.Apply(it.b, "slot", kit, { levelOffset = -2 })
             if kit and kit.parts and kit.parts["slot.border"] then
-                Y.Apply(it.over, "slot.border", kit, { levelOffset = 0 })
+                Y.Apply(it.b, "slot.border", kit, { levelOffset = -1 })
             end
+            if Y.PlaceSlotIcon then Y.PlaceSlotIcon(it.icon, it.b, kit) end
         end
         local _, mb = MicroButtonOf(it.e)
         local en = true
@@ -1781,9 +1401,6 @@ function W.BuildMicroMenu(lf, layout, l, preview)
             b:SetSize(16, 16)
             local icon = b:CreateTexture(nil, "ARTWORK")
             if icon.SetTexCoord then icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
-            local over = CreateFrame("Frame", nil, b)
-            over:SetAllPoints(b)
-            over:SetFrameLevel(b:GetFrameLevel() + 2)
             local hl = b:CreateTexture(nil, "HIGHLIGHT")
             hl:SetAllPoints(b)
             hl:SetColorTexture(1, 1, 1, 0.15)
@@ -1801,7 +1418,7 @@ function W.BuildMicroMenu(lf, layout, l, preview)
             end)
             b:HookScript("OnLeave", function() dark:Hide(); if GameTooltip then GameTooltip:Hide() end end)
             b:Hide()
-            st.items[#st.items + 1] = { e = e, b = b, icon = icon, over = over, micro = micro }
+            st.items[#st.items + 1] = { e = e, b = b, icon = icon, micro = micro }
         end
     end
     lf.sUIteMicro = st
@@ -1862,13 +1479,8 @@ if S.Render and S.Render.DefineSetting then
     end
     Rr.OnSetting("quest.bars", Quests)
     Rr.OnSetting("quest.zones", Quests)
-    -- chat and micro menu (SKIN)
-    Rr.DefineSetting("chat.fade", { kind = "bool", default = true, label = "Fade old messages", section = "chat", combat = true })
-    Rr.DefineSetting("chat.fontsize", { kind = "number", default = 13, min = 10, max = 18, step = 1, label = "Font size",
-        section = "chat", combat = true })
+    -- micro menu (SKIN); the chat settings (chat.fade, chat.fontsize, chat.timestamps) are in Chat.lua
     Rr.DefineSetting("micromenu.shop", { kind = "bool", default = false, label = "Show the Shop button", section = "micromenu" })
-    Rr.OnSetting("chat.fade", function() if Chat.active then pcall(Chat.ApplyText) end end)
-    Rr.OnSetting("chat.fontsize", function() if Chat.active then pcall(Chat.ApplyText) end end)
     Rr.OnSetting("micromenu.shop", function()
         for _, st in ipairs(W.microStates) do pcall(W.LayoutMicroMenu, st) end
     end)

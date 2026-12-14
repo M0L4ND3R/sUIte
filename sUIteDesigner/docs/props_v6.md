@@ -144,7 +144,7 @@ Format 7 is format 6 plus one block at the very end of the file, after the last 
 | `uint32` | `docPropCount` |
 | `docPropCount` times | `uint32 keyLength`, the key in UTF-16, `uint32 valueLength`, the value in UTF-16 (same as tree item properties) |
 
-Readers accept 4–7. A file without the block (format 6 or older) means 1920 x 1080, 16:9.
+Readers accept 4–8 (format 8: see "Format 8: nested parents" below). A file without the block (format 6 or older) means 1920 x 1080, 16:9.
 
 | Key | Values | Meaning |
 |---|---|---|
@@ -284,3 +284,32 @@ New catalogue entries (`presets/tools/make_sources.py`): `objects/data/setting_k
 - **Stretch** tool: works on Action Layers as before, and now also on window parents (Settings Window, Bag Window, the window skins, Custom / Legacy Window, Map; `IsWindowType` in `build/src/Props.cpp`) and their Visual Layers. With a window parent selected, a click inside the window stretches all of its shapes at once.
 - Dropdown labels: a `/` nests an entry in a sub-menu ("Bag window/Search box"); a ` / ` with spaces on both sides stays part of the text ("Elite / rare icon").
 - The Opacity rows moved below Look (order 46–48) to make room for the Style kit (30–32) and Control (33–39) rows.
+
+## Format 8: nested parents (sUIte 0.6.0 / Export 2.4.0, 2026-12-14)
+
+Format 8 has exactly the bytes of format 7. What changed is a rule: a **parent's `parentId` may be another parent** (any depth). Format 7 and older required it to be 0. The designer writes 8 for every saved file. It reads 4–8, and it also accepts nesting in a file that says 7 (presets written by hand). A parent whose `parentId` names a missing item, a layer, or forms a loop is put back at the top level when the file is read. Layers still always sit in a parent. The exporter reads 4–8.
+
+- Tree order: the tree is shown depth first. Siblings (layers and nested parents of one parent, mixed) keep their order in the file. A parent's layers and the parents inside it need not stand next to it in the file.
+- A **group parent** is a parent that holds at least one parent. It needs no layers of its own (it may have some, and they are exported as a normal parent). Presets give group parents the frame type `Group` (frame type catalogue: **Groups > Group**). The designer and exporter recognise a group by what it contains, not by its type, so any type works.
+- Hiding (eye), opacity (multiplied down the whole chain), selecting (everything inside it) and removing a parent cover everything inside it. Copy / Paste of a group parent copies the whole subtree.
+- Tree: drag a parent onto a parent to put it inside. The upper third of a parent row puts it **before** that parent, at the same level. The rest of the row puts it **first inside** that parent. Drop it on a layer row to place it beside that layer. Drop it below the last row to move it to the **top level**. A parent can't go inside itself or inside a parent within it. Folding a parent hides everything inside it. The shapes of a moved parent are drawn just before the shapes of the next layer in the tree.
+
+### Parent keys (sUIte 0.6.0)
+
+| Key | Values | Default | Meaning |
+|---|---|---|---|
+| `pack.kind` | `UI`, `UF Pack`, `Action Bar Pack`, `Widget Pack`, `Window Pack`, `Map Pack`, `Chat Pack`, `Bag Pack`, `Other` | empty | **Pack** (shown for group parents only): what the group is shared and offered as in game. The addon's design chooser offers every pack as one click. **Share gate:** sharing (Share button, and later uploading) is refused until every **top-level** group parent has one. The status line names the groups that lack it (`Document::ShareBlockers`, `ShareGate` in App.cpp). Export still works without one: a top-level group then counts as `UI` (with a warning) and a nested one as `Other`. |
+
+### Layer keys (sUIte 0.6.0)
+
+| Key | Values | Default | Meaning |
+|---|---|---|---|
+| `bar.color` | `auto`, `static` | `auto` for `uf.<unit>.power` and `uf.<unit>.health` bars | **Colour** (power and health bars only). Power bars on `auto` are coloured by power type. Health bars on `auto` go from green through yellow to red with the health %. `static` keeps the drawn colour. Exported as `colorMode`, together with colour variants of the fill picture (see EXPORT_FORMAT.md). |
+| `bar.segments` | 0–20 | **10 for `uf.player.xp`**, else 0 | Unchanged, except that the player's XP bar now has 10 segments by default. Set it to 0 to turn them off. XP bars always export `segments`, so an explicit 0 is kept. |
+| `collapse` | `none`, `nostance`, `nopet`, `empty` | `none` | **Collapse > Left out** (any layer). In game the layer is left out and its parent shrinks when there is no stance bar (no forms or stances learned), no pet, or nothing to show. Layers below it move up by its height plus the gap. Use it with Stretch on the parent. `collapse` (not written for none). |
+| `role` | adds `cooldowns` | | **Use as > Cooldowns**: sUIte's cooldown tracker (the player's spells with a cooldown over 1.5 s, kit slots, time text). Setting `cooldowns.enabled`, default off. |
+| `cooldowns.size`, `cooldowns.gap` | px | addon's | **Icon size** (0 = automatic) and **Gap between icons** of a `cooldowns` layer (`size`, `gap`). |
+
+Catalogue entries: text sources `uf.player.xp.full` ("27.4K / 100K (27.4%)  Rested 15K (15%)") and `uf.player.xp.rested.percent`. Setting keys `unitframes.powercolor` and `unitframes.healthgradient` (bool, default true), `cooldowns.enabled` (bool, default false), `chat.timestamps` (bool, default false). `xp.segments` now defaults to 10. Frame type `Group`.
+
+Option-row conditions (`when=`) added for these rows: `group=1` (the selected parent holds parents), `colorbar=1` (a power or health bar), `toplevel=1` (the item is at the top level).

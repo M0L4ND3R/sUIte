@@ -308,7 +308,7 @@ local function BuildSingleBar(lf, layout, l, w, h)
         if line then line:SetAllPoints(holder) end
     end
     return { kind = "bar", bar = bar, clip = clip, name = l.name or l.id, smooth = l.smooth ~= false, frame = lf,
-        healS = heal, absorbS = absorb, restedS = rested, lagS = lag, bgArt = bg,
+        healS = heal, absorbS = absorb, restedS = rested, lagS = lag, bgArt = bg, fillArt = art, fillW = w, fillH = h,
         spark = l.spark and MakeSpark(lf, base + 10) or nil,
         sparkBox = { x = 0, y = 0, w = w, h = h, dir = l.direction or "RIGHT" } }
 end
@@ -329,9 +329,9 @@ local function BuildSlicedBar(lf, layout, l, w, h)
             local ok, file = pcall(string.format, pattern, i)
             if ok then
                 local sx, sy = (s.x or 0) - lx, (s.y or 0) - ly
-                local bar = ClipBar(lf, layout, file, sx, sy, s.w or 1, s.h or 1, s.dir, level, -0.001)
+                local bar, clip, art = ClipBar(lf, layout, file, sx, sy, s.w or 1, s.h or 1, s.dir, level, -0.001)
                 set[#set + 1] = { bar = bar, f0 = tonumber(s.f0) or 0, f1 = tonumber(s.f1) or 1,
-                    x = sx, y = sy, w = s.w or 1, h = s.h or 1, dir = s.dir }
+                    x = sx, y = sy, w = s.w or 1, h = s.h or 1, dir = s.dir, clip = clip, art = art, index = i }
             end
         end
         return set
@@ -344,9 +344,9 @@ local function BuildSlicedBar(lf, layout, l, w, h)
     widget.lag = l.lag and Set(sl.lag, base + 7) or nil
     widget.spark = l.spark and MakeSpark(lf, base + 10) or nil
     -- used when values are secret and the client has no curves
-    local fb = ClipBar(lf, layout, l.svg, 0, 0, w, h, l.direction, base + 7, 0)
+    local fb, fbClip, fbArt = ClipBar(lf, layout, l.svg, 0, 0, w, h, l.direction, base + 7, 0)
     fb:Hide()
-    widget.fallback = { bar = fb, smooth = false }
+    widget.fallback = { bar = fb, smooth = false, colorClip = fbClip, colorArt = fbArt, w = w, h = h }
     if l.line then
         local holder = CreateFrame("Frame", nil, lf)
         holder:SetAllPoints(lf)
@@ -461,9 +461,260 @@ function R.TintClone(clone, r, g, b, a)
 end
 
 ---------------------------------------------------------------------------
+-- Bar colours (0.6.0): `colorMode` on bars, "auto" (the default for uf.<unit>.power and
+-- uf.<unit>.health) or "static". Power bars take the colour of the unit's power type (the
+-- PowerBarColor names: mana, rage, energy, focus, runic, lunar, ...); health bars run
+-- green -> yellow -> red as health drops (two colours cross-faded at a time).
+-- The exporter writes each colour as a recoloured copy of the fill picture: `variants` =
+-- { mana = "parts/hp_mana.svg", ..., green =, yellow =, red = }; sliced bars also
+-- `slices.variants[name]` = a pattern with %d like `slices.file`. A colour-only fill (no picture)
+-- is tinted instead. colorMode "static", or the settings unitframes.powercolor /
+-- unitframes.healthgradient off: the designed picture.
+-- Secret values: health uses alpha curves (C_CurveUtil) when the client has them, otherwise the
+-- last colour stays; a secret power type keeps the last colour too.
+---------------------------------------------------------------------------
+local POWER_TOKENS = { [0] = "MANA", [1] = "RAGE", [2] = "FOCUS", [3] = "ENERGY", [4] = "COMBO_POINTS", [5] = "RUNES",
+    [6] = "RUNIC_POWER", [7] = "SOUL_SHARDS", [8] = "LUNAR_POWER", [9] = "HOLY_POWER", [11] = "MAELSTROM", [12] = "CHI",
+    [13] = "INSANITY", [16] = "ARCANE_CHARGES", [17] = "FURY", [18] = "PAIN" }
+-- (for clients without PowerBarColor)
+local POWER_RGB = { MANA = { 0, 0, 1 }, RAGE = { 1, 0, 0 }, FOCUS = { 1, 0.5, 0.25 }, ENERGY = { 1, 1, 0 },
+    RUNIC_POWER = { 0, 0.82, 1 }, LUNAR_POWER = { 0.3, 0.52, 0.9 }, MAELSTROM = { 0, 0.5, 1 },
+    INSANITY = { 0.4, 0, 0.8 }, FURY = { 0.788, 0.259, 0.992 }, PAIN = { 1, 0.612, 0 } }
+local HEALTH_RGB = { green = { 0.1, 0.8, 0.1 }, yellow = { 0.9, 0.8, 0.1 }, red = { 0.85, 0.1, 0.1 } }
+-- draw layers inside the fill's clip frame: red lowest, yellow over it, green on top
+local HEALTH_LAYERS = { { "red", "BORDER" }, { "yellow", "ARTWORK" }, { "green", "OVERLAY" } }
+
+local function Clamp01(v)
+    if v < 0 then return 0 elseif v > 1 then return 1 end
+    return v
+end
+
+-- "RUNIC_POWER" -> the variant names tried: runic, runic_power, runicpower
+local function PowerKeys(token)
+    local t = token:lower()
+    return { (t:gsub("_power$", "")), t, (t:gsub("_", "")) }
+end
+R.PowerKeys = PowerKeys
+
+-- The power type of a unit as a PowerBarColor key ("MANA", "RAGE", ...), nil if unknown or secret.
+function R.PowerToken(unit)
+    if not UnitPowerType or type(unit) ~= "string" then return nil end
+    local ok, ptype, token = pcall(UnitPowerType, unit)
+    if not ok then return nil end
+    local IsSecret = S.Bindings.IsSecret
+    if IsSecret(ptype) or IsSecret(token) then return nil end
+    if type(token) == "string" and token ~= "" then return token end
+    return POWER_TOKENS[tonumber(ptype) or -1]
+end
+
+function R.PowerRGB(token)
+    local c = type(PowerBarColor) == "table" and PowerBarColor[token] or nil
+    if type(c) == "table" and tonumber(c.r) then return c.r, c.g, c.b end
+    c = POWER_RGB[token]
+    if c then return c[1], c[2], c[3] end
+    return nil
+end
+
+-- Alpha curves of the health colours (input 0..1 = health left): yellow fades in over red
+-- below half health, green over yellow above it.
+local healthCurves
+local function HealthCurves()
+    if healthCurves == nil then
+        healthCurves = false
+        if C_CurveUtil and C_CurveUtil.CreateCurve then
+            local okG, g = pcall(C_CurveUtil.CreateCurve)
+            local okY, y = pcall(C_CurveUtil.CreateCurve)
+            if okG and okY and g and y and pcall(function()
+                g:AddPoint(0, 0); g:AddPoint(0.5, 0); g:AddPoint(1, 1)
+                y:AddPoint(0, 0); y:AddPoint(0.5, 1); y:AddPoint(1, 1)
+            end) then
+                local cc
+                if C_CurveUtil.CreateColorCurve and CreateColor then
+                    local okC, c = pcall(C_CurveUtil.CreateColorCurve)
+                    if okC and c and not pcall(function()
+                        local r, ye, gr = HEALTH_RGB.red, HEALTH_RGB.yellow, HEALTH_RGB.green
+                        c:AddPoint(0, CreateColor(r[1], r[2], r[3], 1))
+                        c:AddPoint(0.5, CreateColor(ye[1], ye[2], ye[3], 1))
+                        c:AddPoint(1, CreateColor(gr[1], gr[2], gr[3], 1))
+                    end) then c = nil end
+                    cc = c
+                end
+                healthCurves = { green = g, yellow = y, color = cc }
+            end
+        end
+    end
+    return healthCurves or nil
+end
+
+-- The fill pictures of a bar widget: { clip, art, bar, w, h, file(name) = the variant's picture }.
+local function FillPieces(widget, l)
+    local pieces = {}
+    local variants = type(l.variants) == "table" and l.variants or {}
+    local function single(name)
+        local f = variants[name]
+        return type(f) == "string" and f ~= "" and f or nil
+    end
+    if widget.fill and #widget.fill > 0 then
+        local pv = type(l.slices) == "table" and type(l.slices.variants) == "table" and l.slices.variants or {}
+        for _, s in ipairs(widget.fill) do
+            if s.clip and s.art then
+                pieces[#pieces + 1] = { clip = s.clip, art = s.art, bar = s.bar, w = s.w, h = s.h, file = function(name)
+                    if type(pv[name]) ~= "string" then return nil end
+                    local ok, f = pcall(string.format, pv[name], s.index or 1)
+                    return ok and f or nil
+                end }
+            end
+        end
+        local fb = widget.fallback
+        if fb and fb.colorClip and fb.colorArt then
+            pieces[#pieces + 1] = { clip = fb.colorClip, art = fb.colorArt, bar = fb.bar, w = fb.w, h = fb.h, file = single }
+        end
+    elseif widget.clip and widget.fillArt then
+        pieces[1] = { clip = widget.clip, art = widget.fillArt, bar = widget.bar, w = widget.fillW, h = widget.fillH,
+            file = single }
+    end
+    return pieces
+end
+
+-- The picture of colour `name` in a fill piece (made the first time), or nil if there is none.
+local function VariantArt(piece, layout, name, drawLayer)
+    piece.arts = piece.arts or {}
+    local a = piece.arts[name]
+    if a == nil then
+        local file = piece.file(name)
+        a = file and MakeVector(piece.clip, layout, file, drawLayer or "ARTWORK") or false
+        if a then
+            a:SetPoint("TOPLEFT", piece.bar, "TOPLEFT")
+            a:SetSize(math.max(1, piece.w or 1), math.max(1, piece.h or 1))
+            a:Hide()
+        end
+        piece.arts[name] = a
+    end
+    return a or nil
+end
+
+-- Returns colorize(w, cur, max, pctFn) for a bar layer (called by Bindings after each value
+-- update), or nil when the bar keeps its designed colour.
+function R.BarColor(widget, layout, l, source)
+    if type(source) ~= "string" or type(widget) ~= "table" then return nil end
+    local what = source:match("^uf%.[%w]+%.(%a+)$")
+    if what ~= "power" and what ~= "health" then return nil end
+    if tostring(l.colorMode or "auto"):lower() == "static" then return nil end
+    local pieces = FillPieces(widget, l)
+    local tint
+    if #pieces == 0 and widget.bar and not widget.clip and not widget.fill then
+        tint = widget.bar:GetStatusBarTexture()   -- a colour-only fill
+    end
+    if what == "health" then
+        -- the gradient needs all three colours of every piece
+        for _, p in ipairs(pieces) do
+            if not (p.file("green") and p.file("yellow") and p.file("red")) then
+                pieces = {}
+                break
+            end
+        end
+    end
+    if #pieces == 0 and not tint then return nil end
+    local br, bg, bb, ba = ParseColor(l.color, 0.2, 0.75, 0.35, 1)
+    local cs = { shown = nil, pieces = pieces, tint = tint }
+    widget.colorState = cs
+
+    local function ShowBase()
+        if cs.shown == "base" then return end
+        cs.shown, cs.g, cs.y = "base", nil, nil
+        for _, p in ipairs(pieces) do
+            p.art:Show()
+            for _, a in pairs(p.arts or {}) do if a then a:Hide() end end
+        end
+        if tint then tint:SetVertexColor(br, bg, bb, ba) end
+    end
+
+    if what == "power" then
+        return function(w)
+            if R.Setting("unitframes.powercolor", true) == false then ShowBase() return end
+            local token = R.PowerToken(w.unit)
+            if not token or cs.shown == token then return end   -- unknown or secret: keep the last colour
+            cs.shown = token
+            for _, p in ipairs(pieces) do
+                local art
+                for _, k in ipairs(PowerKeys(token)) do
+                    art = VariantArt(p, layout, k)
+                    if art then break end
+                end
+                p.art:SetShown(art == nil)
+                for _, a in pairs(p.arts or {}) do if a then a:SetShown(a == art) end end
+            end
+            if tint then
+                local r, g, b = R.PowerRGB(token)
+                if r then tint:SetVertexColor(r, g, b, 1) else tint:SetVertexColor(br, bg, bb, ba) end
+            end
+        end
+    end
+
+    -- health
+    local function Gradient()
+        if cs.shown == "gradient" then return end
+        cs.shown, cs.g, cs.y = "gradient", nil, nil
+        for _, p in ipairs(pieces) do
+            for _, hl in ipairs(HEALTH_LAYERS) do
+                local a = VariantArt(p, layout, hl[1], hl[2])
+                if a then a:Show() end
+            end
+            p.art:Hide()
+        end
+    end
+    local function SetAlphas(ga, ya)
+        for _, p in ipairs(pieces) do
+            local arts = p.arts or {}
+            if arts.green then arts.green:SetAlpha(ga) end
+            if arts.yellow then arts.yellow:SetAlpha(ya) end
+            if arts.red then arts.red:SetAlpha(1) end
+        end
+    end
+    return function(w, cur, max, pctFn)
+        if R.Setting("unitframes.healthgradient", true) == false then ShowBase() return end
+        local IsSecret = S.Bindings.IsSecret
+        if not IsSecret(cur) and not IsSecret(max) then
+            local c, m = tonumber(cur) or 0, tonumber(max) or 0
+            local f = Clamp01(m > 0 and c / m or 0)
+            local ga, ya = Clamp01((f - 0.5) * 2), Clamp01(f * 2)
+            Gradient()
+            if cs.g ~= ga or cs.y ~= ya then
+                cs.g, cs.y = ga, ya
+                SetAlphas(ga, ya)
+                if tint then
+                    local lo, hi, t = HEALTH_RGB.red, HEALTH_RGB.yellow, f * 2
+                    if f > 0.5 then lo, hi, t = HEALTH_RGB.yellow, HEALTH_RGB.green, (f - 0.5) * 2 end
+                    tint:SetVertexColor(lo[1] + (hi[1] - lo[1]) * t, lo[2] + (hi[2] - lo[2]) * t,
+                        lo[3] + (hi[3] - lo[3]) * t, 1)
+                end
+            end
+            return
+        end
+        -- secret values: the game evaluates the curves; without them the last colour stays
+        local curves = type(pctFn) == "function" and HealthCurves() or nil
+        if not curves then return end
+        local okG, ga = pcall(pctFn, curves.green)
+        local okY, ya = pcall(pctFn, curves.yellow)
+        if okG and okY and ga ~= nil and ya ~= nil then
+            Gradient()
+            cs.g, cs.y = nil, nil
+            pcall(SetAlphas, ga, ya)
+        end
+        if tint and curves.color then
+            local okC, col = pcall(pctFn, curves.color)
+            if okC and col ~= nil then
+                pcall(function() tint:SetVertexColor(col:GetRGBA()) end)
+            end
+        end
+    end
+end
+
+---------------------------------------------------------------------------
 -- Bar segments: 1 px tick lines (kit accent) cutting a bar into n equal parts, drawn over the
--- fill along the bar (sliced bars: at k/n along the path). `segments` on the layer; the
--- setting xp.segments (when > 0) overrides it for uf.player.xp bars.
+-- fill along the bar (sliced bars: at k/n along the path). `segments` on the layer.
+-- uf.player.xp bars: the layer's segments (none written: 10) unless the player has chosen a value
+-- for the setting xp.segments (0 = off).
 ---------------------------------------------------------------------------
 R.ticks = {}
 
@@ -492,8 +743,11 @@ R.EdgeAt = EdgeAt
 function R.DrawTicks(t)
     local n = tonumber(t.l.segments) or 0
     if t.xp then
-        local s = tonumber(R.Setting("xp.segments", 0)) or 0
-        if s > 0 then n = s end
+        if R.SettingChosen("xp.segments") then
+            n = tonumber(R.Setting("xp.segments", 10)) or 0
+        elseif t.l.segments == nil then
+            n = 10
+        end
     end
     n = math.floor(n)
     if n > 20 then n = 20 end
@@ -795,15 +1049,20 @@ function R.Layer(layout, parentFrame, p, l, level, unit, ctx)
             local source = remap(l.source)
             -- A cast bar hides while its unit isn't casting: the whole parent if it is only a cast bar.
             local castFrame = source:match("%.cast$") and (ctx.castParent or lf) or nil
+            -- power / health colours (R.BarColor; Bindings calls it after each update)
+            local okC, colorize = pcall(R.BarColor, widget, layout, l, source)
+            if not okC then colorize = nil end
+            lf.sUIteColorState = colorize and widget.colorState or nil
             if widget.fill then
                 widget.castFrame = castFrame
+                widget.colorize = colorize
                 S.Bindings.AttachBar(widget, source)
             else
                 S.Bindings.AttachBar({ name = widget.name, frame = lf,
                     single = { bar = widget.bar, clip = widget.clip, smooth = widget.smooth },
                     singleHeal = widget.healS, singleAbsorb = widget.absorbS, singleRested = widget.restedS,
                     singleLag = widget.lagS, spark = widget.spark, sparkBox = widget.sparkBox,
-                    castFrame = castFrame }, source)
+                    castFrame = castFrame, colorize = colorize }, source)
             end
         elseif l.bind then
             S.Bindings.Attach(widget, l.bind, unit)
@@ -865,6 +1124,8 @@ function R.Layer(layout, parentFrame, p, l, level, unit, ctx)
         S.Widgets.BuildMover(lf, layout, l, preview, kind)
     elseif kind == "meter" and S.Meter then
         S.Meter.Build(lf, layout, l, preview, ctx)
+    elseif kind == "cooldowns" and S.Cooldowns then
+        S.Cooldowns.Build(lf, layout, l, preview, ctx)
     elseif kind == "custom" then
         if l.svg then BuildShape(lf, layout, l) end
         if not preview and S.Sandbox then
@@ -992,9 +1253,11 @@ local function HideNow(n, h)
     if fr.HideBase then pcall(fr.HideBase, fr) else pcall(fr.Hide, fr) end
 end
 
+-- (kept in a weak side table: writing keys into Blizzard frames taints them)
+local watchedFrames = setmetatable({}, { __mode = "k" })
 local function Watch(n, fr)
-    if fr.sUIteHideHooked or not hooksecurefunc then return end
-    fr.sUIteHideHooked = true
+    if watchedFrames[fr] or not hooksecurefunc then return end
+    watchedFrames[fr] = true
     local function again()
         local h = hidden[n]
         if not h or h[1] ~= fr or h.busy then return end
@@ -1015,6 +1278,7 @@ function R.HideBlizzard(names)
     if type(names) == "string" then names = { names } end
     for _, n in ipairs(names) do
         local fr = Resolve(n)
+        if hidden[n] then hidden[n].keep = true end   -- (still wanted: see R.BeginHide)
         if not hidden[n] and type(fr) == "table" and fr.Hide and fr.GetParent then
             local okP, parent = pcall(fr.GetParent, fr)
             local okS, shown = pcall(fr.IsShown, fr)
@@ -1029,12 +1293,37 @@ function R.HideBlizzard(names)
     end
 end
 
-function R.RestoreBlizzard()
+-- S.ApplyActive (0.6.0): instead of giving every frame back and hiding it again (which moves
+-- Blizzard frames back and forth on every change), BeginHide marks every hidden frame unwanted,
+-- the parents in use mark theirs again (R.HideBlizzard), and EndHide gives back only the frames
+-- nothing hides any more.
+function R.BeginHide()
+    for _, h in pairs(hidden) do h.keep = false end
+end
+
+function R.EndHide()
+    local gone = {}
     for n, h in pairs(hidden) do
-        local fr, parent, wasShown, alpha = h[1], h[2], h[3], h[4]
+        if h.keep == false then gone[#gone + 1] = n end
+    end
+    R.RestoreBlizzard(gone)
+end
+
+-- names = nil: every hidden frame; else only those names.
+function R.RestoreBlizzard(names)
+    local list = names
+    if not list then
+        list = {}
+        for n in pairs(hidden) do list[#list + 1] = n end
+    end
+    for _, n in ipairs(list) do
+        local h = hidden[n]
+        local fr, parent, wasShown, alpha = h and h[1], h and h[2], h and h[3], h and h[4]
         hidden[n] = nil
         rehideQueue[n] = nil
-        if InCombatLockdown() and fr.IsProtected and fr:IsProtected() then
+        if not fr then
+            -- (already given back)
+        elseif InCombatLockdown() and fr.IsProtected and fr:IsProtected() then
             pcall(fr.SetAlpha, fr, alpha or 1)
         else
             pcall(fr.SetParent, fr, parent)
@@ -1708,12 +1997,14 @@ Bool("unitframes.classcolors", "Class colours", "unitframes", true)
 Bool("unitframes.portraits", "Portraits", "unitframes")
 Bool("unitframes.elite", "Elite and rare icons", "unitframes")
 Bool("unitframes.guild", "Guild names", "unitframes", true)
+Bool("unitframes.powercolor", "Power type colours", "unitframes", true)
+Bool("unitframes.healthgradient", "Health gradient", "unitframes", true)
 Bool("castbar.lag", "Lag bar", "castbar", true)
 Bool("castbar.spark", "Spark", "castbar", true)
 Bool("castbar.icon", "Spell icon", "castbar")
 Bool("xp.rested", "Rested XP", "xp", true)
 Bool("xp.text", "XP text", "xp")
-R.DefineSetting("xp.segments", { kind = "number", default = 0, min = 0, max = 20, step = 1, label = "Segments (0 = off)",
+R.DefineSetting("xp.segments", { kind = "number", default = 10, min = 0, max = 20, step = 1, label = "Segments (0 = off)",
     section = "xp", combat = true })
 R.DefineSetting("threat.show", { kind = "choice", default = "target", label = "Threat shown", section = "threat",
     choices = { { value = "always", label = "Always Visible" }, { value = "target", label = "Target Visible" } } })
@@ -1722,7 +2013,8 @@ local function RefreshValues()
     if S.Bindings and S.built then pcall(S.Bindings.RefreshAll) end
 end
 for _, key in ipairs({ "names.format", "unitframes.incomingheal", "unitframes.shield", "unitframes.classcolors",
-                       "unitframes.guild", "castbar.lag", "castbar.spark", "xp.rested" }) do
+                       "unitframes.guild", "castbar.lag", "castbar.spark", "xp.rested",
+                       "unitframes.powercolor", "unitframes.healthgradient" }) do
     R.OnSetting(key, RefreshValues)
 end
 for _, key in ipairs({ "unitframes.portraits", "unitframes.elite", "unitframes.emptybehind", "castbar.icon", "xp.text" }) do

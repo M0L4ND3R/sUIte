@@ -174,6 +174,18 @@ std::wstring List(const std::vector<std::wstring>& v) {
 
 struct Files {
     std::vector<std::pair<std::wstring, std::wstring>> list;   // path relative to the design folder -> content
+    std::vector<std::pair<std::wstring, std::string>> binary;  // 2.4.0: pictures that are not text (the slot mask TGA)
+};
+
+// 2.4.0: a copy of a bar layer whose shapes have every fill colour turned to `color` (keeping each one's lightness).
+struct Recolored {
+    std::vector<Shape> shapes;
+    OutLayer layer;
+    Recolored(const OutLayer& l, uint32_t color) : layer(l) {
+        shapes.reserve(l.shapes.size());
+        for (const Shape* s : l.shapes) shapes.push_back(RecolorShape(*s, color));
+        for (size_t i = 0; i < shapes.size(); ++i) layer.shapes[i] = &shapes[i];
+    }
 };
 
 // Decides the part files of every layer and renders them.
@@ -221,6 +233,29 @@ void MakeParts(Design& d, Files& files) {
                         overlay(l.absorb, L"_absorb.svg", l.absorbColor, l.absorbSvg);
                         overlay(l.rested, L"_rested.svg", l.restedColor, l.restedSvg);
                         overlay(l.lag, L"_lag.svg", l.lagColor, l.lagSvg);
+                    }
+                }
+                // 2.4.0: colour variants (power types / green, yellow, red) of the fill picture
+                if (!l.variants.empty() && l.slices.empty()) {
+                    for (const auto& v : l.variants) {
+                        Recolored rc(l, v.second);
+                        const std::wstring file = base + L"_v-" + v.first + L".svg";
+                        files.list.push_back({file, LayerSvg(rc.layer, 1, L"")});
+                        l.variantSvgs.push_back({v.first, file});
+                    }
+                }
+                if (!l.variants.empty() && !l.slices.empty()) {
+                    for (const auto& v : l.variants) {
+                        Recolored rc(l, v.second);
+                        l.variantPatterns.push_back({v.first, base + L"_s%02d_v-" + v.first + L".svg"});
+                        for (size_t i = 0; i < l.slices.size(); ++i) {
+                            const Slice& s = l.slices[i];
+                            std::vector<std::pair<const Shape*, const Poly*>> pieces;
+                            for (const auto& pc : s.pieces) pieces.push_back({rc.layer.shapes[pc.first], &pc.second});
+                            wchar_t num[8];
+                            std::swprintf(num, 8, L"%02d", static_cast<int>(i + 1));
+                            files.list.push_back({base + L"_s" + num + L"_v-" + v.first + L".svg", PolySvg(pieces, s.x0, s.y0, s.x1 - s.x0, s.y1 - s.y0, L"")});
+                        }
                     }
                 }
                 if (!l.slices.empty()) {
@@ -273,7 +308,15 @@ void MakeParts(Design& d, Files& files) {
             sp.nine.file = base + L"_%d.svg";
             for (int k = 1; k <= 9; ++k) files.list.push_back({base + L"_" + I(k) + L".svg", NinePieceSvg(l, sp.nine, k)});
         }
+        if (!sp.mask.empty()) files.binary.push_back({sp.mask, MaskTga(l)});   // 2.4.0: the slot mask
     }
+}
+
+// 2.4.0: variants = { mana = "parts/..", ... }
+std::wstring VariantsLua(const std::vector<std::pair<std::wstring, std::wstring>>& v) {
+    std::wstring s = L"variants = {";
+    for (size_t i = 0; i < v.size(); ++i) s += (i ? L", " : L" ") + v[i].first + L" = " + LuaString(v[i].second);
+    return s + L" }";
 }
 
 std::wstring NineLua(const NineSlice& n) {
@@ -331,13 +374,16 @@ std::wstring LayerLua(const OutParent& p, const OutLayer& l) {
             if (l.rested) s += L"," + ind + L"rested = { color = " + LuaString(l.restedColor) + file(L"svg", l.restedSvg) + L" }";
             if (l.lag) s += L"," + ind + L"lag = { color = " + LuaString(l.lagColor) + file(L"svg", l.lagSvg) + L" }";
             if (l.spark) s += L", spark = true";
-            if (l.segments > 0) s += L", segments = " + I(l.segments);
+            if (l.segments > 0 || l.source == L"uf.player.xp") s += L", segments = " + I(l.segments);   // 2.4.0: XP bars always say it (0 = off; the addon's default is 10)
+            if (!l.colorMode.empty()) s += L", colorMode = " + LuaString(l.colorMode);
+            if (!l.variantSvgs.empty()) s += L"," + ind + VariantsLua(l.variantSvgs);
             if (!l.slices.empty()) {
                 s += L"," + ind + L"slices = { file = " + LuaString(l.slicePattern);
                 if (!l.healPattern.empty()) s += L", heal = " + LuaString(l.healPattern);
                 if (!l.absorbPattern.empty()) s += L", absorb = " + LuaString(l.absorbPattern);
                 if (!l.restedPattern.empty()) s += L", rested = " + LuaString(l.restedPattern);
                 if (!l.lagPattern.empty()) s += L", lag = " + LuaString(l.lagPattern);
+                if (!l.variantPatterns.empty()) s += L"," + ind + L"    " + VariantsLua(l.variantPatterns);
                 s += L", length = " + I(static_cast<int>(std::lround(l.pathLength)));
                 for (const Slice& sl : l.slices) {
                     s += L"," + ind + L"    { x = " + I(sl.x0 - p.x0) + L", y = " + I(sl.y0 - p.y0) + L", w = " +
@@ -414,6 +460,12 @@ std::wstring LayerLua(const OutParent& p, const OutLayer& l) {
             if (l.hasTextStyle) s += L" size = " + Num(l.size) + L", color = " + LuaString(l.color) + L",";
             s += ind + box() + file(L"svg", l.svg);
             break;
+        case Role::Cooldowns:   // 2.4.0
+            s += L"kind = \"cooldowns\",";
+            if (l.size > 0) s += L" size = " + Num(l.size) + L",";            // cooldowns.size: icon size in px
+            if (l.meterRows >= 0) s += L" gap = " + I(l.meterRows) + L",";      // cooldowns.gap: px between icons
+            s += ind + box() + file(L"svg", l.svg);
+            break;
         case Role::Custom:
             s += L"kind = \"custom\"," + ind + box() + file(L"svg", l.svg) + L"," + ind + L"code = " + LuaString(l.code);
             break;
@@ -424,6 +476,7 @@ std::wstring LayerLua(const OutParent& p, const OutLayer& l) {
     if (l.nine.on && !l.nine.file.empty()) s += L"," + ind + NineLua(l.nine);
     if (l.control.Any()) s += L"," + ind + ControlLua(l.control);
     if (l.alpha < 1) s += L", alpha = " + Num3(std::max(0.0, l.alpha));
+    if (!l.collapse.empty()) s += L", collapse = " + LuaString(l.collapse);   // 2.4.0
     if (l.disabled) s += L", disabled = true";
     return s + L" },\n";
 }
@@ -451,11 +504,21 @@ std::wstring LayoutLua(const Design& d, const std::wstring& stamp, long long uni
         for (const StylePart& sp : d.style.parts) {
             s += L"            [" + LuaString(sp.name) + L"] = { svg = " + LuaString(sp.svg) + L", w = " + I(sp.w) + L", h = " + I(sp.h);
             if (sp.nine.on) s += L",\n                " + NineLua(sp.nine);
+            if (sp.hasInner) s += L",\n                inner = { x = " + I(sp.inner[0]) + L", y = " + I(sp.inner[1]) + L", w = " + I(sp.inner[2]) + L", h = " + I(sp.inner[3]) + L" }";
+            if (!sp.mask.empty()) s += L", mask = " + LuaString(sp.mask);
             s += L" },\n";
         }
         s += L"        },\n";
         s += L"    },\n";
     }
+    // 2.4.0: packs (group parents; a design without groups is one "UI" pack). The addon's chooser offers each as one click.
+    s += L"    packs = {\n";
+    for (const OutPack& k : d.packs) {
+        s += L"        { id = " + LuaString(k.id) + L", name = " + LuaString(k.name) + L", kind = " + LuaString(k.kind);
+        if (!k.parent.empty()) s += L", parent = " + LuaString(k.parent);
+        s += L",\n          parents = " + List(k.parents) + L" },\n";
+    }
+    s += L"    },\n";
     s += L"    parents = {\n";
     for (const OutParent& p : d.parents) {
         s += L"        {\n";
@@ -467,6 +530,7 @@ std::wstring LayoutLua(const Design& d, const std::wstring& stamp, long long uni
             if (!p.when.empty()) s += L" when = " + LuaString(p.when) + L",";
             s += L"\n";
         }
+        if (!p.groupId.empty()) s += L"            groupId = " + LuaString(p.groupId) + L",   -- the group parent (pack) it sits in\n";
         s += L"            hideOthers = " + std::wstring(p.hideOthers ? L"true" : L"false") + L",\n";
         if (p.hideOthers && !p.replaces.empty()) s += L"            replaces = " + List(p.replaces) + L",\n";
         s += L"            slots = " + List(p.slots) + L",\n";
@@ -574,6 +638,7 @@ bool WriteDesign(const Design& source, const std::wstring& addonPath, std::wstri
         return false;
     }
     DeleteSvgs(parts);
+    DeleteFileW((parts + L"\\style_slot_mask.tga").c_str());   // 2.4.0: written again below when the design has one
     Files files;
     MakeParts(d, files);
 
@@ -588,6 +653,15 @@ bool WriteDesign(const Design& source, const std::wstring& addonPath, std::wstri
         std::wstring path = folder + L"\\" + f.first;
         std::replace(path.begin(), path.end(), L'/', L'\\');
         if (!WriteWholeFile(path, ToUtf8(f.second))) {
+            report = L"Could not write " + path + L".";
+            return false;
+        }
+        ++written;
+    }
+    for (const auto& f : files.binary) {   // 2.4.0: the slot mask
+        std::wstring path = folder + L"\\" + f.first;
+        std::replace(path.begin(), path.end(), L'/', L'\\');
+        if (!WriteWholeFile(path, f.second)) {
             report = L"Could not write " + path + L".";
             return false;
         }

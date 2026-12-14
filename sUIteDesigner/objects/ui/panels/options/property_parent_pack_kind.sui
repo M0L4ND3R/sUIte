@@ -1,0 +1,9 @@
+kind=dropdown
+area=right.properties
+label=Pack
+id=parent_pack_kind
+prop=pack.kind
+options=Choose... (needed before sharing)=;UI (a whole UI)=UI;UF Pack (unit frames)=UF Pack;Action Bar Pack=Action Bar Pack;Widget Pack (buffs, quests, meter, micro menu, bags)=Widget Pack;Window Pack (settings, bags window, map, window skins)=Window Pack;Map Pack=Map Pack;Chat Pack=Chat Pack;Bag Pack=Bag Pack;Other=Other
+scope=parent
+when=group=1
+order=5

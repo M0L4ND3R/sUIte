@@ -3,8 +3,15 @@
 -- at the top of the design table (see EXPORT_FORMAT.md). This file turns those parts into art:
 --
 --   S.Style.Get(designKey) -> kit or nil          S.Style.Active() -> kit of the design in use
---   S.Style.Apply(frame, part, kit, opts) -> art frame covering `frame` (nine-slice when the part
---       has `nine`, else one stretched SVG; a flat dark look without a kit). Idempotent.
+--   S.Style.Apply(frame, part, kit, opts) -> art frame covering `frame`: ONE stretched SVG of the
+--       part (a flat dark look without a kit). Idempotent: one art per frame and part.
+--       (sUIte 0.6.0: the 9-piece slicing is off: the game drew the whole picture in every piece,
+--       so corners and edges showed several stacked panels. sUIteDB.styleNine = true turns it on.)
+--   S.Style.Outset(frame, pieces) -> l, t, r, b: how far the pieces (border art) reach outside
+--       `frame`, so one panel can cover the room the Blizzard corners and edges took.
+--   S.Style.SlotIconRect(kit, w, h) -> l, t, r, b icon insets of a w x h slot (the exported
+--       `inner` rectangle of the kit's slot part, or a default); S.Style.PlaceSlotIcon(icon, button,
+--       kit) puts an icon there (cropped, masked with the slot's `mask` when exported).
 --   S.Style.StripBlizzard(frame, opts)  -> Blizzard art regions at alpha 0 (kept at 0 when Blizzard
 --       sets them again), icons/portraits kept.
 --   S.Style.SkinButton / SkinCheckButton / SkinSlider / SkinTab / SkinDropdown / SkinEditBox /
@@ -123,6 +130,14 @@ local function KitOf(layout)
     for name, p in pairs(type(st.parts) == "table" and st.parts or {}) do
         if type(name) == "string" and type(p) == "table" then
             local part = { svg = AssetPath(layout, p.svg), w = tonumber(p.w), h = tonumber(p.h) }
+            -- slot (export 2.4.0): the icon rectangle and the shape's mask
+            if type(p.inner) == "table" then
+                local i = p.inner
+                local x, y = tonumber(i.x or i[1]), tonumber(i.y or i[2])
+                local iw, ih = tonumber(i.w or i[3]), tonumber(i.h or i[4])
+                if x and y and iw and ih then part.inner = { x = x, y = y, w = iw, h = ih } end
+            end
+            if type(p.mask) == "string" and p.mask ~= "" then part.mask = AssetPath(layout, p.mask) end
             local n = p.nine
             if type(n) == "table" and type(n.file) == "string" then
                 part.nine = { file = AssetPath(layout, n.file), l = tonumber(n.l) or 0, t = tonumber(n.t) or 0,
@@ -227,9 +242,18 @@ function Y.Unit(frame)
     return re / fe
 end
 
+-- Is the 9-piece slicing on? Off by default since 0.6.0: the game drew the whole picture in each
+-- piece (the exported pieces crop with the SVG viewBox), which stacked several panels in the
+-- corners and edges. sUIteDB.styleNine = true turns it back on (to test a fixed client).
+function Y.NineOn()
+    return type(sUIteDB) == "table" and sUIteDB.styleNine == true
+end
+
 -- Nine regions on host from a nine table { file = "...%d.svg", l, t, r, b } (design px).
--- Returns the region list (with a relayout function) or nil.
+-- Returns the region list (with a relayout function) or nil (also while Y.NineOn() is false:
+-- callers then draw the one whole SVG).
 function Y.NineSlice(host, nine, layer, unitFrame)
+    if not Y.NineOn() then return nil end
     if type(nine) ~= "table" or type(nine.file) ~= "string" or not host.CreateVectorGraphics then return nil end
     local regions = {}
     for i = 1, 9 do
@@ -425,7 +449,7 @@ local function Draw(art, part, kit)
     local p = type(kit) == "table" and type(kit.parts) == "table" and kit.parts[part] or nil
     local layer = info.layer or "BACKGROUND"
     if p then
-        if p.nine and Y.STRETCH[part] then
+        if p.nine and Y.STRETCH[part] and Y.NineOn() then
             local regions = Y.NineSlice(art, p.nine, layer)
             if regions then info.regions, info.layout = regions, regions.layout end
         end
@@ -497,6 +521,59 @@ end
 function Y.Art(frame, part)
     local store = arts[frame]
     return store and store[part] or nil
+end
+
+-- Every art made for `frame`: { [part] = art } (a copy; empty when none).
+function Y.Arts(frame)
+    local out = {}
+    for part, a in pairs(arts[frame] or {}) do out[part] = a end
+    return out
+end
+
+-- Screen rect of a frame or region (left, right, top, bottom in screen pixels), or nil.
+local function ScreenRect(o, fallbackScale)
+    if type(o) ~= "table" or not o.GetLeft then return nil end
+    local ok, l, r, t, b = pcall(function() return o:GetLeft(), o:GetRight(), o:GetTop(), o:GetBottom() end)
+    if not ok or type(l) ~= "number" or type(r) ~= "number" or type(t) ~= "number" or type(b) ~= "number" then return nil end
+    if r - l <= 0 or t - b <= 0 then return nil end
+    local s
+    if o.GetEffectiveScale then
+        local ok2, v = pcall(o.GetEffectiveScale, o)
+        if ok2 and type(v) == "number" and v > 0 then s = v end
+    end
+    s = s or fallbackScale or 1
+    return l * s, r * s, t * s, b * s
+end
+
+-- How far `pieces` (border art: NineSlice, corner/edge textures ...) reach outside `frame`:
+-- l, t, r, b >= 0 in the frame's units, each at most `cap` (default 48). Hidden pieces and
+-- pieces without a rect yet are left out. One panel anchored with these outsets covers the
+-- whole room the window's Blizzard frame took.
+function Y.Outset(frame, pieces, cap)
+    cap = cap or 48
+    local es = 1
+    if frame and frame.GetEffectiveScale then
+        local ok, v = pcall(frame.GetEffectiveScale, frame)
+        if ok and type(v) == "number" and v > 0 then es = v end
+    end
+    local fl, fr, ft, fb = ScreenRect(frame, es)
+    if not fl then return 0, 0, 0, 0 end
+    local l, t, r, b = 0, 0, 0, 0
+    for _, p in ipairs(type(pieces) == "table" and pieces or {}) do
+        local shown = true
+        if type(p) == "table" and p.IsShown then
+            local ok, v = pcall(p.IsShown, p)
+            shown = not ok or v ~= false
+        end
+        if shown and p ~= frame and not own[p] then
+            local pl, pr, pt, pb = ScreenRect(p, es)
+            if pl then
+                l = math.max(l, (fl - pl) / es); r = math.max(r, (pr - fr) / es)
+                t = math.max(t, (pt - ft) / es); b = math.max(b, (fb - pb) / es)
+            end
+        end
+    end
+    return math.min(l, cap), math.min(t, cap), math.min(r, cap), math.min(b, cap)
 end
 
 -- Makes / updates sUIte's art for `part` covering `frame`. kit = nil: the flat look.
@@ -847,8 +924,108 @@ function Y.SkinArrow(b, kit, dir, opts)
     Feedback(b, "button", "button.hover")
 end
 
--- An item / spell / bag button: kit `slot` behind the icon, `slot.border` over it when the kit
--- has one. The icon, count and cooldown stay.
+---------------------------------------------------------------------------
+-- Slot icons (action / bag / micro buttons)
+---------------------------------------------------------------------------
+-- Default icon inset (share of each side) when the kit's slot part has no exported `inner`.
+Y.SLOT_INSET = 0.1
+Y.SLOT_INSET_FLAT = 0.07
+
+-- The inner rectangle of the kit's slot part as fractions of the part box (l, t, r, b), and
+-- whether it came from the export.
+local function SlotInner(kit)
+    local p = type(kit) == "table" and type(kit.parts) == "table" and kit.parts.slot or nil
+    local inner = p and p.inner
+    local pw, ph = p and tonumber(p.w), p and tonumber(p.h)
+    if type(inner) == "table" and pw and ph and pw > 0 and ph > 0 then
+        local x, y, w, h = tonumber(inner.x), tonumber(inner.y), tonumber(inner.w), tonumber(inner.h)
+        if x and y and w and h and x >= -0.5 and y >= -0.5 and w > 0 and h > 0
+            and x + w <= pw + 0.5 and y + h <= ph + 0.5 then
+            local l, t = math.max(0, x / pw), math.max(0, y / ph)
+            local r, b = math.max(0, (pw - x - w) / pw), math.max(0, (ph - y - h) / ph)
+            -- (an icon area under a fifth of the slot is not a real one)
+            if 1 - l - r >= 0.2 and 1 - t - b >= 0.2 then return l, t, r, b, true end
+        end
+    end
+    local d = p and Y.SLOT_INSET or Y.SLOT_INSET_FLAT
+    return d, d, d, d, false
+end
+
+-- Icon insets inside a w x h slot button: l, t, r, b (positive = inward, in the units of w and
+-- h; w, h default to 1, giving shares of the size), plus true when they come from the kit's
+-- exported `inner` rectangle (else the default inset).
+function Y.SlotIconRect(kit, w, h)
+    w, h = tonumber(w) or 1, tonumber(h) or 1
+    local l, t, r, b, exported = SlotInner(kit)
+    return l * w, t * h, r * w, b * h, exported
+end
+
+-- The mask picture of the kit's slot part (export 2.4.0), or nil.
+function Y.SlotMask(kit)
+    local p = type(kit) == "table" and type(kit.parts) == "table" and kit.parts.slot or nil
+    return p and type(p.mask) == "string" and p.mask or nil
+end
+
+local slotIcons = setmetatable({}, weak)   -- icon -> { button, kit, mask, opts }
+
+local function PlaceIcon(icon, st)
+    local button = st.button
+    local w, h = Size(button)
+    if w <= 0 or h <= 0 then return end
+    local l, t, r, b = Y.SlotIconRect(st.kit, w, h)
+    pcall(function()
+        icon:ClearAllPoints()
+        icon:SetPoint("TOPLEFT", button, "TOPLEFT", l, -t)
+        icon:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -r, b)
+    end)
+end
+
+-- Puts a slot button's icon inside the kit slot's inner rectangle (scaled, cropped with
+-- SetTexCoord 0.08-0.92 unless opts.texCoord == false) and masks it with the slot's exported
+-- mask when there is one (the mask covers the whole button, like the slot shape). Follows the
+-- button's size. Returns the MaskTexture or nil. Cosmetic only (textures of the button).
+function Y.PlaceSlotIcon(icon, button, kit, opts)
+    if type(icon) ~= "table" or not icon.SetPoint or type(button) ~= "table" then return nil end
+    opts = opts or {}
+    local st = slotIcons[icon]
+    if not st then st = {}; slotIcons[icon] = st end
+    st.button, st.kit, st.opts = button, kit, opts
+    PlaceIcon(icon, st)
+    if opts.texCoord ~= false and icon.SetTexCoord then pcall(icon.SetTexCoord, icon, 0.08, 0.92, 0.08, 0.92) end
+    local path = Y.SlotMask(kit)
+    if path and not st.mask and button.CreateMaskTexture and icon.AddMaskTexture then
+        local ok, m = pcall(button.CreateMaskTexture, button)
+        if ok and m then
+            own[m] = true
+            st.mask = m
+        end
+    end
+    if st.mask then
+        local m = st.mask
+        if path then
+            local ok = pcall(m.SetTexture, m, path, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+            if ok then
+                pcall(m.ClearAllPoints, m)
+                pcall(m.SetAllPoints, m, button)
+                if not st.masked then st.masked = pcall(icon.AddMaskTexture, icon, m) end
+            end
+        elseif st.masked then
+            pcall(icon.RemoveMaskTexture, icon, m)
+            st.masked = false
+        end
+    end
+    if not st.sizeHooked and button.HookScript then
+        st.sizeHooked = true
+        pcall(button.HookScript, button, "OnSizeChanged", function()
+            local s = slotIcons[icon]
+            if s and s.button == button then PlaceIcon(icon, s) end
+        end)
+    end
+    return st.masked and st.mask or nil
+end
+
+-- An item / spell / bag button: kit `slot` behind the icon and `slot.border` (when the kit has
+-- one) as an outline under the icon too, so it never covers it. The icon, count and cooldown stay.
 function Y.SkinSlot(b, kit, opts)
     if type(b) ~= "table" or not b.GetObjectType then return end
     opts = opts or {}
@@ -864,9 +1041,9 @@ function Y.SkinSlot(b, kit, opts)
         end
     end
     Y.StripBlizzard(b, { widget = true, scope = opts.scope, keep = keep, regions = false })
-    Y.Apply(b, "slot", kit, { scope = opts.scope })
+    Y.Apply(b, "slot", kit, { scope = opts.scope, levelOffset = -2 })
     if type(kit) == "table" and kit.parts and kit.parts["slot.border"] then
-        Y.Apply(b, "slot.border", kit, { scope = opts.scope, levelOffset = 1 })
+        Y.Apply(b, "slot.border", kit, { scope = opts.scope, levelOffset = -1 })
     end
     if not hooked[b] then
         hooked[b] = true
@@ -981,10 +1158,10 @@ function Y.SkinSlider(widget, kit, opts)
     end
     local kw = (p["slider.knob"] and p["slider.knob"].w or 12) * u
     local kh = (p["slider.knob"] and (p["slider.knob"].h or p["slider.knob"].w) or 16) * u
-    if cross and cross > 0 then
-        local lim = cross * 1.6
-        if kh > lim then kw, kh = kw * lim / kh, lim end
-    end
+    -- the knob stays inside the slider's rect (no art sticking out of the control)
+    if cross and cross > 0 and kh > cross then kw, kh = kw * cross / kh, cross end
+    local along = vertical and sh or sw
+    if along and along > 0 and kw > along * 0.25 then kh, kw = kh * along * 0.25 / kw, along * 0.25 end
     -- the knob and fill follow the thumb texture (moved by the game) or, without one, the value
     local function frac()
         local ok, v = pcall(s.GetValue, s)
@@ -1016,11 +1193,13 @@ function Y.SkinSlider(widget, kit, opts)
             if not thumb and ka and fa then
                 local w, h = Size(self)
                 ka:ClearAllPoints()
+                -- (the knob's centre runs from half a knob in to half a knob before the end)
+                local half = math.min(kw / 2, (vertical and h or w) / 2)
                 if vertical then
-                    ka:SetPoint("CENTER", self, "BOTTOM", 0, f * h)
+                    ka:SetPoint("CENTER", self, "BOTTOM", 0, half + f * math.max(0, h - 2 * half))
                     fa:SetHeight(math.max(1, f * h))
                 else
-                    ka:SetPoint("CENTER", self, "LEFT", f * w, 0)
+                    ka:SetPoint("CENTER", self, "LEFT", half + f * math.max(0, w - 2 * half), 0)
                     fa:SetWidth(math.max(1, f * w))
                 end
             end
